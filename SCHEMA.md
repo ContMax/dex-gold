@@ -1,0 +1,176 @@
+# Portal Financeiro — BPO Dex Gold
+
+Schema Supabase do sistema de BPO financeiro. Projeto dedicado, separado do
+Portal Contmax.
+
+## Aplicar
+
+No SQL Editor do Supabase, em ordem:
+
+```
+supabase/migrations/001_base.sql            extensões, enums, entidades, usuários, parâmetros, teores, cotação
+supabase/migrations/002_operacao.sql        atendimento → compra → dossiê → lote → leva → apuração → venda
+supabase/migrations/003_financeiro.sql      contas, plano de contas, lançamentos, baixas, transferências, extrato OFX, conciliação
+supabase/migrations/004_regras_e_views.sql  views de cálculo e as validações no lançamento
+supabase/migrations/005_rls.sql             row level security e buckets de storage
+supabase/migrations/006_seed.sql            teores, parâmetros, entidades, contraparte, plano de contas
+supabase/migrations/007_financeiro_regras.sql  posição, saldo, fluxo de caixa, DRE, aging, conciliação automática
+```
+
+Testado ponta a ponta em PostgreSQL 16. As sete aplicam limpo num banco vazio.
+
+Para rodar fora do Supabase, criar antes os stubs de `auth.users`, `auth.uid()`,
+`storage.buckets`, `storage.objects` e o role `authenticated`.
+
+## Verificar
+
+```bash
+psql -f supabase/tests/smoke.sql             # operação
+psql -f supabase/tests/smoke_financeiro.sql  # controle financeiro
+```
+
+`smoke.sql` reproduz casos reais lidos da base do cliente:
+
+| Caso | O que testa | Resultado esperado |
+|---|---|---|
+| 1 | CPF com R$ 30.000 em julho e R$ 5.000 em agosto | Dois meses separados, nenhum bloqueio |
+| 2 | NF 63990052 — 19,6 g de 18k por R$ 1.000 | Aviso de custo por grama fina baixo |
+| 3 | R$ 17.630,00 com 38,1 g | **Bloqueio** por custo/grama fina |
+| 3b | Mesma compra com justificativa | Passa, com o alerta registrado |
+| 4 | Leva, apuração e margem | R$ 723,13/g fina contra R$ 332,96/g fina |
+| 5 | Reimportação altera número já apurado | Valor anterior vai para o histórico |
+| 6 | Compra sem documentos entrando em leva | Bloqueio de dossiê incompleto |
+| 7 | Lacunas na sequência de NF | Lista os intervalos faltantes |
+
+`smoke_financeiro.sql` exercita o controle financeiro:
+
+| Caso | O que testa | Resultado esperado |
+|---|---|---|
+| F1 | Compra confirmada | Título a pagar criado e quitado sozinho; reconfirmar não duplica |
+| F2 | Venda registrada | Título a receber criado com vencimento pelo prazo acordado |
+| F3 | Baixa acima do saldo | Recusada, com o valor já baixado na mensagem |
+| F4 | OFX importado duas vezes | FITID impede duplicata; conciliação automática casa 2 de 3 |
+| F5 | Saldo do sistema × saldo do banco | Diferença = a tarifa ainda não lançada |
+| F6 | Transferência entre contas | Move caixa nas duas contas, não aparece no DRE |
+| F7 | Resultado mensal e aging | Receita, despesa e faixas de atraso por entidade |
+| F8 | Painel e projeção de caixa | Saldo, a pagar, a receber, saldo projetado dia a dia |
+| F9 | Ciclo de caixa | Dias entre compra, embarque, venda e recebimento; capital na rua |
+
+## O controle financeiro
+
+Este é o foco inicial, e é o que `003` e `007` entregam.
+
+**Um único conceito de dinheiro.** `lancamento` é a obrigação (a pagar ou a
+receber); `baixa` é o dinheiro que efetivamente andou. Não existe tabela de
+"recebimento" à parte — duas formas de registrar entrada de caixa no mesmo banco
+viram, mais cedo ou mais tarde, dois saldos diferentes para a mesma conta.
+
+**Saldo nunca é campo gravado.** `vw_saldo_conta` calcula saldo do sistema
+(inicial + baixas) e saldo do banco (inicial + extrato) lado a lado, e mostra a
+diferença. É esse número que a operadora olha no fim do dia.
+
+**Nada é redigitado.** A compra confirmada gera o título a pagar e, havendo conta
+ativa, já o quita — a compra é paga em PIX na hora. A venda gera o título a
+receber. Ambos os triggers são idempotentes: reconfirmar não duplica.
+
+**Guardas que evitam saldo errado:**
+
+- Baixa não pode exceder o saldo do lançamento (duplo clique na tela de quitação).
+- Conciliação é 1-para-1, e confere conta, valor e sinal antes de aceitar.
+- FITID único por conta: o OFX pode ser reimportado todo dia sem medo.
+- Conciliação automática só casa o inequívoco — mesma conta, mesmo valor, data
+  dentro da tolerância e **um único** candidato dos dois lados. Com dois
+  candidatos, não decide: errar aqui é pior do que dar trabalho.
+
+**Views prontas para tela:** `vw_lancamento` (saldo, situação, dias de atraso),
+`vw_aging` (faixas de vencido), `vw_saldo_conta`, `vw_fluxo_caixa`
+(realizado × previsto), `vw_dre` e `vw_resultado_mensal`, `vw_extrato_pendente`,
+`vw_baixa_pendente`, `vw_painel_financeiro`. Mais `fn_projecao_caixa(entidade, dias)`
+e `fn_conciliar_automatico(conta, tolerancia)`.
+
+**Transferência e sócio ficam fora do DRE.** `categoria.operacional = false` nas
+categorias de transferência e de aporte/retirada: movimentam caixa, não são
+resultado. `fn_transferir()` cria os dois lançamentos ligados com suas baixas.
+
+**O ciclo de caixa é o número que faltava.** A compra é paga em PIX na hora; a
+Alpha paga 30 dias depois da venda; e entre os dois há o tempo até o embarque da
+leva — 17 dias em média na base histórica, 41 no pior caso. O ciclo completo fica
+em torno de **47 dias**, chegando a **71**. Com volume de ~R$ 271 mil/mês, isso é
+uma necessidade de giro entre R$ 425 mil e R$ 642 mil, financiada pela própria
+empresa. `vw_ciclo_caixa` mede operação a operação e `vw_capital_empatado` mostra
+quanto está na rua agora.
+
+## Placeholders a trocar antes de produção
+
+Estão todos em `006_seed.sql`, marcados com `PLACEHOLDER`:
+
+- **Segunda empresa** — nome, CNPJ e regime. É um `update` numa linha; nada no
+  schema depende do nome dela.
+- **Dex Gold** — razão social completa, CNPJ e regime.
+- **PF do sócio** — nome e CPF.
+- **Contraparte** — CNPJ da Alpha Minerals. (Alpha Minerals e Aurora são a mesma
+  empresa; os dois nomes já estão em `apelidos`.)
+
+Calibrar também, com o histórico real, antes de ligar os bloqueios:
+
+- `fator_max_custo_grama_fina` (0,95) e `fator_min_custo_grama_fina` (0,35)
+- `desvio_teor_tolerado` (0,08)
+- `dias_prazo_apuracao` (45)
+- `dias_prazo_recebimento` — já definido em **30 dias** (prazo da Alpha)
+
+E alimentar `cotacao` — sem cotação do ouro, as regras de preço não avaliam nada
+(elas silenciam em vez de bloquear, de propósito).
+
+## Decisões que valem saber
+
+**Teto de R$ 35.000 é mensal, e é parâmetro.** A isenção de ganho de capital na
+alienação de bens de pequeno valor é apurada por mês-calendário. O arquivo da
+contraparte soma a vida inteira do CPF — na base real, o CPF 331.500.440-49
+aparece com o teto "esgotado" somando R$ 30.000 de julho com R$ 5.000 de agosto,
+quando pela regra os dois meses estavam livres. Aqui o corte é mensal. E como a
+isenção é benefício do vendedor pessoa física, não obrigação de quem compra, o
+valor vive em `parametro` com vigência, não numa constraint.
+
+**Bloqueio não é parede.** Um alerta de bloqueio impede confirmar a compra até
+que alguém escreva uma justificativa em `compra.override_motivo`. A justificativa
+fica gravada, e o alerta continua no histórico. Travar de vez uma operação
+legítima seria pior do que o problema.
+
+**Alertas não se apagam.** Não há policy de `delete` em `alerta` para papel
+nenhum. Tratar um alerta exige escrever a tratativa — é constraint na tabela.
+
+**A apuração vem de arquivo de terceiro.** Cada importação é registrada com hash
+em `importacao_apuracao`, e qualquer alteração posterior de peso fino ou teor cai
+em `apuracao_historico`. É a defesa possível contra uma planilha que a contraparte
+pode editar sem aviso — mas é remendo. O certo é pedir a eles um documento de
+apuração por leva.
+
+**Pureza é snapshot.** `compra_item.pureza_declarada` guarda a pureza no momento
+do lançamento. Se a tabela `teor` mudar amanhã, o histórico não se reescreve.
+
+**"10/12k" e "20/21k" são faixas.** A operação lança agrupado, então a pureza é a
+média da faixa e o registro fica marcado como `aproximado`. É uma razão legítima
+para o teor apurado divergir do declarado, e por isso a regra de desvio tem
+tolerância em vez de ser exata.
+
+## Papéis
+
+| Papel | Pode |
+|---|---|
+| `operador` | Lançar compras, pessoas, atendimentos, levas, lançamentos, baixas, conciliação. Tratar alertas. |
+| `supervisor` | Tudo do operador, mais apuração, importações, contraparte e exclusões. |
+| `admin` | Tudo, mais entidades, parâmetros, teores, plano de contas, contas bancárias e usuários. |
+
+RLS ligado em todas as tabelas, sem nenhuma policy `using (true)`: toda leitura
+passa por `pode_operar()`, que exige usuário cadastrado e ativo.
+
+## Próximos passos
+
+1. Trocar os placeholders e calibrar os parâmetros com o histórico.
+2. Reconciliar a cópia local da planilha de reciclagem contra o arquivo-mestre da
+   contraparte, linha a linha, **antes** da carga inicial. São 119 operações. Se a
+   carga sair da cópia local do jeito que está, o banco nasce sem receita nenhuma.
+3. Importador da planilha de apuração (com hash) e parser de OFX alimentando
+   `extrato_item` — o schema e a conciliação já esperam por eles.
+4. Front: caixa de entrada do WhatsApp e a tela de lançamento com grama fina,
+   custo por grama fina e acumulado do mês calculados enquanto a operadora digita.

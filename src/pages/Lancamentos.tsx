@@ -1,0 +1,258 @@
+import { useMemo, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { format, subDays } from "date-fns";
+import { supabase, type Views } from "@/integrations/supabase/client";
+import { fetchAll } from "@/lib/fetchAll";
+import { useEntidade } from "@/hooks/useEntidade";
+import { useAuth } from "@/hooks/useAuth";
+import { useCategorias, useContas } from "@/hooks/useCadastros";
+import { invalidarFinanceiro } from "@/lib/queryClient";
+import { brl, data as fmtData, hoje } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SituacaoBadge } from "@/components/SituacaoBadge";
+
+type Lanc = Views<"vw_lancamento">;
+type Natureza = "pagar" | "receber";
+
+const ABERTOS = ["aberto", "parcial", "vencido", "parcial_vencido"];
+const SITUACOES: Record<string, string[] | null> = {
+  abertos: ABERTOS, todos: null, aberto: ["aberto"], parcial: ["parcial"], vencido: ["vencido"],
+  parcial_vencido: ["parcial_vencido"], quitado: ["quitado"], cancelado: ["cancelado"],
+};
+const SIT_LABEL: Record<string, string> = {
+  abertos: "Em aberto (todas)", todos: "Todas", aberto: "Aberto", parcial: "Parcial", vencido: "Vencido",
+  parcial_vencido: "Parcial · vencido", quitado: "Quitado", cancelado: "Cancelado",
+};
+
+const FAIXAS: { key: string; label: string; de: (h: Date) => string | null; ate: (h: Date) => string | null }[] = [
+  { key: "a_vencer", label: "A vencer", de: (h) => format(h, "yyyy-MM-dd"), ate: () => null },
+  { key: "vencido_1_30", label: "Vencido 1–30", de: (h) => format(subDays(h, 30), "yyyy-MM-dd"), ate: (h) => format(subDays(h, 1), "yyyy-MM-dd") },
+  { key: "vencido_31_60", label: "31–60", de: (h) => format(subDays(h, 60), "yyyy-MM-dd"), ate: (h) => format(subDays(h, 31), "yyyy-MM-dd") },
+  { key: "vencido_61_90", label: "61–90", de: (h) => format(subDays(h, 90), "yyyy-MM-dd"), ate: (h) => format(subDays(h, 61), "yyyy-MM-dd") },
+  { key: "vencido_90_mais", label: "+90", de: () => null, ate: (h) => format(subDays(h, 91), "yyyy-MM-dd") },
+];
+
+export default function Lancamentos() {
+  const { entidadeId } = useEntidade();
+  const { userId } = useAuth();
+  const [natureza, setNatureza] = useState<Natureza>("pagar");
+  const [situacao, setSituacao] = useState("abertos");
+  const [vencDe, setVencDe] = useState("");
+  const [vencAte, setVencAte] = useState("");
+  const [categoria, setCategoria] = useState("todas");
+  const [faixa, setFaixa] = useState<string | null>(null);
+  const [baixar, setBaixar] = useState<Lanc | null>(null);
+
+  const categorias = useCategorias();
+
+  const lancamentos = useQuery({
+    queryKey: ["lancamentos", entidadeId, natureza, situacao, vencDe, vencAte, categoria],
+    enabled: !!entidadeId,
+    queryFn: () =>
+      fetchAll<Lanc>((f, t) => {
+        let q = supabase.from("vw_lancamento").select("*").eq("entidade_id", entidadeId).eq("natureza", natureza);
+        const sits = SITUACOES[situacao];
+        if (sits) q = q.in("situacao", sits);
+        if (vencDe) q = q.gte("vencimento", vencDe);
+        if (vencAte) q = q.lte("vencimento", vencAte);
+        if (categoria !== "todas") q = q.eq("categoria_id", categoria);
+        return q.order("vencimento").order("id").range(f, t);
+      }),
+  });
+
+  const aging = useQuery({
+    queryKey: ["aging", entidadeId, natureza],
+    enabled: !!entidadeId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("vw_aging").select("*").eq("entidade_id", entidadeId).eq("natureza", natureza);
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const agingPorFaixa = useMemo(() => Object.fromEntries((aging.data ?? []).map((a) => [a.faixa, a])), [aging.data]);
+
+  function clicarFaixa(key: string) {
+    const h = new Date();
+    if (faixa === key) {
+      setFaixa(null); setVencDe(""); setVencAte("");
+      return;
+    }
+    const f = FAIXAS.find((x) => x.key === key)!;
+    setFaixa(key); setSituacao("abertos"); setVencDe(f.de(h) ?? ""); setVencAte(f.ate(h) ?? "");
+  }
+
+  const linhas = lancamentos.data ?? [];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Contas a pagar e a receber</h1>
+        <Tabs value={natureza} onValueChange={(v) => { setNatureza(v as Natureza); setFaixa(null); }}>
+          <TabsList>
+            <TabsTrigger value="pagar">A pagar</TabsTrigger>
+            <TabsTrigger value="receber">A receber</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      <div className="grid grid-cols-5 gap-2">
+        {FAIXAS.map((f) => {
+          const a = agingPorFaixa[f.key];
+          return (
+            <button
+              key={f.key}
+              onClick={() => clicarFaixa(f.key)}
+              className={cn("rounded-md border bg-background p-3 text-left transition-colors hover:bg-accent",
+                faixa === f.key && "border-primary ring-1 ring-primary",
+                f.key !== "a_vencer" && (a?.total ?? 0) > 0 && "border-amber-300")}
+            >
+              <div className="text-xs text-muted-foreground">{f.label}</div>
+              <div className="text-lg font-semibold">{brl(a?.total ?? 0)}</div>
+              <div className="text-xs text-muted-foreground">{a?.titulos ?? 0} título(s)</div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3 rounded-md border bg-background p-3">
+        <div className="space-y-1">
+          <Label>Situação</Label>
+          <Select value={situacao} onValueChange={setSituacao}>
+            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>{Object.keys(SITUACOES).map((k) => <SelectItem key={k} value={k}>{SIT_LABEL[k]}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1"><Label>Vencimento de</Label><Input type="date" value={vencDe} onChange={(e) => { setVencDe(e.target.value); setFaixa(null); }} /></div>
+        <div className="space-y-1"><Label>até</Label><Input type="date" value={vencAte} onChange={(e) => { setVencAte(e.target.value); setFaixa(null); }} /></div>
+        <div className="space-y-1">
+          <Label>Categoria</Label>
+          <Select value={categoria} onValueChange={setCategoria}>
+            <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todas">Todas</SelectItem>
+              {(categorias.data ?? []).filter((c) => c.natureza === natureza).map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.codigo} · {c.nome}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <span className="ml-auto text-sm text-muted-foreground">{linhas.length} lançamento(s)</span>
+      </div>
+
+      <div className="rounded-md border bg-background">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Descrição</TableHead>
+              <TableHead>Categoria</TableHead>
+              <TableHead>Vencimento</TableHead>
+              <TableHead className="text-right">Valor</TableHead>
+              <TableHead className="text-right">Baixado</TableHead>
+              <TableHead className="text-right">Saldo</TableHead>
+              <TableHead>Situação</TableHead>
+              <TableHead className="text-right">Atraso</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {lancamentos.isLoading && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
+            {!lancamentos.isLoading && linhas.length === 0 && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Nenhum lançamento com esses filtros.</TableCell></TableRow>}
+            {linhas.map((l) => (
+              <TableRow key={l.id}>
+                <TableCell>
+                  <div>{l.descricao}</div>
+                  {l.automatico && <div className="text-xs text-muted-foreground">automático · {l.documento ?? ""}</div>}
+                </TableCell>
+                <TableCell className="text-muted-foreground">{l.categoria_codigo} {l.categoria_nome}</TableCell>
+                <TableCell>{fmtData(l.vencimento)}</TableCell>
+                <TableCell className="text-right">{brl(l.valor)}</TableCell>
+                <TableCell className="text-right">{brl(l.valor_baixado)}</TableCell>
+                <TableCell className="text-right font-medium">{brl(l.saldo)}</TableCell>
+                <TableCell><SituacaoBadge situacao={l.situacao} /></TableCell>
+                <TableCell className="text-right">{l.dias_atraso ? `${l.dias_atraso} d` : ""}</TableCell>
+                <TableCell>
+                  {!l.cancelado && (l.saldo ?? 0) > 0 && (
+                    <Button size="sm" variant="outline" onClick={() => setBaixar(l)}>Baixar</Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      {baixar && <BaixaDialog lanc={baixar} userId={userId} onClose={() => setBaixar(null)} />}
+    </div>
+  );
+}
+
+function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | null; onClose: () => void }) {
+  const contas = useContas(lanc.entidade_id ?? "");
+  const [contaId, setContaId] = useState("");
+  const [data, setData] = useState(hoje());
+  const [valor, setValor] = useState(String(lanc.saldo ?? 0));
+  const [juros, setJuros] = useState("0");
+  const [desconto, setDesconto] = useState("0");
+
+  const conta = contaId || contas.data?.[0]?.id || "";
+
+  const salvar = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("baixa").insert({
+        lancamento_id: lanc.id!,
+        conta_id: conta,
+        data,
+        valor: Number(valor),
+        juros: Number(juros) || 0,
+        desconto: Number(desconto) || 0,
+        criado_por: userId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Baixa registrada.");
+      invalidarFinanceiro();
+      onClose();
+    },
+    // A mensagem do trigger já vem formatada em português: é ela que o usuário vê.
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{lanc.natureza === "pagar" ? "Pagar" : "Receber"} — {lanc.descricao}</DialogTitle>
+          <DialogDescription>Valor {brl(lanc.valor)} · já baixado {brl(lanc.valor_baixado)} · saldo {brl(lanc.saldo)}</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2 space-y-1">
+            <Label>Conta</Label>
+            <Select value={conta} onValueChange={setContaId}>
+              <SelectTrigger><SelectValue placeholder="Conta" /></SelectTrigger>
+              <SelectContent>{(contas.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.nome} · {c.banco}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1"><Label>Data</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
+          <div className="space-y-1"><Label>Valor</Label><Input type="number" step="0.01" min="0.01" value={valor} onChange={(e) => setValor(e.target.value)} /></div>
+          <div className="space-y-1"><Label>Juros</Label><Input type="number" step="0.01" min="0" value={juros} onChange={(e) => setJuros(e.target.value)} /></div>
+          <div className="space-y-1"><Label>Desconto</Label><Input type="number" step="0.01" min="0" value={desconto} onChange={(e) => setDesconto(e.target.value)} /></div>
+        </div>
+        <p className="text-xs text-muted-foreground">O que quita o lançamento é valor − juros + desconto. Juros e desconto entram no caixa, não no principal.</p>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button disabled={!conta || !data || Number(valor) <= 0 || salvar.isPending} onClick={() => salvar.mutate()}>Confirmar baixa</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

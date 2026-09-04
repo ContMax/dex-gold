@@ -1,0 +1,60 @@
+import { NavLink, Outlet } from "react-router-dom";
+import { LogOut } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useEntidade } from "@/hooks/useEntidade";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const rotas = [
+  { to: "/", label: "Painel" },
+  { to: "/lancamentos", label: "Pagar / Receber" },
+  { to: "/conciliacao", label: "Conciliação" },
+  { to: "/compras", label: "Compras" },
+  { to: "/cadastros", label: "Cadastros" },
+];
+
+export default function Layout() {
+  const { session } = useAuth();
+  const { entidades, entidadeId, setEntidadeId } = useEntidade();
+
+  return (
+    <div className="min-h-screen bg-muted/30">
+      <header className="border-b bg-background">
+        <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3">
+          <span className="font-semibold tracking-tight">Dex Gold · Financeiro</span>
+          <nav className="flex gap-1">
+            {rotas.map((r) => (
+              <NavLink
+                key={r.to}
+                to={r.to}
+                end={r.to === "/"}
+                className={({ isActive }) =>
+                  cn("rounded-md px-3 py-1.5 text-sm", isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")
+                }
+              >
+                {r.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-3">
+            <Select value={entidadeId} onValueChange={setEntidadeId}>
+              <SelectTrigger className="w-64"><SelectValue placeholder="Entidade" /></SelectTrigger>
+              <SelectContent>
+                {entidades.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>{e.nome}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span className="text-xs text-muted-foreground">{session?.user.email}</span>
+            <Button variant="ghost" size="icon" title="Sair" onClick={() => supabase.auth.signOut()}><LogOut /></Button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl px-4 py-6">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

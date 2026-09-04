@@ -1,0 +1,2651 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+  public: {
+    Tables: {
+      alerta: {
+        Row: {
+          apuracao_id: string | null
+          compra_id: string | null
+          created_at: string
+          id: string
+          leva_id: string | null
+          mensagem: string
+          regra: string
+          severidade: Database["public"]["Enums"]["severidade"]
+          tratado_em: string | null
+          tratado_por: string | null
+          tratativa: string | null
+          valores: Json
+        }
+        Insert: {
+          apuracao_id?: string | null
+          compra_id?: string | null
+          created_at?: string
+          id?: string
+          leva_id?: string | null
+          mensagem: string
+          regra: string
+          severidade: Database["public"]["Enums"]["severidade"]
+          tratado_em?: string | null
+          tratado_por?: string | null
+          tratativa?: string | null
+          valores?: Json
+        }
+        Update: {
+          apuracao_id?: string | null
+          compra_id?: string | null
+          created_at?: string
+          id?: string
+          leva_id?: string | null
+          mensagem?: string
+          regra?: string
+          severidade?: Database["public"]["Enums"]["severidade"]
+          tratado_em?: string | null
+          tratado_por?: string | null
+          tratativa?: string | null
+          valores?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alerta_apuracao_id_fkey"
+            columns: ["apuracao_id"]
+            isOneToOne: false
+            referencedRelation: "apuracao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerta_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerta_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_caixa"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "alerta_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerta_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_dossie"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "alerta_leva_id_fkey"
+            columns: ["leva_id"]
+            isOneToOne: false
+            referencedRelation: "leva"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerta_leva_id_fkey"
+            columns: ["leva_id"]
+            isOneToOne: false
+            referencedRelation: "vw_margem_leva"
+            referencedColumns: ["leva_id"]
+          },
+          {
+            foreignKeyName: "alerta_tratado_por_fkey"
+            columns: ["tratado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      apuracao: {
+        Row: {
+          compra_id: string
+          created_at: string
+          id: string
+          importacao_id: string
+          peso_fino: number
+          teor_apurado: number
+          updated_at: string
+          venda_id: string | null
+        }
+        Insert: {
+          compra_id: string
+          created_at?: string
+          id?: string
+          importacao_id: string
+          peso_fino: number
+          teor_apurado: number
+          updated_at?: string
+          venda_id?: string | null
+        }
+        Update: {
+          compra_id?: string
+          created_at?: string
+          id?: string
+          importacao_id?: string
+          peso_fino?: number
+          teor_apurado?: number
+          updated_at?: string
+          venda_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "apuracao_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: true
+            referencedRelation: "compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "apuracao_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: true
+            referencedRelation: "vw_ciclo_caixa"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "apuracao_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: true
+            referencedRelation: "vw_compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "apuracao_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: true
+            referencedRelation: "vw_dossie"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "apuracao_importacao_id_fkey"
+            columns: ["importacao_id"]
+            isOneToOne: false
+            referencedRelation: "importacao_apuracao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "apuracao_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: false
+            referencedRelation: "venda"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      apuracao_historico: {
+        Row: {
+          apuracao_id: string
+          id: string
+          importacao_id: string | null
+          peso_fino_anterior: number
+          peso_fino_novo: number
+          registrado_em: string
+          teor_anterior: number
+          teor_novo: number
+        }
+        Insert: {
+          apuracao_id: string
+          id?: string
+          importacao_id?: string | null
+          peso_fino_anterior: number
+          peso_fino_novo: number
+          registrado_em?: string
+          teor_anterior: number
+          teor_novo: number
+        }
+        Update: {
+          apuracao_id?: string
+          id?: string
+          importacao_id?: string | null
+          peso_fino_anterior?: number
+          peso_fino_novo?: number
+          registrado_em?: string
+          teor_anterior?: number
+          teor_novo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "apuracao_historico_apuracao_id_fkey"
+            columns: ["apuracao_id"]
+            isOneToOne: false
+            referencedRelation: "apuracao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "apuracao_historico_importacao_id_fkey"
+            columns: ["importacao_id"]
+            isOneToOne: false
+            referencedRelation: "importacao_apuracao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atendimento: {
+        Row: {
+          created_at: string
+          descarte_motivo: string | null
+          entidade_id: string
+          id: string
+          lancado_em: string | null
+          lancado_por: string | null
+          origem_mensagem_id: string | null
+          origem_telefone: string | null
+          recebido_em: string
+          situacao: Database["public"]["Enums"]["situacao_atendimento"]
+          texto: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          descarte_motivo?: string | null
+          entidade_id: string
+          id?: string
+          lancado_em?: string | null
+          lancado_por?: string | null
+          origem_mensagem_id?: string | null
+          origem_telefone?: string | null
+          recebido_em: string
+          situacao?: Database["public"]["Enums"]["situacao_atendimento"]
+          texto?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          descarte_motivo?: string | null
+          entidade_id?: string
+          id?: string
+          lancado_em?: string | null
+          lancado_por?: string | null
+          origem_mensagem_id?: string | null
+          origem_telefone?: string | null
+          recebido_em?: string
+          situacao?: Database["public"]["Enums"]["situacao_atendimento"]
+          texto?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atendimento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atendimento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "atendimento_lancado_por_fkey"
+            columns: ["lancado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atendimento_midia: {
+        Row: {
+          atendimento_id: string
+          bytes: number | null
+          created_at: string
+          id: string
+          mime_type: string | null
+          recebido_em: string
+          storage_path: string
+        }
+        Insert: {
+          atendimento_id: string
+          bytes?: number | null
+          created_at?: string
+          id?: string
+          mime_type?: string | null
+          recebido_em?: string
+          storage_path: string
+        }
+        Update: {
+          atendimento_id?: string
+          bytes?: number | null
+          created_at?: string
+          id?: string
+          mime_type?: string | null
+          recebido_em?: string
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atendimento_midia_atendimento_id_fkey"
+            columns: ["atendimento_id"]
+            isOneToOne: false
+            referencedRelation: "atendimento"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      baixa: {
+        Row: {
+          conta_id: string
+          created_at: string
+          criado_por: string | null
+          data: string
+          desconto: number
+          id: string
+          juros: number
+          lancamento_id: string
+          observacao: string | null
+          valor: number
+        }
+        Insert: {
+          conta_id: string
+          created_at?: string
+          criado_por?: string | null
+          data: string
+          desconto?: number
+          id?: string
+          juros?: number
+          lancamento_id: string
+          observacao?: string | null
+          valor: number
+        }
+        Update: {
+          conta_id?: string
+          created_at?: string
+          criado_por?: string | null
+          data?: string
+          desconto?: number
+          id?: string
+          juros?: number
+          lancamento_id?: string
+          observacao?: string | null
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "baixa_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "baixa_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "baixa_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "baixa_lancamento_id_fkey"
+            columns: ["lancamento_id"]
+            isOneToOne: false
+            referencedRelation: "lancamento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "baixa_lancamento_id_fkey"
+            columns: ["lancamento_id"]
+            isOneToOne: false
+            referencedRelation: "vw_lancamento"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      categoria: {
+        Row: {
+          ativa: boolean
+          codigo: string
+          created_at: string
+          id: string
+          natureza: Database["public"]["Enums"]["natureza_lancamento"]
+          nome: string
+          operacional: boolean
+          pai_id: string | null
+        }
+        Insert: {
+          ativa?: boolean
+          codigo: string
+          created_at?: string
+          id?: string
+          natureza: Database["public"]["Enums"]["natureza_lancamento"]
+          nome: string
+          operacional?: boolean
+          pai_id?: string | null
+        }
+        Update: {
+          ativa?: boolean
+          codigo?: string
+          created_at?: string
+          id?: string
+          natureza?: Database["public"]["Enums"]["natureza_lancamento"]
+          nome?: string
+          operacional?: boolean
+          pai_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categoria_pai_id_fkey"
+            columns: ["pai_id"]
+            isOneToOne: false
+            referencedRelation: "categoria"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      centro_custo: {
+        Row: {
+          ativo: boolean
+          codigo: string
+          created_at: string
+          entidade_id: string | null
+          id: string
+          nome: string
+        }
+        Insert: {
+          ativo?: boolean
+          codigo: string
+          created_at?: string
+          entidade_id?: string | null
+          id?: string
+          nome: string
+        }
+        Update: {
+          ativo?: boolean
+          codigo?: string
+          created_at?: string
+          entidade_id?: string | null
+          id?: string
+          nome?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "centro_custo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centro_custo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      compra: {
+        Row: {
+          atendimento_id: string | null
+          cancelada_motivo: string | null
+          competencia: string | null
+          created_at: string
+          criado_por: string | null
+          data: string
+          descricao_joias: string | null
+          entidade_id: string
+          forma_pagamento: Database["public"]["Enums"]["forma_pagamento"]
+          id: string
+          lote_id: string | null
+          nf_entrada: string | null
+          nf_entrada_chave: string | null
+          override_motivo: string | null
+          pessoa_id: string
+          situacao: Database["public"]["Enums"]["situacao_compra"]
+          updated_at: string
+          valor_pago: number
+        }
+        Insert: {
+          atendimento_id?: string | null
+          cancelada_motivo?: string | null
+          competencia?: string | null
+          created_at?: string
+          criado_por?: string | null
+          data: string
+          descricao_joias?: string | null
+          entidade_id: string
+          forma_pagamento: Database["public"]["Enums"]["forma_pagamento"]
+          id?: string
+          lote_id?: string | null
+          nf_entrada?: string | null
+          nf_entrada_chave?: string | null
+          override_motivo?: string | null
+          pessoa_id: string
+          situacao?: Database["public"]["Enums"]["situacao_compra"]
+          updated_at?: string
+          valor_pago: number
+        }
+        Update: {
+          atendimento_id?: string | null
+          cancelada_motivo?: string | null
+          competencia?: string | null
+          created_at?: string
+          criado_por?: string | null
+          data?: string
+          descricao_joias?: string | null
+          entidade_id?: string
+          forma_pagamento?: Database["public"]["Enums"]["forma_pagamento"]
+          id?: string
+          lote_id?: string | null
+          nf_entrada?: string | null
+          nf_entrada_chave?: string | null
+          override_motivo?: string | null
+          pessoa_id?: string
+          situacao?: Database["public"]["Enums"]["situacao_compra"]
+          updated_at?: string
+          valor_pago?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compra_atendimento_id_fkey"
+            columns: ["atendimento_id"]
+            isOneToOne: false
+            referencedRelation: "atendimento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_lote_fk"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lote"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "pessoa"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compra_item: {
+        Row: {
+          compra_id: string
+          created_at: string
+          gramas_brutas: number
+          gramas_finas_declaradas: number | null
+          id: string
+          pureza_declarada: number
+          teor_id: number
+        }
+        Insert: {
+          compra_id: string
+          created_at?: string
+          gramas_brutas: number
+          gramas_finas_declaradas?: number | null
+          id?: string
+          pureza_declarada: number
+          teor_id: number
+        }
+        Update: {
+          compra_id?: string
+          created_at?: string
+          gramas_brutas?: number
+          gramas_finas_declaradas?: number | null
+          id?: string
+          pureza_declarada?: number
+          teor_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compra_item_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_item_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_caixa"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "compra_item_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_item_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_dossie"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "compra_item_teor_id_fkey"
+            columns: ["teor_id"]
+            isOneToOne: false
+            referencedRelation: "teor"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conciliacao: {
+        Row: {
+          automatica: boolean
+          baixa_id: string
+          conciliado_por: string | null
+          created_at: string
+          extrato_item_id: string
+          id: string
+        }
+        Insert: {
+          automatica?: boolean
+          baixa_id: string
+          conciliado_por?: string | null
+          created_at?: string
+          extrato_item_id: string
+          id?: string
+        }
+        Update: {
+          automatica?: boolean
+          baixa_id?: string
+          conciliado_por?: string | null
+          created_at?: string
+          extrato_item_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conciliacao_baixa_id_fkey"
+            columns: ["baixa_id"]
+            isOneToOne: false
+            referencedRelation: "baixa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conciliacao_baixa_id_fkey"
+            columns: ["baixa_id"]
+            isOneToOne: false
+            referencedRelation: "vw_baixa_pendente"
+            referencedColumns: ["baixa_id"]
+          },
+          {
+            foreignKeyName: "conciliacao_conciliado_por_fkey"
+            columns: ["conciliado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conciliacao_extrato_item_id_fkey"
+            columns: ["extrato_item_id"]
+            isOneToOne: false
+            referencedRelation: "extrato_item"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conciliacao_extrato_item_id_fkey"
+            columns: ["extrato_item_id"]
+            isOneToOne: false
+            referencedRelation: "vw_extrato_pendente"
+            referencedColumns: ["extrato_item_id"]
+          },
+        ]
+      }
+      conta: {
+        Row: {
+          agencia: string | null
+          ativa: boolean
+          banco: string | null
+          created_at: string
+          data_inicial: string
+          entidade_id: string
+          id: string
+          nome: string
+          numero: string | null
+          saldo_inicial: number
+          updated_at: string
+        }
+        Insert: {
+          agencia?: string | null
+          ativa?: boolean
+          banco?: string | null
+          created_at?: string
+          data_inicial: string
+          entidade_id: string
+          id?: string
+          nome: string
+          numero?: string | null
+          saldo_inicial?: number
+          updated_at?: string
+        }
+        Update: {
+          agencia?: string | null
+          ativa?: boolean
+          banco?: string | null
+          created_at?: string
+          data_inicial?: string
+          entidade_id?: string
+          id?: string
+          nome?: string
+          numero?: string | null
+          saldo_inicial?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      contraparte: {
+        Row: {
+          apelidos: string[]
+          ativa: boolean
+          cnpj: string | null
+          created_at: string
+          id: string
+          nome: string
+        }
+        Insert: {
+          apelidos?: string[]
+          ativa?: boolean
+          cnpj?: string | null
+          created_at?: string
+          id?: string
+          nome: string
+        }
+        Update: {
+          apelidos?: string[]
+          ativa?: boolean
+          cnpj?: string | null
+          created_at?: string
+          id?: string
+          nome?: string
+        }
+        Relationships: []
+      }
+      cotacao: {
+        Row: {
+          created_at: string
+          data: string
+          fonte: string | null
+          id: string
+          metal: Database["public"]["Enums"]["metal"]
+          valor_grama_fina: number
+        }
+        Insert: {
+          created_at?: string
+          data: string
+          fonte?: string | null
+          id?: string
+          metal: Database["public"]["Enums"]["metal"]
+          valor_grama_fina: number
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          fonte?: string | null
+          id?: string
+          metal?: Database["public"]["Enums"]["metal"]
+          valor_grama_fina?: number
+        }
+        Relationships: []
+      }
+      documento: {
+        Row: {
+          bytes: number | null
+          compra_id: string
+          created_at: string
+          enviado_por: string | null
+          id: string
+          mime_type: string | null
+          origem_midia_id: string | null
+          storage_path: string
+          tipo: Database["public"]["Enums"]["tipo_documento"]
+        }
+        Insert: {
+          bytes?: number | null
+          compra_id: string
+          created_at?: string
+          enviado_por?: string | null
+          id?: string
+          mime_type?: string | null
+          origem_midia_id?: string | null
+          storage_path: string
+          tipo: Database["public"]["Enums"]["tipo_documento"]
+        }
+        Update: {
+          bytes?: number | null
+          compra_id?: string
+          created_at?: string
+          enviado_por?: string | null
+          id?: string
+          mime_type?: string | null
+          origem_midia_id?: string | null
+          storage_path?: string
+          tipo?: Database["public"]["Enums"]["tipo_documento"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_caixa"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "documento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_dossie"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "documento_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documento_origem_midia_id_fkey"
+            columns: ["origem_midia_id"]
+            isOneToOne: false
+            referencedRelation: "atendimento_midia"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entidade: {
+        Row: {
+          ativa: boolean
+          created_at: string
+          documento: string | null
+          id: string
+          nome: string
+          observacao: string | null
+          regime: string | null
+          tipo: Database["public"]["Enums"]["tipo_entidade"]
+          updated_at: string
+        }
+        Insert: {
+          ativa?: boolean
+          created_at?: string
+          documento?: string | null
+          id?: string
+          nome: string
+          observacao?: string | null
+          regime?: string | null
+          tipo: Database["public"]["Enums"]["tipo_entidade"]
+          updated_at?: string
+        }
+        Update: {
+          ativa?: boolean
+          created_at?: string
+          documento?: string | null
+          id?: string
+          nome?: string
+          observacao?: string | null
+          regime?: string | null
+          tipo?: Database["public"]["Enums"]["tipo_entidade"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      extrato_item: {
+        Row: {
+          conta_id: string
+          created_at: string
+          data: string
+          descricao: string | null
+          fitid: string
+          id: string
+          ignorado: boolean
+          ignorado_motivo: string | null
+          importacao_id: string
+          memo: string | null
+          valor: number
+        }
+        Insert: {
+          conta_id: string
+          created_at?: string
+          data: string
+          descricao?: string | null
+          fitid: string
+          id?: string
+          ignorado?: boolean
+          ignorado_motivo?: string | null
+          importacao_id: string
+          memo?: string | null
+          valor: number
+        }
+        Update: {
+          conta_id?: string
+          created_at?: string
+          data?: string
+          descricao?: string | null
+          fitid?: string
+          id?: string
+          ignorado?: boolean
+          ignorado_motivo?: string | null
+          importacao_id?: string
+          memo?: string | null
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extrato_item_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extrato_item_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "extrato_item_importacao_id_fkey"
+            columns: ["importacao_id"]
+            isOneToOne: false
+            referencedRelation: "importacao_extrato"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      importacao_apuracao: {
+        Row: {
+          arquivo_nome: string
+          hash_sha256: string
+          id: string
+          importado_em: string
+          importado_por: string | null
+          linhas: number | null
+          observacao: string | null
+        }
+        Insert: {
+          arquivo_nome: string
+          hash_sha256: string
+          id?: string
+          importado_em?: string
+          importado_por?: string | null
+          linhas?: number | null
+          observacao?: string | null
+        }
+        Update: {
+          arquivo_nome?: string
+          hash_sha256?: string
+          id?: string
+          importado_em?: string
+          importado_por?: string | null
+          linhas?: number | null
+          observacao?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "importacao_apuracao_importado_por_fkey"
+            columns: ["importado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      importacao_extrato: {
+        Row: {
+          arquivo_nome: string
+          conta_id: string
+          hash_sha256: string
+          id: string
+          importado_em: string
+          importado_por: string | null
+          linhas: number | null
+          linhas_novas: number | null
+          periodo_fim: string | null
+          periodo_ini: string | null
+        }
+        Insert: {
+          arquivo_nome: string
+          conta_id: string
+          hash_sha256: string
+          id?: string
+          importado_em?: string
+          importado_por?: string | null
+          linhas?: number | null
+          linhas_novas?: number | null
+          periodo_fim?: string | null
+          periodo_ini?: string | null
+        }
+        Update: {
+          arquivo_nome?: string
+          conta_id?: string
+          hash_sha256?: string
+          id?: string
+          importado_em?: string
+          importado_por?: string | null
+          linhas?: number | null
+          linhas_novas?: number | null
+          periodo_fim?: string | null
+          periodo_ini?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "importacao_extrato_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "importacao_extrato_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "importacao_extrato_importado_por_fkey"
+            columns: ["importado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lancamento: {
+        Row: {
+          automatico: boolean
+          cancelado: boolean
+          cancelado_motivo: string | null
+          categoria_id: string | null
+          centro_custo_id: string | null
+          competencia: string
+          compra_id: string | null
+          conta_prevista_id: string | null
+          contraparte_entidade_id: string | null
+          contraparte_id: string | null
+          created_at: string
+          criado_por: string | null
+          descricao: string
+          documento: string | null
+          emissao: string
+          entidade_id: string
+          id: string
+          natureza: Database["public"]["Enums"]["natureza_lancamento"]
+          parcela: number
+          parcela_total: number
+          pessoa_id: string | null
+          transferencia_par_id: string | null
+          updated_at: string
+          valor: number
+          vencimento: string
+          venda_id: string | null
+        }
+        Insert: {
+          automatico?: boolean
+          cancelado?: boolean
+          cancelado_motivo?: string | null
+          categoria_id?: string | null
+          centro_custo_id?: string | null
+          competencia: string
+          compra_id?: string | null
+          conta_prevista_id?: string | null
+          contraparte_entidade_id?: string | null
+          contraparte_id?: string | null
+          created_at?: string
+          criado_por?: string | null
+          descricao: string
+          documento?: string | null
+          emissao?: string
+          entidade_id: string
+          id?: string
+          natureza: Database["public"]["Enums"]["natureza_lancamento"]
+          parcela?: number
+          parcela_total?: number
+          pessoa_id?: string | null
+          transferencia_par_id?: string | null
+          updated_at?: string
+          valor: number
+          vencimento: string
+          venda_id?: string | null
+        }
+        Update: {
+          automatico?: boolean
+          cancelado?: boolean
+          cancelado_motivo?: string | null
+          categoria_id?: string | null
+          centro_custo_id?: string | null
+          competencia?: string
+          compra_id?: string | null
+          conta_prevista_id?: string | null
+          contraparte_entidade_id?: string | null
+          contraparte_id?: string | null
+          created_at?: string
+          criado_por?: string | null
+          descricao?: string
+          documento?: string | null
+          emissao?: string
+          entidade_id?: string
+          id?: string
+          natureza?: Database["public"]["Enums"]["natureza_lancamento"]
+          parcela?: number
+          parcela_total?: number
+          pessoa_id?: string | null
+          transferencia_par_id?: string | null
+          updated_at?: string
+          valor?: number
+          vencimento?: string
+          venda_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lancamento_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "categoria"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_centro_custo_id_fkey"
+            columns: ["centro_custo_id"]
+            isOneToOne: false
+            referencedRelation: "centro_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_caixa"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "lancamento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_dossie"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "lancamento_conta_prevista_id_fkey"
+            columns: ["conta_prevista_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_conta_prevista_id_fkey"
+            columns: ["conta_prevista_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "lancamento_contraparte_entidade_id_fkey"
+            columns: ["contraparte_entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_contraparte_entidade_id_fkey"
+            columns: ["contraparte_entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_contraparte_id_fkey"
+            columns: ["contraparte_id"]
+            isOneToOne: false
+            referencedRelation: "contraparte"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "pessoa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_transferencia_par_id_fkey"
+            columns: ["transferencia_par_id"]
+            isOneToOne: false
+            referencedRelation: "lancamento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_transferencia_par_id_fkey"
+            columns: ["transferencia_par_id"]
+            isOneToOne: false
+            referencedRelation: "vw_lancamento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: false
+            referencedRelation: "venda"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leva: {
+        Row: {
+          created_at: string
+          data_envio: string | null
+          entidade_id: string
+          id: string
+          numero: number
+          observacao: string | null
+          situacao: Database["public"]["Enums"]["situacao_leva"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          data_envio?: string | null
+          entidade_id: string
+          id?: string
+          numero: number
+          observacao?: string | null
+          situacao?: Database["public"]["Enums"]["situacao_leva"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data_envio?: string | null
+          entidade_id?: string
+          id?: string
+          numero?: number
+          observacao?: string | null
+          situacao?: Database["public"]["Enums"]["situacao_leva"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leva_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leva_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      lote: {
+        Row: {
+          created_at: string
+          entidade_id: string
+          id: string
+          leva_id: string | null
+          numero_controle: number
+        }
+        Insert: {
+          created_at?: string
+          entidade_id: string
+          id?: string
+          leva_id?: string | null
+          numero_controle: number
+        }
+        Update: {
+          created_at?: string
+          entidade_id?: string
+          id?: string
+          leva_id?: string | null
+          numero_controle?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "lote_leva_id_fkey"
+            columns: ["leva_id"]
+            isOneToOne: false
+            referencedRelation: "leva"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_leva_id_fkey"
+            columns: ["leva_id"]
+            isOneToOne: false
+            referencedRelation: "vw_margem_leva"
+            referencedColumns: ["leva_id"]
+          },
+        ]
+      }
+      parametro: {
+        Row: {
+          chave: string
+          created_at: string
+          id: string
+          observacao: string | null
+          valor: number
+          vigencia_fim: string | null
+          vigencia_ini: string
+        }
+        Insert: {
+          chave: string
+          created_at?: string
+          id?: string
+          observacao?: string | null
+          valor: number
+          vigencia_fim?: string | null
+          vigencia_ini: string
+        }
+        Update: {
+          chave?: string
+          created_at?: string
+          id?: string
+          observacao?: string | null
+          valor?: number
+          vigencia_fim?: string | null
+          vigencia_ini?: string
+        }
+        Relationships: []
+      }
+      pessoa: {
+        Row: {
+          bairro: string | null
+          cep: string | null
+          cidade: string | null
+          complemento: string | null
+          cpf: string
+          created_at: string
+          data_nascimento: string | null
+          email: string | null
+          id: string
+          logradouro: string | null
+          nome: string
+          nome_busca: string | null
+          numero: string | null
+          observacao: string | null
+          telefone: string | null
+          uf: string | null
+          updated_at: string
+        }
+        Insert: {
+          bairro?: string | null
+          cep?: string | null
+          cidade?: string | null
+          complemento?: string | null
+          cpf: string
+          created_at?: string
+          data_nascimento?: string | null
+          email?: string | null
+          id?: string
+          logradouro?: string | null
+          nome: string
+          nome_busca?: string | null
+          numero?: string | null
+          observacao?: string | null
+          telefone?: string | null
+          uf?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bairro?: string | null
+          cep?: string | null
+          cidade?: string | null
+          complemento?: string | null
+          cpf?: string
+          created_at?: string
+          data_nascimento?: string | null
+          email?: string | null
+          id?: string
+          logradouro?: string | null
+          nome?: string
+          nome_busca?: string | null
+          numero?: string | null
+          observacao?: string | null
+          telefone?: string | null
+          uf?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      teor: {
+        Row: {
+          aproximado: boolean
+          id: number
+          metal: Database["public"]["Enums"]["metal"]
+          ordem: number
+          pureza: number
+          rotulo: string
+        }
+        Insert: {
+          aproximado?: boolean
+          id: number
+          metal: Database["public"]["Enums"]["metal"]
+          ordem: number
+          pureza: number
+          rotulo: string
+        }
+        Update: {
+          aproximado?: boolean
+          id?: number
+          metal?: Database["public"]["Enums"]["metal"]
+          ordem?: number
+          pureza?: number
+          rotulo?: string
+        }
+        Relationships: []
+      }
+      transferencia: {
+        Row: {
+          conta_destino_id: string
+          conta_origem_id: string
+          created_at: string
+          criado_por: string | null
+          data: string
+          descricao: string | null
+          id: string
+          lancamento_entrada_id: string | null
+          lancamento_saida_id: string | null
+          valor: number
+        }
+        Insert: {
+          conta_destino_id: string
+          conta_origem_id: string
+          created_at?: string
+          criado_por?: string | null
+          data: string
+          descricao?: string | null
+          id?: string
+          lancamento_entrada_id?: string | null
+          lancamento_saida_id?: string | null
+          valor: number
+        }
+        Update: {
+          conta_destino_id?: string
+          conta_origem_id?: string
+          created_at?: string
+          criado_por?: string | null
+          data?: string
+          descricao?: string | null
+          id?: string
+          lancamento_entrada_id?: string | null
+          lancamento_saida_id?: string | null
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transferencia_conta_destino_id_fkey"
+            columns: ["conta_destino_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencia_conta_destino_id_fkey"
+            columns: ["conta_destino_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "transferencia_conta_origem_id_fkey"
+            columns: ["conta_origem_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencia_conta_origem_id_fkey"
+            columns: ["conta_origem_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "transferencia_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencia_lancamento_entrada_id_fkey"
+            columns: ["lancamento_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "lancamento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencia_lancamento_entrada_id_fkey"
+            columns: ["lancamento_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_lancamento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencia_lancamento_saida_id_fkey"
+            columns: ["lancamento_saida_id"]
+            isOneToOne: false
+            referencedRelation: "lancamento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencia_lancamento_saida_id_fkey"
+            columns: ["lancamento_saida_id"]
+            isOneToOne: false
+            referencedRelation: "vw_lancamento"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      usuario: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          id: string
+          nome: string
+          papel: Database["public"]["Enums"]["papel_usuario"]
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          id: string
+          nome: string
+          papel?: Database["public"]["Enums"]["papel_usuario"]
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome?: string
+          papel?: Database["public"]["Enums"]["papel_usuario"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      venda: {
+        Row: {
+          contraparte_id: string
+          created_at: string
+          data: string | null
+          entidade_id: string
+          id: string
+          leva_id: string | null
+          peso_fino_total: number | null
+          updated_at: string
+          valor: number | null
+        }
+        Insert: {
+          contraparte_id: string
+          created_at?: string
+          data?: string | null
+          entidade_id: string
+          id?: string
+          leva_id?: string | null
+          peso_fino_total?: number | null
+          updated_at?: string
+          valor?: number | null
+        }
+        Update: {
+          contraparte_id?: string
+          created_at?: string
+          data?: string | null
+          entidade_id?: string
+          id?: string
+          leva_id?: string | null
+          peso_fino_total?: number | null
+          updated_at?: string
+          valor?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venda_contraparte_id_fkey"
+            columns: ["contraparte_id"]
+            isOneToOne: false
+            referencedRelation: "contraparte"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "venda_leva_id_fkey"
+            columns: ["leva_id"]
+            isOneToOne: false
+            referencedRelation: "leva"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_leva_id_fkey"
+            columns: ["leva_id"]
+            isOneToOne: false
+            referencedRelation: "vw_margem_leva"
+            referencedColumns: ["leva_id"]
+          },
+        ]
+      }
+      venda_nota: {
+        Row: {
+          id: string
+          numero: string
+          venda_id: string
+        }
+        Insert: {
+          id?: string
+          numero: string
+          venda_id: string
+        }
+        Update: {
+          id?: string
+          numero?: string
+          venda_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venda_nota_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: false
+            referencedRelation: "venda"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      vw_acumulado_mensal: {
+        Row: {
+          competencia: string | null
+          cpf: string | null
+          nome: string | null
+          pessoa_id: string | null
+          qtd_operacoes: number | null
+          teto: number | null
+          total_mes: number | null
+          uso_do_teto: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compra_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "pessoa"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vw_aging: {
+        Row: {
+          entidade_id: string | null
+          entidade_nome: string | null
+          faixa: string | null
+          natureza: Database["public"]["Enums"]["natureza_lancamento"] | null
+          titulos: number | null
+          total: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      vw_baixa_pendente: {
+        Row: {
+          baixa_id: string | null
+          conta_id: string | null
+          data: string | null
+          descricao: string | null
+          entidade_id: string | null
+          natureza: Database["public"]["Enums"]["natureza_lancamento"] | null
+          valor: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "baixa_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "baixa_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      vw_capital_empatado: {
+        Row: {
+          acima_60_dias: number | null
+          capital_na_rua: number | null
+          compras_em_aberto: number | null
+          dias_maximo: number | null
+          dias_medios: number | null
+          entidade_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      vw_ciclo_caixa: {
+        Row: {
+          compra_id: string | null
+          data_compra: string | null
+          data_envio: string | null
+          data_venda: string | null
+          dias_ate_embarque: number | null
+          dias_ate_recebimento: number | null
+          dias_ate_venda: number | null
+          dias_no_giro: number | null
+          em_aberto: boolean | null
+          entidade_id: string | null
+          leva: number | null
+          ultimo_recebimento: string | null
+          valor_pago: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      vw_compra: {
+        Row: {
+          competencia: string | null
+          composicao: string | null
+          cpf: string | null
+          created_at: string | null
+          custo_grama_bruta: number | null
+          custo_grama_fina_apurada: number | null
+          custo_grama_fina_declarada: number | null
+          data: string | null
+          desvio_gramas_finas: number | null
+          desvio_teor: number | null
+          entidade_id: string | null
+          forma_pagamento: Database["public"]["Enums"]["forma_pagamento"] | null
+          gramas_brutas: number | null
+          gramas_finas_apuradas: number | null
+          gramas_finas_declaradas: number | null
+          id: string | null
+          leva_id: string | null
+          lote_id: string | null
+          nf_entrada: string | null
+          numero_controle: number | null
+          pessoa_id: string | null
+          pessoa_nome: string | null
+          situacao: Database["public"]["Enums"]["situacao_compra"] | null
+          teor_apurado: number | null
+          teor_declarado_medio: number | null
+          valor_pago: number | null
+          venda_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "apuracao_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: false
+            referencedRelation: "venda"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_lote_fk"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lote"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "pessoa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_leva_id_fkey"
+            columns: ["leva_id"]
+            isOneToOne: false
+            referencedRelation: "leva"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_leva_id_fkey"
+            columns: ["leva_id"]
+            isOneToOne: false
+            referencedRelation: "vw_margem_leva"
+            referencedColumns: ["leva_id"]
+          },
+        ]
+      }
+      vw_dossie: {
+        Row: {
+          completo: boolean | null
+          compra_id: string | null
+          tem_comprovante: boolean | null
+          tem_danfe: boolean | null
+          tem_ficha: boolean | null
+          tem_foto_balanca: boolean | null
+          tem_identidade: boolean | null
+        }
+        Relationships: []
+      }
+      vw_dre: {
+        Row: {
+          categoria_codigo: string | null
+          categoria_nome: string | null
+          competencia: string | null
+          entidade_id: string | null
+          entidade_nome: string | null
+          natureza: Database["public"]["Enums"]["natureza_lancamento"] | null
+          titulos: number | null
+          valor: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      vw_extrato_pendente: {
+        Row: {
+          conta_id: string | null
+          conta_nome: string | null
+          data: string | null
+          descricao: string | null
+          entidade_id: string | null
+          extrato_item_id: string | null
+          memo: string | null
+          natureza_esperada:
+            | Database["public"]["Enums"]["natureza_lancamento"]
+            | null
+          valor: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "extrato_item_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extrato_item_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+        ]
+      }
+      vw_fluxo_caixa: {
+        Row: {
+          data: string | null
+          entidade_id: string | null
+          natureza: Database["public"]["Enums"]["natureza_lancamento"] | null
+          operacional: boolean | null
+          tipo: string | null
+          valor: number | null
+        }
+        Relationships: []
+      }
+      vw_lancamento: {
+        Row: {
+          automatico: boolean | null
+          cancelado: boolean | null
+          categoria_codigo: string | null
+          categoria_id: string | null
+          categoria_nome: string | null
+          centro_custo_id: string | null
+          competencia: string | null
+          compra_id: string | null
+          contraparte_id: string | null
+          descricao: string | null
+          dias_atraso: number | null
+          documento: string | null
+          emissao: string | null
+          entidade_id: string | null
+          entidade_nome: string | null
+          id: string | null
+          natureza: Database["public"]["Enums"]["natureza_lancamento"] | null
+          operacional: boolean | null
+          parcela: number | null
+          parcela_total: number | null
+          pessoa_id: string | null
+          saldo: number | null
+          situacao: string | null
+          ultima_baixa: string | null
+          valor: number | null
+          valor_baixado: number | null
+          valor_movimentado: number | null
+          vencimento: string | null
+          venda_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lancamento_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "categoria"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_centro_custo_id_fkey"
+            columns: ["centro_custo_id"]
+            isOneToOne: false
+            referencedRelation: "centro_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_caixa"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "lancamento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_dossie"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "lancamento_contraparte_id_fkey"
+            columns: ["contraparte_id"]
+            isOneToOne: false
+            referencedRelation: "contraparte"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "pessoa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: false
+            referencedRelation: "venda"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vw_margem_leva: {
+        Row: {
+          custo_total: number | null
+          data_envio: string | null
+          entidade_id: string | null
+          gramas_finas_apuradas: number | null
+          leva_id: string | null
+          margem_bruta: number | null
+          margem_percentual: number | null
+          numero: number | null
+          qtd_compras: number | null
+          recebido: number | null
+          receita_venda: number | null
+          situacao: Database["public"]["Enums"]["situacao_leva"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leva_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leva_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      vw_movimento_ouro: {
+        Row: {
+          apurado: boolean | null
+          compra_id: string | null
+          data: string | null
+          entidade_id: string | null
+          gramas_finas: number | null
+          leva_id: string | null
+          tipo: string | null
+          valor: number | null
+        }
+        Relationships: []
+      }
+      vw_painel_financeiro: {
+        Row: {
+          a_pagar_7_dias: number | null
+          a_pagar_aberto: number | null
+          a_pagar_vencido: number | null
+          a_receber_aberto: number | null
+          a_receber_vencido: number | null
+          alertas_aviso: number | null
+          alertas_bloqueio: number | null
+          entidade_id: string | null
+          entidade_nome: string | null
+          extrato_a_conciliar: number | null
+          saldo_hoje: number | null
+        }
+        Insert: {
+          a_pagar_7_dias?: never
+          a_pagar_aberto?: never
+          a_pagar_vencido?: never
+          a_receber_aberto?: never
+          a_receber_vencido?: never
+          alertas_aviso?: never
+          alertas_bloqueio?: never
+          entidade_id?: string | null
+          entidade_nome?: string | null
+          extrato_a_conciliar?: never
+          saldo_hoje?: never
+        }
+        Update: {
+          a_pagar_7_dias?: never
+          a_pagar_aberto?: never
+          a_pagar_vencido?: never
+          a_receber_aberto?: never
+          a_receber_vencido?: never
+          alertas_aviso?: never
+          alertas_bloqueio?: never
+          entidade_id?: string | null
+          entidade_nome?: string | null
+          extrato_a_conciliar?: never
+          saldo_hoje?: never
+        }
+        Relationships: []
+      }
+      vw_resultado_mensal: {
+        Row: {
+          competencia: string | null
+          despesas: number | null
+          entidade_id: string | null
+          entidade_nome: string | null
+          receitas: number | null
+          resultado: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      vw_saldo_conta: {
+        Row: {
+          banco: string | null
+          conta_id: string | null
+          conta_nome: string | null
+          data_inicial: string | null
+          diferenca: number | null
+          entidade_id: string | null
+          linhas_nao_conciliadas: number | null
+          saldo_extrato: number | null
+          saldo_inicial: number | null
+          saldo_sistema: number | null
+          ultimo_extrato: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+        ]
+      }
+      vw_saldo_ouro: {
+        Row: {
+          entidade_id: string | null
+          parcela_estimada: number | null
+          saldo_gramas_finas: number | null
+          ultima_movimentacao: string | null
+        }
+        Relationships: []
+      }
+    }
+    Functions: {
+      fn_acumulado_mes: {
+        Args: { p_data: string; p_excluir_compra?: string; p_pessoa_id: string }
+        Returns: number
+      }
+      fn_avaliar_compra: { Args: { p_compra_id: string }; Returns: number }
+      fn_brl: { Args: { v: number }; Returns: string }
+      fn_conciliar_automatico: {
+        Args: { p_conta: string; p_tolerancia_dias?: number }
+        Returns: number
+      }
+      fn_cotacao: {
+        Args: { p_data: string; p_metal: Database["public"]["Enums"]["metal"] }
+        Returns: number
+      }
+      fn_lacunas_nf: {
+        Args: { p_competencia: string; p_entidade: string }
+        Returns: {
+          faltando: number
+          nf_ate: number
+          nf_de: number
+        }[]
+      }
+      fn_papel_atual: {
+        Args: never
+        Returns: Database["public"]["Enums"]["papel_usuario"]
+      }
+      fn_parametro: {
+        Args: { p_chave: string; p_data?: string }
+        Returns: number
+      }
+      fn_pct: { Args: { casas?: number; v: number }; Returns: string }
+      fn_projecao_caixa: {
+        Args: { p_dias?: number; p_entidade: string }
+        Returns: {
+          data: string
+          entradas: number
+          resultado_dia: number
+          saidas: number
+          saldo_projetado: number
+        }[]
+      }
+      fn_transferir: {
+        Args: {
+          p_conta_destino: string
+          p_conta_origem: string
+          p_data: string
+          p_descricao?: string
+          p_valor: number
+        }
+        Returns: string
+      }
+      fn_verificar_levas_sem_apuracao: { Args: never; Returns: number }
+      immutable_unaccent: { Args: { "": string }; Returns: string }
+      is_admin: { Args: never; Returns: boolean }
+      pode_operar: { Args: never; Returns: boolean }
+      pode_supervisionar: { Args: never; Returns: boolean }
+      show_limit: { Args: never; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
+      unaccent: { Args: { "": string }; Returns: string }
+    }
+    Enums: {
+      forma_pagamento:
+        | "pix"
+        | "ted"
+        | "dinheiro"
+        | "pix_dinheiro"
+        | "ted_dinheiro"
+      metal: "ouro" | "prata" | "platina"
+      natureza_lancamento: "pagar" | "receber"
+      papel_usuario: "admin" | "supervisor" | "operador"
+      severidade: "aviso" | "bloqueio"
+      situacao_atendimento:
+        | "recebido"
+        | "em_lancamento"
+        | "lancado"
+        | "descartado"
+      situacao_compra: "rascunho" | "confirmada" | "cancelada"
+      situacao_leva: "aberta" | "enviada" | "apurada" | "liquidada"
+      tipo_documento:
+        | "danfe_entrada"
+        | "identidade"
+        | "comprovante_pagamento"
+        | "foto_balanca"
+        | "ficha_cadastral"
+        | "outro"
+      tipo_entidade: "pf" | "pj"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {
+      forma_pagamento: [
+        "pix",
+        "ted",
+        "dinheiro",
+        "pix_dinheiro",
+        "ted_dinheiro",
+      ],
+      metal: ["ouro", "prata", "platina"],
+      natureza_lancamento: ["pagar", "receber"],
+      papel_usuario: ["admin", "supervisor", "operador"],
+      severidade: ["aviso", "bloqueio"],
+      situacao_atendimento: [
+        "recebido",
+        "em_lancamento",
+        "lancado",
+        "descartado",
+      ],
+      situacao_compra: ["rascunho", "confirmada", "cancelada"],
+      situacao_leva: ["aberta", "enviada", "apurada", "liquidada"],
+      tipo_documento: [
+        "danfe_entrada",
+        "identidade",
+        "comprovante_pagamento",
+        "foto_balanca",
+        "ficha_cadastral",
+        "outro",
+      ],
+      tipo_entidade: ["pf", "pj"],
+    },
+  },
+} as const
+
