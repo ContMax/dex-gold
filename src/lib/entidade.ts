@@ -1,5 +1,5 @@
 import type { Tables } from "@/integrations/supabase/client";
-import { cnpjCurto } from "@/lib/format";
+import { cnpjRaiz } from "@/lib/format";
 
 /**
  * Os regimes tributários aceitos.
@@ -24,21 +24,39 @@ export const rotuloRegime = (v: string | null | undefined) =>
 type EntidadeRotulo = Pick<Tables<"entidade">, "nome" | "razao_social" | "documento" | "tipo">;
 
 /**
- * Como a entidade aparece na tela: `44.439 Dex Gold Comercio de Joias LTDA`.
+ * Quantos caracteres da razão social cabem no rótulo antes de reticências.
  *
- * O prefixo são os cinco primeiros dígitos do CNPJ — o suficiente para
- * distinguir empresas do mesmo grupo sem ocupar a largura toda do seletor.
+ * É um número fixo de propósito: o seletor do cabeçalho fica com largura
+ * previsível, e todas as entidades ocupam a mesma faixa, em vez de a lista
+ * dançar conforme o tamanho do nome de cada uma.
+ */
+export const LIMITE_NOME = 24;
+
+/** Corta em `limite` caracteres e fecha com reticências. */
+export function encurtar(texto: string, limite = LIMITE_NOME): string {
+  return texto.length > limite ? `${texto.slice(0, limite).trimEnd()}…` : texto;
+}
+
+/**
+ * Como a entidade aparece na tela: `44.439.352 Dex Gold Comercio de Joi…`.
  *
- * Sem CNPJ (pessoa física, ou empresa ainda sem documento) mostra só o nome,
- * sem prefixo vazio nem traço solto. E `nome` é o último recurso: a razão
+ * O prefixo é a raiz do CNPJ — os 8 primeiros dígitos, que identificam a
+ * empresa. Sem CNPJ (pessoa física, ou empresa ainda sem documento) mostra só o
+ * nome, sem prefixo vazio nem traço solto. E `nome` é o último recurso: a razão
  * social é opcional, o nome não.
+ *
+ * `limite: 0` devolve o nome inteiro, para onde houver espaço.
  *
  * ⚠ Isto é só apresentação. `entidade.nome` continua sendo a chave de busca
  * literal usada em seed, smoke tests e em useEntidade — nunca troque o valor
  * gravado por causa de como ele aparece.
  */
-export function rotuloEntidade(e: EntidadeRotulo): string {
+export function rotuloEntidade(e: EntidadeRotulo, limite = LIMITE_NOME): string {
   const nome = e.razao_social?.trim() || e.nome;
-  const prefixo = e.tipo === "pj" ? cnpjCurto(e.documento) : "";
-  return prefixo ? `${prefixo} ${nome}` : nome;
+  const curto = limite > 0 ? encurtar(nome, limite) : nome;
+  const prefixo = e.tipo === "pj" ? cnpjRaiz(e.documento) : "";
+  return prefixo ? `${prefixo} ${curto}` : curto;
 }
+
+/** O rótulo sem corte, para o `title` de quem mostra a versão encurtada. */
+export const rotuloEntidadeCompleto = (e: EntidadeRotulo) => rotuloEntidade(e, 0);

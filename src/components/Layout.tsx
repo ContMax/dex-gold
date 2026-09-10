@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useEntidade } from "@/hooks/useEntidade";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { rotuloEntidade } from "@/lib/entidade";
+import { rotuloEntidade, rotuloEntidadeCompleto } from "@/lib/entidade";
 import { cn } from "@/lib/utils";
 
 const rotas = [
@@ -44,7 +44,7 @@ export default function Layout() {
               <SelectTrigger className="w-80"><SelectValue placeholder="Entidade" /></SelectTrigger>
               <SelectContent>
                 {entidades.map((e) => (
-                  <SelectItem key={e.id} value={e.id}>{rotuloEntidade(e)}</SelectItem>
+                  <SelectItem key={e.id} value={e.id} title={rotuloEntidadeCompleto(e)}>{rotuloEntidade(e)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

@@ -18,9 +18,15 @@ export const cnpj = (v: string | null | undefined) =>
 /** Aceita CPF (11) ou CNPJ (14) e formata conforme o tamanho. */
 export const documento = (v: string | null | undefined) =>
   v?.length === 14 ? cnpj(v) : cpf(v);
-/** Os cinco primeiros dígitos do CNPJ, como "44.439" — o prefixo do cabeçalho. */
-export const cnpjCurto = (v: string | null | undefined) =>
-  v && v.length === 14 ? `${v.slice(0, 2)}.${v.slice(2, 5)}` : "";
+/**
+ * A raiz do CNPJ — os 8 primeiros dígitos, como "44.439.352".
+ *
+ * É o que identifica a empresa; os 4 seguintes são o estabelecimento (0001 para
+ * a matriz) e os 2 últimos, os dígitos verificadores. Serve de prefixo curto no
+ * cabeçalho sem perder o que distingue uma empresa da outra.
+ */
+export const cnpjRaiz = (v: string | null | undefined) =>
+  v && v.length === 14 ? `${v.slice(0, 2)}.${v.slice(2, 5)}.${v.slice(5, 8)}` : "";
 export const cep = (v: string | null | undefined) =>
   v && v.length === 8 ? v.replace(/(\d{5})(\d{3})/, "$1-$2") : (v ?? "");
 export const telefone = (v: string | null | undefined) =>
