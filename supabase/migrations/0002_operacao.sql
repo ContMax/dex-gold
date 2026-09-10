@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Portal Financeiro — BPO Dex Gold
--- 002_operacao.sql — o ciclo completo de uma compra
+-- 0002_operacao.sql — o ciclo completo de uma compra
 --   atendimento → compra → dossiê → lote → leva → apuração → venda
 -- =====================================================================
 
@@ -362,8 +362,8 @@ create trigger apuracao_historico_trg after update on apuracao
 -- Recebimento
 -- ---------------------------------------------------------------------
 -- Não existe tabela `recebimento`. Recebimento é BAIXA de um lançamento a
--- receber, em 003_financeiro.sql. Duas formas de registrar entrada de
+-- receber, em 0003_financeiro.sql. Duas formas de registrar entrada de
 -- dinheiro no mesmo banco viram, mais cedo ou mais tarde, dois saldos
 -- diferentes para a mesma conta.
 --
--- A venda gera automaticamente o lançamento a receber (007_financeiro_regras.sql).
+-- A venda gera automaticamente o lançamento a receber (0007_financeiro_regras.sql).

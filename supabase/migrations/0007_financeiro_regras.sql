@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Portal Financeiro — BPO Dex Gold
--- 007_financeiro_regras.sql — o controle financeiro propriamente dito
+-- 0007_financeiro_regras.sql — o controle financeiro propriamente dito
 --   posição de contas, saldo, fluxo de caixa, DRE, aging,
 --   conciliação automática e lançamento automático a partir da operação
 -- =====================================================================

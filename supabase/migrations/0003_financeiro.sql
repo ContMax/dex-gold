@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Portal Financeiro — BPO Dex Gold
--- 003_financeiro.sql — contas, plano de contas, lançamentos, baixas,
+-- 0003_financeiro.sql — contas, plano de contas, lançamentos, baixas,
 --                      transferências, extrato OFX e conciliação
 -- =====================================================================
 -- Um único conceito de dinheiro: `lancamento` é a obrigação (a pagar ou a

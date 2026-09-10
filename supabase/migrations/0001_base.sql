@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Portal Financeiro — BPO Dex Gold
--- 001_base.sql — extensões, enums, entidades, usuários, parâmetros,
+-- 0001_base.sql — extensões, enums, entidades, usuários, parâmetros,
 --                tabelas de referência e funções auxiliares
 -- =====================================================================
 -- Projeto Supabase dedicado. Não compartilha base com o Portal Contmax.

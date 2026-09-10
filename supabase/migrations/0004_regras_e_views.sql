@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Portal Financeiro — BPO Dex Gold
--- 004_regras_e_views.sql — cálculos derivados, views de operação
+-- 0004_regras_e_views.sql — cálculos derivados, views de operação
 --                          e as validações no momento do lançamento
 -- =====================================================================
 -- Cada regra aqui nasceu de um achado na base atual. A referência está no

@@ -8,13 +8,13 @@ Portal Contmax.
 No SQL Editor do Supabase, em ordem:
 
 ```
-supabase/migrations/001_base.sql            extensões, enums, entidades, usuários, parâmetros, teores, cotação
-supabase/migrations/002_operacao.sql        atendimento → compra → dossiê → lote → leva → apuração → venda
-supabase/migrations/003_financeiro.sql      contas, plano de contas, lançamentos, baixas, transferências, extrato OFX, conciliação
-supabase/migrations/004_regras_e_views.sql  views de cálculo e as validações no lançamento
-supabase/migrations/005_rls.sql             row level security e buckets de storage
-supabase/migrations/006_seed.sql            teores, parâmetros, entidades, contraparte, plano de contas
-supabase/migrations/007_financeiro_regras.sql  posição, saldo, fluxo de caixa, DRE, aging, conciliação automática
+supabase/migrations/0001_base.sql            extensões, enums, entidades, usuários, parâmetros, teores, cotação
+supabase/migrations/0002_operacao.sql        atendimento → compra → dossiê → lote → leva → apuração → venda
+supabase/migrations/0003_financeiro.sql      contas, plano de contas, lançamentos, baixas, transferências, extrato OFX, conciliação
+supabase/migrations/0004_regras_e_views.sql  views de cálculo e as validações no lançamento
+supabase/migrations/0005_rls.sql             row level security e buckets de storage
+supabase/migrations/0006_seed.sql            teores, parâmetros, entidades, contraparte, plano de contas
+supabase/migrations/0007_financeiro_regras.sql  posição, saldo, fluxo de caixa, DRE, aging, conciliação automática
 ```
 
 Testado ponta a ponta em PostgreSQL 16. As sete aplicam limpo num banco vazio.
@@ -102,7 +102,7 @@ quanto está na rua agora.
 
 ## Placeholders a trocar antes de produção
 
-Estão todos em `006_seed.sql`, marcados com `PLACEHOLDER`:
+Estão todos em `0006_seed.sql`, marcados com `PLACEHOLDER`:
 
 - **Segunda empresa** — nome, CNPJ e regime. É um `update` numa linha; nada no
   schema depende do nome dela.

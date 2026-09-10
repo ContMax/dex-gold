@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Portal Financeiro — BPO Dex Gold
--- 005_rls.sql — Row Level Security
+-- 0005_rls.sql — Row Level Security
 -- =====================================================================
 -- Ferramenta interna com três papéis: operador, supervisor, admin.
 -- Não é multi-tenant — todo mundo aqui é da Contmax e enxerga a operação
