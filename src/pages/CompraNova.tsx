@@ -6,7 +6,7 @@ import { supabase, type Enums, type Tables } from "@/integrations/supabase/clien
 import { useEntidade } from "@/hooks/useEntidade";
 import { useAuth } from "@/hooks/useAuth";
 import { useTeores } from "@/hooks/useCadastros";
-import { invalidarFinanceiro } from "@/lib/queryClient";
+import { invalidarFinanceiro, queryClient } from "@/lib/queryClient";
 import { brl, cpf as fmtCpf, hoje, num, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { BuscaCadastro, type ItemBusca } from "@/components/BuscaCadastro";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 
 type Item = { teorId: string; gramas: string };
@@ -28,10 +29,12 @@ export default function CompraNova() {
   const teores = useTeores();
 
   const [busca, setBusca] = useState("");
-  const [pessoaId, setPessoaId] = useState("");
-  const [novaPessoa, setNovaPessoa] = useState(false);
-  const [novoCpf, setNovoCpf] = useState("");
-  const [novoNome, setNovoNome] = useState("");
+  // O selecionado guarda o rotulo junto, para o resumo nao precisar reconsultar.
+  const [pessoaSel, setPessoaSel] = useState<ItemBusca | null>(null);
+  const pessoaId = pessoaSel?.id ?? "";
+  // null = dialogo fechado. Objeto = dialogo aberto com o que ja foi digitado.
+  const [novaPessoa, setNovaPessoa] = useState<Partial<Tables<"pessoa">> | null>(null);
+  const np = novaPessoa ?? {};
   const [data, setData] = useState(hoje());
   const [valor, setValor] = useState("");
   const [forma, setForma] = useState<Enums<"forma_pagamento">>("pix");
@@ -53,6 +56,32 @@ export default function CompraNova() {
       if (error) throw error;
       return data;
     },
+  });
+
+  /** Abre o cadastro rapido ja com o que foi digitado na busca. */
+  function abrirCadastro(termo: string) {
+    const so = termo.replace(/\D/g, "");
+    setNovaPessoa(so.length === 11 ? { cpf: so } : { nome: termo });
+  }
+
+  // Cria a pessoa NA HORA. Antes o insert acontecia junto com o da compra, entao
+  // cancelar a compra jogava o cadastro fora e nao havia confirmacao nenhuma.
+  const criarPessoa = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.from("pessoa")
+        .insert({ ...np, cpf: np.cpf!, nome: (np.nome ?? "").trim() } as never)
+        .select("id, cpf, nome").single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (p) => {
+      setPessoaSel({ id: p.id, titulo: p.nome, detalhe: fmtCpf(p.cpf) });
+      setNovaPessoa(null);
+      setBusca("");
+      queryClient.invalidateQueries({ queryKey: ["pessoas"] });
+      toast.success("Vendedor cadastrado.");
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 
   // --- painel ao vivo -------------------------------------------------
@@ -99,19 +128,13 @@ export default function CompraNova() {
   const usoTeto = teto ? comEsta / teto : null;
 
   // --- fluxo de gravação -----------------------------------------------
-  const valido = (pessoaId || (novaPessoa && novoCpf.length === 11 && novoNome.trim())) && valorNum > 0 && nf.trim() && itens.some((i) => Number(i.gramas) > 0);
+  const valido = !!pessoaId && valorNum > 0 && nf.trim() && itens.some((i) => Number(i.gramas) > 0);
 
   const salvar = useMutation({
     mutationFn: async (override: string | null) => {
       let id = compraId;
       if (!id) {
-        let pid = pessoaId;
-        if (novaPessoa) {
-          const { data: p, error } = await supabase.from("pessoa").insert({ cpf: novoCpf, nome: novoNome.trim() }).select("id").single();
-          if (error) throw error;
-          pid = p.id;
-          setPessoaId(pid);
-        }
+        const pid = pessoaId;
         const { data: c, error } = await supabase.from("compra").insert({
           entidade_id: entidadeId, pessoa_id: pid, data, valor_pago: valorNum, forma_pagamento: forma,
           nf_entrada: nf.trim(), descricao_joias: descricao || null, situacao: "rascunho", criado_por: userId,
@@ -167,31 +190,73 @@ export default function CompraNova() {
         <h1 className="text-2xl font-semibold">Nova compra</h1>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Cliente (vendedor pessoa física)</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            {!novaPessoa ? (
-              <>
-                <Input placeholder="Buscar por nome ou CPF" value={busca} onChange={(e) => { setBusca(e.target.value); setPessoaId(""); }} disabled={!!compraId} />
-                <div className="max-h-40 overflow-auto rounded-md border">
-                  {(pessoas.data ?? []).map((p) => (
-                    <div key={p.id} onClick={() => !compraId && setPessoaId(p.id)}
-                      className={cn("flex cursor-pointer justify-between px-3 py-1.5 text-sm hover:bg-accent", pessoaId === p.id && "bg-primary/10")}>
-                      <span>{p.nome}</span><span className="font-mono text-xs text-muted-foreground">{fmtCpf(p.cpf)}</span>
-                    </div>
-                  ))}
-                  {pessoas.data?.length === 0 && <div className="px-3 py-2 text-sm text-muted-foreground">Ninguém encontrado.</div>}
-                </div>
-                <Button variant="link" className="h-auto p-0" disabled={!!compraId} onClick={() => { setNovaPessoa(true); setPessoaId(""); }}>Cadastrar novo CPF</Button>
-              </>
-            ) : (
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1"><Label>CPF (só dígitos)</Label><Input value={novoCpf} maxLength={11} onChange={(e) => setNovoCpf(e.target.value.replace(/\D/g, ""))} disabled={!!compraId} /></div>
-                <div className="col-span-2 space-y-1"><Label>Nome</Label><Input value={novoNome} onChange={(e) => setNovoNome(e.target.value)} disabled={!!compraId} /></div>
-                <Button variant="link" className="h-auto justify-start p-0" disabled={!!compraId} onClick={() => setNovaPessoa(false)}>Voltar à busca</Button>
-              </div>
-            )}
+          <CardHeader><CardTitle className="text-base">Vendedor (pessoa física)</CardTitle></CardHeader>
+          <CardContent>
+            <BuscaCadastro
+              label="vendedor"
+              placeholder="Buscar por nome ou CPF"
+              itens={(pessoas.data ?? []).map((p) => ({ id: p.id, titulo: p.nome, detalhe: fmtCpf(p.cpf) }))}
+              carregando={pessoas.isFetching}
+              selecionado={pessoaSel}
+              onSelecionar={(it) => setPessoaSel(it)}
+              onBuscar={setBusca}
+              onCriar={(termo) => abrirCadastro(termo)}
+              desabilitado={!!compraId}
+              ajuda={<p className="text-xs text-muted-foreground">Não achou? Digite o CPF e use “Cadastrar” no fim da lista.</p>}
+            />
           </CardContent>
         </Card>
+
+        {/* Cadastro rápido de pessoa. Fica num diálogo por cima da compra, e
+            grava na hora — antes a pessoa só nascia quando a compra era salva,
+            então cancelar a compra perdia o cadastro. */}
+        <Dialog open={!!novaPessoa} onOpenChange={(o) => !o && setNovaPessoa(null)}>
+          <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+            <DialogHeader><DialogTitle>Cadastrar vendedor</DialogTitle></DialogHeader>
+            <div className="grid grid-cols-6 gap-3">
+              <div className="col-span-2"><Label>CPF (só dígitos)</Label>
+                <Input value={np.cpf ?? ""} maxLength={11} onChange={(e) => setNovaPessoa({ ...np, cpf: e.target.value.replace(/\D/g, "") })} />
+              </div>
+              <div className="col-span-4"><Label>Nome</Label>
+                <Input value={np.nome ?? ""} onChange={(e) => setNovaPessoa({ ...np, nome: e.target.value })} />
+              </div>
+              <div className="col-span-3"><Label>Data de nascimento</Label>
+                <Input type="date" value={np.data_nascimento ?? ""} onChange={(e) => setNovaPessoa({ ...np, data_nascimento: e.target.value || null })} />
+              </div>
+              <div className="col-span-3"><Label>Telefone (só dígitos)</Label>
+                <Input value={np.telefone ?? ""} maxLength={11} onChange={(e) => setNovaPessoa({ ...np, telefone: e.target.value.replace(/\D/g, "") || null })} />
+              </div>
+              <div className="col-span-6"><Label>E-mail</Label>
+                <Input type="email" value={np.email ?? ""} onChange={(e) => setNovaPessoa({ ...np, email: e.target.value || null })} />
+              </div>
+              <div className="col-span-2"><Label>CEP (só dígitos)</Label>
+                <Input value={np.cep ?? ""} maxLength={8} onChange={(e) => setNovaPessoa({ ...np, cep: e.target.value.replace(/\D/g, "") || null })} />
+              </div>
+              <div className="col-span-3"><Label>Endereço</Label>
+                <Input value={np.logradouro ?? ""} onChange={(e) => setNovaPessoa({ ...np, logradouro: e.target.value || null })} />
+              </div>
+              <div className="col-span-1"><Label>Número</Label>
+                <Input value={np.numero ?? ""} onChange={(e) => setNovaPessoa({ ...np, numero: e.target.value || null })} />
+              </div>
+              <div className="col-span-2"><Label>Bairro</Label>
+                <Input value={np.bairro ?? ""} onChange={(e) => setNovaPessoa({ ...np, bairro: e.target.value || null })} />
+              </div>
+              <div className="col-span-3"><Label>Cidade</Label>
+                <Input value={np.cidade ?? ""} onChange={(e) => setNovaPessoa({ ...np, cidade: e.target.value || null })} />
+              </div>
+              {/* pessoa_uf_formato recusa minúscula. */}
+              <div className="col-span-1"><Label>UF</Label>
+                <Input value={np.uf ?? ""} maxLength={2} onChange={(e) => setNovaPessoa({ ...np, uf: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") || null })} />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setNovaPessoa(null)}>Cancelar</Button>
+              <Button disabled={(np.cpf ?? "").length !== 11 || !np.nome?.trim() || criarPessoa.isPending} onClick={() => criarPessoa.mutate()}>
+                Salvar vendedor
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <Card>
           <CardHeader><CardTitle className="text-base">Operação</CardTitle></CardHeader>

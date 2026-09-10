@@ -3,8 +3,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, type Tables } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
-import { brl, data as fmtData, documento as fmtDocumento, hoje, num } from "@/lib/format";
+import { brl, data as fmtData, documento as fmtDocumento, hoje, num, telefone as fmtTelefone } from "@/lib/format";
 import { REGIMES, rotuloRegime } from "@/lib/entidade";
+import { CONTRIBUINTE } from "@/lib/fornecedor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -245,6 +246,183 @@ function Cotacao() {
   );
 }
 
+// ---------------------------------------------------------------- fornecedores
+export function Fornecedores() {
+  const lista = useLista<Tables<"fornecedor">>("cad_fornecedores", () => supabase.from("fornecedor").select("*").order("nome"));
+  const [edit, setEdit] = useState<Partial<Tables<"fornecedor">> | null>(null);
+  const salvar = useSalvar("cad_fornecedores", (v) => (v.id ? supabase.from("fornecedor").update(v as never).eq("id", v.id as string) : supabase.from("fornecedor").insert(v as never)), () => setEdit(null));
+  const f = edit ?? {};
+  const ehPF = f.tipo_pessoa === "pf";
+  const soDigitos = (v: string) => v.replace(/\D/g, "") || null;
+
+  // Trocar para PJ zera RG e nascimento. Sem isso o salvamento bateria nas
+  // constraints fornecedor_rg_so_pf / fornecedor_nascimento_so_pf e o toast
+  // mostraria erro cru do Postgres.
+  function trocarTipo(v: "pf" | "pj") {
+    setEdit({ ...f, tipo_pessoa: v, documento: null, rg: v === "pf" ? (f.rg ?? null) : null, data_nascimento: v === "pf" ? (f.data_nascimento ?? null) : null });
+  }
+
+  return (
+    <>
+      <div className="mb-2 flex justify-end"><Button size="sm" onClick={() => setEdit({ tipo_pessoa: "pj", ativo: true })}>Novo fornecedor</Button></div>
+      <Table>
+        <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nome</TableHead><TableHead>Fantasia</TableHead><TableHead>Documento</TableHead><TableHead>Cidade/UF</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>
+        <TableBody>
+          {(lista.data ?? []).map((x) => (
+            <TableRow key={x.id} className="cursor-pointer" onClick={() => setEdit(x)}>
+              <TableCell className="font-mono text-xs">{x.codigo}</TableCell>
+              <TableCell>{x.nome}</TableCell>
+              <TableCell className="text-xs text-muted-foreground">{x.nome_fantasia ?? "—"}</TableCell>
+              <TableCell className="font-mono text-xs">{x.documento ? fmtDocumento(x.documento) : "—"}</TableCell>
+              <TableCell className="text-xs">{x.cidade ? x.cidade + (x.uf ? "/" + x.uf : "") : "—"}</TableCell>
+              <TableCell>{x.ativo ? "ativo" : "inativo"}</TableCell>
+            </TableRow>
+          ))}
+          {lista.data?.length === 0 && <TableRow><TableCell colSpan={6} className="text-sm text-muted-foreground">Nenhum fornecedor cadastrado.</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+
+      <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader><DialogTitle>{f.id ? "Editar fornecedor" : "Novo fornecedor"}</DialogTitle></DialogHeader>
+          <FornecedorCampos f={f} setEdit={setEdit} ehPF={ehPF} trocarTipo={trocarTipo} soDigitos={soDigitos} />
+          {f.id && <ContatosFornecedor fornecedorId={f.id} />}
+          <DialogFooter>
+            <Button disabled={!f.nome || salvar.isPending} onClick={() => salvar.mutate(payloadFornecedor(f, ehPF))}>Salvar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** O que vai para o banco. Os campos de PF são zerados em PJ, e vice-versa. */
+export function payloadFornecedor(f: Partial<Tables<"fornecedor">>, ehPF: boolean) {
+  return {
+    id: f.id,
+    // `codigo` vazio é de propósito: o trigger do banco preenche. Mandar "" em
+    // vez de null faria o trigger achar que veio valor.
+    codigo: f.codigo?.trim() || null,
+    tipo_pessoa: f.tipo_pessoa ?? "pj",
+    nome: f.nome, nome_fantasia: f.nome_fantasia ?? null,
+    documento: f.documento ?? null,
+    inscricao_estadual: f.inscricao_estadual ?? null,
+    contribuinte: f.contribuinte ?? null,
+    rg: ehPF ? (f.rg ?? null) : null,
+    data_nascimento: ehPF ? (f.data_nascimento ?? null) : null,
+    cep: f.cep ?? null, logradouro: f.logradouro ?? null, numero: f.numero ?? null,
+    complemento: f.complemento ?? null, bairro: f.bairro ?? null, cidade: f.cidade ?? null, uf: f.uf ?? null,
+    email: f.email ?? null, email_nfe: f.email_nfe ?? null, celular: f.celular ?? null, fone: f.fone ?? null,
+    ativo: f.ativo ?? true, observacao: f.observacao ?? null,
+  };
+}
+
+/** Os campos do fornecedor. Fora do dialog para o cadastro rápido reusar. */
+export function FornecedorCampos({ f, setEdit, ehPF, trocarTipo, soDigitos }: {
+  f: Partial<Tables<"fornecedor">>;
+  setEdit: (v: Partial<Tables<"fornecedor">>) => void;
+  ehPF: boolean;
+  trocarTipo: (v: "pf" | "pj") => void;
+  soDigitos: (v: string) => string | null;
+}) {
+  return (
+    <div className="grid grid-cols-6 gap-3">
+      <div className="col-span-1"><Campo label="Código"><Input value={f.codigo ?? ""} onChange={(e) => setEdit({ ...f, codigo: e.target.value })} placeholder="auto" /></Campo></div>
+      <div className="col-span-2"><Campo label="Tipo de pessoa">
+        <Select value={f.tipo_pessoa ?? "pj"} onValueChange={(v) => trocarTipo(v as "pf" | "pj")}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="pf">Pessoa Física</SelectItem><SelectItem value="pj">Pessoa Jurídica</SelectItem></SelectContent>
+        </Select>
+      </Campo></div>
+      <div className="col-span-3"><Campo label={ehPF ? "CPF (só dígitos)" : "CNPJ (só dígitos)"}>
+        <Input value={f.documento ?? ""} maxLength={ehPF ? 11 : 14} onChange={(e) => setEdit({ ...f, documento: soDigitos(e.target.value) })} />
+      </Campo></div>
+
+      <div className="col-span-3"><Campo label={ehPF ? "Nome completo" : "Razão social"}><Input value={f.nome ?? ""} onChange={(e) => setEdit({ ...f, nome: e.target.value })} /></Campo></div>
+      <div className="col-span-3"><Campo label="Nome fantasia"><Input value={f.nome_fantasia ?? ""} onChange={(e) => setEdit({ ...f, nome_fantasia: e.target.value || null })} /></Campo></div>
+
+      <div className="col-span-2"><Campo label="Inscrição estadual"><Input value={f.inscricao_estadual ?? ""} onChange={(e) => setEdit({ ...f, inscricao_estadual: e.target.value || null })} placeholder="ou ISENTO" /></Campo></div>
+      <div className="col-span-4"><Campo label="Contribuinte de ICMS">
+        <Select value={f.contribuinte ?? ""} onValueChange={(v) => setEdit({ ...f, contribuinte: v })}>
+          <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+          <SelectContent>{CONTRIBUINTE.map((c) => <SelectItem key={c.valor} value={c.valor}>{c.rotulo}</SelectItem>)}</SelectContent>
+        </Select>
+      </Campo></div>
+
+      {/* RG e nascimento só existem para pessoa física — é constraint no banco. */}
+      {ehPF && (
+        <>
+          <div className="col-span-3"><Campo label="RG"><Input value={f.rg ?? ""} onChange={(e) => setEdit({ ...f, rg: e.target.value || null })} /></Campo></div>
+          <div className="col-span-3"><Campo label="Data de nascimento"><Input type="date" value={f.data_nascimento ?? ""} onChange={(e) => setEdit({ ...f, data_nascimento: e.target.value || null })} /></Campo></div>
+        </>
+      )}
+
+      <div className="col-span-2"><Campo label="CEP (só dígitos)"><Input value={f.cep ?? ""} maxLength={8} onChange={(e) => setEdit({ ...f, cep: soDigitos(e.target.value) })} /></Campo></div>
+      <div className="col-span-3"><Campo label="Endereço"><Input value={f.logradouro ?? ""} onChange={(e) => setEdit({ ...f, logradouro: e.target.value || null })} /></Campo></div>
+      <div className="col-span-1"><Campo label="Número"><Input value={f.numero ?? ""} onChange={(e) => setEdit({ ...f, numero: e.target.value || null })} /></Campo></div>
+      <div className="col-span-2"><Campo label="Complemento"><Input value={f.complemento ?? ""} onChange={(e) => setEdit({ ...f, complemento: e.target.value || null })} /></Campo></div>
+      <div className="col-span-2"><Campo label="Bairro"><Input value={f.bairro ?? ""} onChange={(e) => setEdit({ ...f, bairro: e.target.value || null })} /></Campo></div>
+      <div className="col-span-1"><Campo label="Cidade"><Input value={f.cidade ?? ""} onChange={(e) => setEdit({ ...f, cidade: e.target.value || null })} /></Campo></div>
+      {/* uf char(2) maiúsculo — fornecedor_uf_formato recusa minúscula. */}
+      <div className="col-span-1"><Campo label="UF"><Input value={f.uf ?? ""} maxLength={2} onChange={(e) => setEdit({ ...f, uf: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") || null })} /></Campo></div>
+
+      <div className="col-span-3"><Campo label="E-mail"><Input type="email" value={f.email ?? ""} onChange={(e) => setEdit({ ...f, email: e.target.value || null })} /></Campo></div>
+      <div className="col-span-3"><Campo label="E-mail para envio da NF-e"><Input type="email" value={f.email_nfe ?? ""} onChange={(e) => setEdit({ ...f, email_nfe: e.target.value || null })} /></Campo></div>
+      <div className="col-span-3"><Campo label="Celular (só dígitos)"><Input value={f.celular ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, celular: soDigitos(e.target.value) })} /></Campo></div>
+      <div className="col-span-3"><Campo label="Fone (só dígitos)"><Input value={f.fone ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, fone: soDigitos(e.target.value) })} /></Campo></div>
+
+      <div className="col-span-6"><Campo label="Observações"><Input value={f.observacao ?? ""} onChange={(e) => setEdit({ ...f, observacao: e.target.value || null })} /></Campo></div>
+      <div className="col-span-6 flex items-center gap-2"><input type="checkbox" checked={f.ativo ?? true} onChange={(e) => setEdit({ ...f, ativo: e.target.checked })} /><Label>Ativo</Label></div>
+    </div>
+  );
+}
+
+/** Contatos adicionais. O principal fica na própria linha do fornecedor. */
+function ContatosFornecedor({ fornecedorId }: { fornecedorId: string }) {
+  const chave = `cad_fornecedor_contatos_${fornecedorId}`;
+  const lista = useLista<Tables<"fornecedor_contato">>(chave, () => supabase.from("fornecedor_contato").select("*").eq("fornecedor_id", fornecedorId).order("created_at"));
+  const [novo, setNovo] = useState<Partial<Tables<"fornecedor_contato">> | null>(null);
+  const salvar = useSalvar(chave, (v) => (v.id ? supabase.from("fornecedor_contato").update(v as never).eq("id", v.id as string) : supabase.from("fornecedor_contato").insert(v as never)), () => setNovo(null));
+  const remover = useSalvar(chave, (v) => supabase.from("fornecedor_contato").delete().eq("id", v.id as string), () => {});
+  const c = novo ?? {};
+
+  return (
+    <div className="mt-2 rounded-md border p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <Label>Contatos adicionais</Label>
+        <Button type="button" size="sm" variant="outline" onClick={() => setNovo({ fornecedor_id: fornecedorId })}>Adicionar contato</Button>
+      </div>
+      {(lista.data ?? []).length === 0 && !novo && <p className="text-xs text-muted-foreground">Nenhum contato adicional.</p>}
+      {(lista.data ?? []).map((x) => (
+        <div key={x.id} className="flex items-center justify-between border-b py-1.5 text-sm last:border-0">
+          <div className="min-w-0">
+            <span className="font-medium">{x.nome}</span>
+            {x.tipo && <span className="ml-2 text-xs text-muted-foreground">{x.tipo}</span>}
+            <div className="truncate text-xs text-muted-foreground">{[x.email, x.telefone && fmtTelefone(x.telefone), x.observacao].filter(Boolean).join(" · ")}</div>
+          </div>
+          <div className="flex shrink-0 gap-1">
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2" onClick={() => setNovo(x)}>Editar</Button>
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2" onClick={() => remover.mutate({ id: x.id })}>Remover</Button>
+          </div>
+        </div>
+      ))}
+      {novo && (
+        <div className="mt-2 grid grid-cols-6 gap-2 rounded-md bg-muted/40 p-2">
+          <div className="col-span-2"><Campo label="Tipo"><Input value={c.tipo ?? ""} onChange={(e) => setNovo({ ...c, tipo: e.target.value || null })} placeholder="financeiro" /></Campo></div>
+          <div className="col-span-4"><Campo label="Nome"><Input value={c.nome ?? ""} onChange={(e) => setNovo({ ...c, nome: e.target.value })} /></Campo></div>
+          <div className="col-span-3"><Campo label="E-mail"><Input type="email" value={c.email ?? ""} onChange={(e) => setNovo({ ...c, email: e.target.value || null })} /></Campo></div>
+          <div className="col-span-3"><Campo label="Telefone (só dígitos)"><Input value={c.telefone ?? ""} maxLength={11} onChange={(e) => setNovo({ ...c, telefone: e.target.value.replace(/\D/g, "") || null })} /></Campo></div>
+          <div className="col-span-6"><Campo label="Informações do contato"><Input value={c.observacao ?? ""} onChange={(e) => setNovo({ ...c, observacao: e.target.value || null })} /></Campo></div>
+          <div className="col-span-6 flex gap-2">
+            <Button type="button" size="sm" disabled={!c.nome || salvar.isPending} onClick={() => salvar.mutate({ id: c.id, fornecedor_id: fornecedorId, tipo: c.tipo ?? null, nome: c.nome, email: c.email ?? null, telefone: c.telefone ?? null, observacao: c.observacao ?? null })}>Salvar contato</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setNovo(null)}>Cancelar</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- parâmetros (leitura)
 function Parametros() {
   const lista = useLista<Tables<"parametro">>("cad_parametros", () => supabase.from("parametro").select("*").order("chave").order("vigencia_ini", { ascending: false }));
@@ -273,7 +451,7 @@ export default function Cadastros() {
         <TabsList>
           <TabsTrigger value="entidades">Entidades</TabsTrigger>
           <TabsTrigger value="contas">Contas</TabsTrigger>
-          <TabsTrigger value="categorias">Categorias</TabsTrigger>
+          <TabsTrigger value="categorias">Categorias</TabsTrigger><TabsTrigger value="fornecedores">Fornecedores</TabsTrigger>
           <TabsTrigger value="cotacao">Cotação do ouro</TabsTrigger>
           <TabsTrigger value="parametros">Parâmetros</TabsTrigger>
         </TabsList>
@@ -281,6 +459,9 @@ export default function Cadastros() {
           <TabsContent value="entidades"><Entidades /></TabsContent>
           <TabsContent value="contas"><Contas /></TabsContent>
           <TabsContent value="categorias"><Categorias /></TabsContent>
+          <TabsContent value="fornecedores">
+            <Fornecedores />
+          </TabsContent>
           <TabsContent value="cotacao"><Cotacao /></TabsContent>
           <TabsContent value="parametros"><Parametros /></TabsContent>
         </div>
