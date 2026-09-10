@@ -3,7 +3,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, type Tables } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
-import { brl, data as fmtData, hoje, num } from "@/lib/format";
+import { brl, data as fmtData, documento as fmtDocumento, hoje, num } from "@/lib/format";
+import { REGIMES, rotuloRegime } from "@/lib/entidade";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,44 +37,101 @@ function Entidades() {
   const [edit, setEdit] = useState<Partial<Tables<"entidade">> | null>(null);
   const salvar = useSalvar("cad_entidades", (v) => (v.id ? supabase.from("entidade").update(v as never).eq("id", v.id as string) : supabase.from("entidade").insert(v as never)), () => setEdit(null));
   const f = edit ?? {};
+  const ehPJ = (f.tipo ?? "pj") === "pj";
+
+  // Trocar para PF zera o regime junto. Sem isso o salvamento bateria na
+  // constraint entidade_regime_so_pj e o toast mostraria o erro cru do Postgres.
+  function trocarTipo(v: "pf" | "pj") {
+    setEdit({ ...f, tipo: v, regime: v === "pj" ? (f.regime ?? null) : null });
+  }
+
+  const soDigitos = (v: string) => v.replace(/\D/g, "") || null;
+
   return (
     <>
       <div className="mb-2 flex justify-end"><Button size="sm" onClick={() => setEdit({ tipo: "pj", ativa: true })}>Nova entidade</Button></div>
       <Table>
-        <TableHeader><TableRow><TableHead>Tipo</TableHead><TableHead>Nome</TableHead><TableHead>Documento</TableHead><TableHead>Regime</TableHead><TableHead>Ativa</TableHead><TableHead>Observação</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Tipo</TableHead><TableHead>Nome</TableHead><TableHead>Razão social</TableHead><TableHead>Documento</TableHead><TableHead>Regime</TableHead><TableHead>Cidade/UF</TableHead><TableHead>Ativa</TableHead></TableRow></TableHeader>
         <TableBody>
           {(lista.data ?? []).map((e) => (
             <TableRow key={e.id} className="cursor-pointer" onClick={() => setEdit(e)}>
-              <TableCell className="uppercase">{e.tipo}</TableCell><TableCell>{e.nome}</TableCell><TableCell className="font-mono text-xs">{e.documento ?? "—"}</TableCell>
-              <TableCell>{e.regime ?? "—"}</TableCell><TableCell>{e.ativa ? "sim" : "não"}</TableCell><TableCell className="text-xs text-muted-foreground">{e.observacao}</TableCell>
+              <TableCell className="uppercase">{e.tipo}</TableCell><TableCell>{e.nome}</TableCell>
+              <TableCell className="text-xs text-muted-foreground">{e.razao_social ?? "—"}</TableCell>
+              <TableCell className="font-mono text-xs">{e.documento ? fmtDocumento(e.documento) : "—"}</TableCell>
+              <TableCell>{e.regime ? rotuloRegime(e.regime) : "—"}</TableCell>
+              <TableCell className="text-xs">{e.cidade ? e.cidade + (e.uf ? "/" + e.uf : "") : "—"}</TableCell>
+              <TableCell>{e.ativa ? "sim" : "não"}</TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader><DialogTitle>{f.id ? "Editar entidade" : "Nova entidade"}</DialogTitle></DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
-            <Campo label="Tipo">
-              <Select value={f.tipo ?? "pj"} onValueChange={(v) => setEdit({ ...f, tipo: v as "pf" | "pj" })}>
+          <div className="grid grid-cols-6 gap-3">
+            <div className="col-span-2"><Campo label="Tipo">
+              <Select value={f.tipo ?? "pj"} onValueChange={(v) => trocarTipo(v as "pf" | "pj")}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="pf">PF</SelectItem><SelectItem value="pj">PJ</SelectItem></SelectContent>
               </Select>
-            </Campo>
-            <Campo label="Regime"><Input value={f.regime ?? ""} onChange={(e) => setEdit({ ...f, regime: e.target.value || null })} placeholder="simples / presumido / real" /></Campo>
-            <Campo label="Nome"><Input value={f.nome ?? ""} onChange={(e) => setEdit({ ...f, nome: e.target.value })} /></Campo>
-            <Campo label="CPF/CNPJ (só dígitos)"><Input value={f.documento ?? ""} onChange={(e) => setEdit({ ...f, documento: e.target.value.replace(/\D/g, "") || null })} /></Campo>
-            <div className="col-span-2 flex items-center gap-2"><input type="checkbox" checked={f.ativa ?? true} onChange={(e) => setEdit({ ...f, ativa: e.target.checked })} /><Label>Ativa</Label></div>
-            <Campo label="Observação"><Input value={f.observacao ?? ""} onChange={(e) => setEdit({ ...f, observacao: e.target.value || null })} /></Campo>
+            </Campo></div>
+            <div className="col-span-2"><Campo label={ehPJ ? "CNPJ (só dígitos)" : "CPF (só dígitos)"}>
+              <Input value={f.documento ?? ""} maxLength={ehPJ ? 14 : 11} onChange={(e) => setEdit({ ...f, documento: soDigitos(e.target.value) })} />
+            </Campo></div>
+            {/* Regime só existe para empresa — pessoa física não tem regime tributário. */}
+            {ehPJ && (
+              <div className="col-span-2"><Campo label="Regime tributário">
+                <Select value={f.regime ?? ""} onValueChange={(v) => setEdit({ ...f, regime: v })}>
+                  <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectContent>{REGIMES.map((r) => <SelectItem key={r.valor} value={r.valor}>{r.rotulo}</SelectItem>)}</SelectContent>
+                </Select>
+              </Campo></div>
+            )}
+
+            <div className="col-span-3"><Campo label="Nome (apelido interno)"><Input value={f.nome ?? ""} onChange={(e) => setEdit({ ...f, nome: e.target.value })} /></Campo></div>
+            <div className="col-span-3"><Campo label={ehPJ ? "Razão social" : "Nome completo"}><Input value={f.razao_social ?? ""} onChange={(e) => setEdit({ ...f, razao_social: e.target.value || null })} /></Campo></div>
+
+            {ehPJ && (
+              <>
+                <div className="col-span-4"><Campo label="Inscrições estaduais (separadas por vírgula)">
+                  <Input value={(f.inscricoes_estaduais ?? []).join(", ")} onChange={(e) => setEdit({ ...f, inscricoes_estaduais: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} />
+                </Campo></div>
+                <div className="col-span-2"><Campo label="CNAE principal"><Input value={f.cnae ?? ""} onChange={(e) => setEdit({ ...f, cnae: e.target.value || null })} placeholder="47.83-1-01" /></Campo></div>
+              </>
+            )}
+
+            <div className="col-span-3"><Campo label="E-mail"><Input type="email" value={f.email ?? ""} onChange={(e) => setEdit({ ...f, email: e.target.value || null })} /></Campo></div>
+            <div className="col-span-3"><Campo label="Telefone (só dígitos)"><Input value={f.telefone ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, telefone: soDigitos(e.target.value) })} /></Campo></div>
+
+            <div className="col-span-2"><Campo label="CEP (só dígitos)"><Input value={f.cep ?? ""} maxLength={8} onChange={(e) => setEdit({ ...f, cep: soDigitos(e.target.value) })} /></Campo></div>
+            <div className="col-span-3"><Campo label="Logradouro"><Input value={f.logradouro ?? ""} onChange={(e) => setEdit({ ...f, logradouro: e.target.value || null })} /></Campo></div>
+            <div className="col-span-1"><Campo label="Número"><Input value={f.numero ?? ""} onChange={(e) => setEdit({ ...f, numero: e.target.value || null })} /></Campo></div>
+            <div className="col-span-2"><Campo label="Complemento"><Input value={f.complemento ?? ""} onChange={(e) => setEdit({ ...f, complemento: e.target.value || null })} /></Campo></div>
+            <div className="col-span-2"><Campo label="Bairro"><Input value={f.bairro ?? ""} onChange={(e) => setEdit({ ...f, bairro: e.target.value || null })} /></Campo></div>
+            <div className="col-span-1"><Campo label="Cidade"><Input value={f.cidade ?? ""} onChange={(e) => setEdit({ ...f, cidade: e.target.value || null })} /></Campo></div>
+            {/* uf char(2) maiúsculo — entidade_uf_formato recusa minúscula. */}
+            <div className="col-span-1"><Campo label="UF"><Input value={f.uf ?? ""} maxLength={2} onChange={(e) => setEdit({ ...f, uf: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") || null })} /></Campo></div>
+
+            <div className="col-span-6"><Campo label="Observação"><Input value={f.observacao ?? ""} onChange={(e) => setEdit({ ...f, observacao: e.target.value || null })} placeholder="anotação operacional" /></Campo></div>
+            <div className="col-span-6 flex items-center gap-2"><input type="checkbox" checked={f.ativa ?? true} onChange={(e) => setEdit({ ...f, ativa: e.target.checked })} /><Label>Ativa</Label></div>
           </div>
-          <DialogFooter><Button disabled={!f.nome || salvar.isPending} onClick={() => salvar.mutate({ id: f.id, tipo: f.tipo, nome: f.nome, documento: f.documento ?? null, regime: f.regime ?? null, ativa: f.ativa ?? true, observacao: f.observacao ?? null })}>Salvar</Button></DialogFooter>
+          <DialogFooter>
+            <Button disabled={!f.nome || salvar.isPending} onClick={() => salvar.mutate({
+              id: f.id, tipo: f.tipo, nome: f.nome, razao_social: f.razao_social ?? null,
+              documento: f.documento ?? null, regime: ehPJ ? (f.regime ?? null) : null,
+              inscricoes_estaduais: f.inscricoes_estaduais ?? [], cnae: ehPJ ? (f.cnae ?? null) : null,
+              email: f.email ?? null, telefone: f.telefone ?? null,
+              cep: f.cep ?? null, logradouro: f.logradouro ?? null, numero: f.numero ?? null,
+              complemento: f.complemento ?? null, bairro: f.bairro ?? null, cidade: f.cidade ?? null, uf: f.uf ?? null,
+              ativa: f.ativa ?? true, observacao: f.observacao ?? null,
+            })}>Salvar</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
   );
 }
 
-// ---------------------------------------------------------------- contas
 function Contas() {
   const entidades = useLista<Tables<"entidade">>("cad_entidades", () => supabase.from("entidade").select("*").order("nome"));
   const lista = useLista<Tables<"conta">>("cad_contas", () => supabase.from("conta").select("*").order("created_at"));
