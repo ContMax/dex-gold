@@ -41,6 +41,23 @@ Consequências que valem mais que qualquer conveniência:
 `supabase db push` conecta direto no Postgres remoto e **não precisa de Docker**. Já
 `supabase db dump` precisa — ele roda `pg_dump` em container.
 
+### Postura de segurança do projeto (10/09/2026)
+
+- **Cadastro público desligado** (`disable_signup: true`, verificado pela API). Conta nova só
+  pelo painel.
+- **Funções `SECURITY DEFINER` que escrevem não são mais alcançáveis por `anon`.** Estavam:
+  `fn_transferir`, `fn_conciliar_automatico`, `fn_avaliar_compra` e
+  `fn_verificar_levas_sem_apuracao` executavam sem login e ignoram o RLS. Fechadas nas
+  migrations `9004`–`9006`.
+- ⚠ **Revogar de `anon` não basta.** Função nova recebe `EXECUTE` de `PUBLIC`, e todo papel é
+  membro de `PUBLIC`. É preciso `revoke ... from public` e conceder de volta nominalmente. Foi
+  exatamente esse o erro da `9005`, corrigido pela `9006`.
+- ⚠ **Toda função nova em `public` nasce exposta como RPC.** Antes de criar qualquer
+  `security definer`, decida quem executa — e revogue de `public`.
+- **Pendente:** pôr `pode_operar()` dentro dessas funções. Hoje elas ignoram o RLS mesmo para
+  usuário autenticado sem linha em `public.usuario`. Com o signup fechado o risco caiu muito,
+  mas o conserto de verdade é esse, e ele mexe em função da base.
+
 ---
 
 ## Leitura obrigatória antes de mexer
@@ -183,9 +200,11 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 
 ## Pendências deste repo
 
-- **Terceiro administrador.** A migration `9001` promove a admin três e-mails, mas só **duas**
-  contas existiam no Auth quando ela rodou (`usuario` tem 2 linhas). Convide a que falta em
-  Authentication > Users > Invite user e reaplique a `9001` — ela é idempotente.
+- ~~Terceiro administrador~~ — **resolvido em 10/09/2026.** `usuario` tem 3 linhas, todas
+  `admin` e `ativo`. Para promover uma conta nova daqui em diante: crie no painel
+  (Add user > Create new user, com senha e auto-confirm) e rode
+  `select fn_promover_admins_iniciais();` no SQL Editor. **Não** use Invite enquanto o Site URL
+  não estiver correto, e não espere `db push` reexecutar migration já aplicada.
 - **Plano Free pausa o projeto após 7 dias ocioso.** Sendo produção, o cliente veria o app
   morto. Subir para plano pago é pré-requisito de qualquer usuário real entrar.
 - **CPF do sócio e CNPJ da Alpha Minerals** — continuam nulos. O CPF é usado pela regra do teto
