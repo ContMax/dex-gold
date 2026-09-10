@@ -528,6 +528,134 @@ export type Database = {
           },
         ]
       }
+      cliente: {
+        Row: {
+          ativo: boolean
+          bairro: string | null
+          celular: string | null
+          cep: string | null
+          cidade: string | null
+          codigo: string
+          complemento: string | null
+          contribuinte: string | null
+          created_at: string
+          data_nascimento: string | null
+          documento: string | null
+          email: string | null
+          email_nfe: string | null
+          fone: string | null
+          id: string
+          inscricao_estadual: string | null
+          logradouro: string | null
+          nome: string
+          nome_busca: string | null
+          nome_fantasia: string | null
+          numero: string | null
+          observacao: string | null
+          rg: string | null
+          tipo_pessoa: Database["public"]["Enums"]["tipo_pessoa"]
+          uf: string | null
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          bairro?: string | null
+          celular?: string | null
+          cep?: string | null
+          cidade?: string | null
+          codigo: string
+          complemento?: string | null
+          contribuinte?: string | null
+          created_at?: string
+          data_nascimento?: string | null
+          documento?: string | null
+          email?: string | null
+          email_nfe?: string | null
+          fone?: string | null
+          id?: string
+          inscricao_estadual?: string | null
+          logradouro?: string | null
+          nome: string
+          nome_busca?: string | null
+          nome_fantasia?: string | null
+          numero?: string | null
+          observacao?: string | null
+          rg?: string | null
+          tipo_pessoa?: Database["public"]["Enums"]["tipo_pessoa"]
+          uf?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          bairro?: string | null
+          celular?: string | null
+          cep?: string | null
+          cidade?: string | null
+          codigo?: string
+          complemento?: string | null
+          contribuinte?: string | null
+          created_at?: string
+          data_nascimento?: string | null
+          documento?: string | null
+          email?: string | null
+          email_nfe?: string | null
+          fone?: string | null
+          id?: string
+          inscricao_estadual?: string | null
+          logradouro?: string | null
+          nome?: string
+          nome_busca?: string | null
+          nome_fantasia?: string | null
+          numero?: string | null
+          observacao?: string | null
+          rg?: string | null
+          tipo_pessoa?: Database["public"]["Enums"]["tipo_pessoa"]
+          uf?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      cliente_contato: {
+        Row: {
+          cliente_id: string
+          created_at: string
+          email: string | null
+          id: string
+          nome: string
+          observacao: string | null
+          telefone: string | null
+          tipo: string | null
+        }
+        Insert: {
+          cliente_id: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          nome: string
+          observacao?: string | null
+          telefone?: string | null
+          tipo?: string | null
+        }
+        Update: {
+          cliente_id?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          nome?: string
+          observacao?: string | null
+          telefone?: string | null
+          tipo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cliente_contato_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       compra: {
         Row: {
           atendimento_id: string | null
@@ -1326,6 +1454,7 @@ export type Database = {
           cancelado_motivo: string | null
           categoria_id: string | null
           centro_custo_id: string | null
+          cliente_id: string | null
           competencia: string
           compra_id: string | null
           conta_prevista_id: string | null
@@ -1355,6 +1484,7 @@ export type Database = {
           cancelado_motivo?: string | null
           categoria_id?: string | null
           centro_custo_id?: string | null
+          cliente_id?: string | null
           competencia: string
           compra_id?: string | null
           conta_prevista_id?: string | null
@@ -1384,6 +1514,7 @@ export type Database = {
           cancelado_motivo?: string | null
           categoria_id?: string | null
           centro_custo_id?: string | null
+          cliente_id?: string | null
           competencia?: string
           compra_id?: string | null
           conta_prevista_id?: string | null
@@ -1420,6 +1551,13 @@ export type Database = {
             columns: ["centro_custo_id"]
             isOneToOne: false
             referencedRelation: "centro_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
             referencedColumns: ["id"]
           },
           {
