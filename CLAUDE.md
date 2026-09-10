@@ -1,0 +1,168 @@
+# CLAUDE.md — Dex-Gold (cliente 1 do Administra360)
+
+Portal financeiro da **Dex-Gold**, cliente de BPO de ouro da **ContMax**. Este repo é o
+**cliente número 1** da plataforma white-label **Administra360**.
+
+- Repo deste cliente: `github.com/ContMax/dex-gold`
+- Repo base (o produto): `github.com/ContMax/administra360` — clone local em
+  `C:\Users\rodol\Documents\administra360`
+- Subdomínio previsto: `dexgold.administra360.com.br`
+
+> **Estado em 10/09/2026.** O repo acabou de sair de dentro de um diretório não-versionado e
+> agora vive sozinho em `Documents\dex-gold`. O código é o MVP original (`7965047`, tag
+> `v0-mvp`) — **nada de arquitetura white-label chegou aqui ainda**. Não existe `upstream`
+> configurado, não existe `src/client/`, e as migrations ainda são `001`–`007`. Isso acontece
+> na Fase 4, depois que a base tiver schema próprio.
+
+---
+
+## Leitura obrigatória antes de mexer
+
+- `README.md` — como subir, os **8 critérios de aceite com números esperados**, as regras
+  seguidas no front, e os **bugs conhecidos não contornados**.
+- `SCHEMA.md` — as decisões de schema e o porquê de cada uma. É o documento mais denso do
+  projeto e evita refazer discussões já resolvidas.
+- No repo base: `docs/arquitetura-white-label.md` (o split objeto a objeto), `docs/stack.md`,
+  `docs/acesso-e-permissoes.md`, `docs/pendencias.md`.
+
+---
+
+## Stack
+
+Vite 8 · React 19 · TypeScript · Tailwind **3** · shadcn/ui · Supabase (Postgres + Auth + RLS)
+· TanStack Query · react-router-dom 7 · recharts · sonner · date-fns.
+
+Sem linter, sem Vitest, sem Edge Functions, sem exportação — tudo isso nasce na base e chega
+aqui pelo merge. **Não adicionar nenhum deles aqui.**
+
+## Comandos
+
+```bash
+npm install
+npx supabase start        # sobe o Docker, aplica migrations e o seed
+npm run dev               # http://localhost:8080
+npm run typecheck         # tsc --noEmit
+npm run build
+npm run db:reset          # npx supabase db reset — recria tudo do zero
+npm run db:test           # smoke.sql + smoke_financeiro.sql via psql do container
+npm run check:ofx         # asserts do parser OFX
+```
+
+⚠ **Docker não está instalado nesta máquina** (verificado em 10/09/2026). Sem ele, `supabase
+start`, `db:reset` e `db:test` não rodam — só `typecheck`, `build`, `dev` e `check:ofx`.
+
+Usuário de demonstração: `demo@dexgold.com.br` / `demo1234` (papel `admin`).
+
+Regenerar tipos (**nunca editar `types.ts` à mão**):
+
+```bash
+npx supabase gen types typescript --local > src/integrations/supabase/types.ts
+```
+
+---
+
+## A relação com o repo base
+
+Um repo por cliente. Melhorias da base chegam por merge, **nunca por cópia manual**:
+
+```bash
+git remote add upstream https://github.com/ContMax/administra360.git   # uma vez só
+git fetch upstream
+git merge upstream/main
+```
+
+⚠ **Nunca `git rebase` sobre o upstream, e nunca `git push --force`.** Rebase reescreve SHA e
+exigiria force-push. O merge cria um commit de dois pais e as duas histórias continuam
+alcançáveis. A base foi clonada deste repo, então existe base de merge comum — merge normal
+resolve.
+
+`package-lock.json` em conflito: sempre `git checkout --theirs package-lock.json && npm
+install`. **Nunca resolver lockfile à mão.**
+
+### Território deste repo
+
+Depois da Fase 4, só estes caminhos são do cliente:
+
+`src/client/**` · `public/client/**` · `supabase/migrations/9*` · `supabase/seed/client_*.sql`
+· `supabase/tests/client_*.sql` · `.env`
+
+Tudo o mais pertence à base. **Editar arquivo da base aqui exige registrar em
+`docs/client/patches-locais.md`** (arquivo · motivo · data). É essa tabela que se lê no merge
+seguinte. Divergência é inevitável; o que não pode é ela ser invisível.
+
+Faixas de migration: base `0001`–`4999`, reservado `5000`–`7999`, base tardia `8000`–`8999`,
+**cliente `9000`–`9999`**. Nunca usar os nomes com timestamp padrão do Supabase.
+
+O domínio de ouro (`compra`, `venda`, `leva`, `apuracao`, `pessoa`, `cotacao`…) vai viver no
+schema Postgres **`gold`**, não em `public` — decidido em 10/09/2026. Isso separa o `types.ts`
+gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da base e
+`types.gold.ts` do cliente.
+
+---
+
+## Regras invioláveis
+
+1. **Nunca `supabase db reset` em produção.** Ele recria o banco do zero.
+2. **Nunca editar `src/integrations/supabase/types.ts` à mão** — é gerado; regenerar.
+3. **Nunca adicionar `force row level security`.** `alerta` não tem policy de INSERT/DELETE
+   para ninguém e depende de o RLS ser `ENABLE`, não `FORCE`, para os triggers SECURITY
+   DEFINER conseguirem escrever. Com `FORCE`, os alertas param **em silêncio**.
+4. **Nunca commitar `.env`** nem chave de serviço. (`.env.local` já está no `.gitignore`.)
+5. **Nunca `git push --force`.**
+6. **Nunca subir `node_modules` para a Hostinger — só o conteúdo de `dist/`.** A conta tem
+   600.000 inodes; um `node_modules` React tem 30–70 mil arquivos. O build acontece no GitHub
+   Actions. Anexo e documento vão para o Supabase Storage.
+7. **Nunca usar `xlsx` / SheetJS** — CVE de prototype pollution não corrigida no npm.
+   Alternativa: `exceljs`.
+
+---
+
+## Gotchas técnicos
+
+- **Saldo nunca é campo gravado.** Saldo, situação, aging, projeção e capital empatado vêm
+  **sempre da view ou da função** do Postgres. O único cálculo legítimo no cliente é o painel
+  "ao vivo" enquanto o usuário digita.
+- **Erro de trigger vai cru para o toast**, como veio do Postgres. As mensagens já estão em
+  português e formatadas em BRL (`fn_brl`).
+- **PostgREST devolve no máximo 1000 linhas.** Toda listagem usa `fetchAll` com `.range()` e
+  `.order()` estável.
+- **Depois de baixa, conciliação ou compra**, chamar `invalidarFinanceiro()` — invalida
+  lançamentos, aging, saldo, painel, projeção, capital e alertas de uma vez.
+- **Alerta nunca é apagado**: só recebe `tratativa` + `tratado_em` (é constraint na tabela).
+- **`fn_projecao_caixa` ignora títulos já vencidos**, apesar do comentário da função dizer o
+  contrário. Bug conhecido, documentado, ainda não corrigido.
+- **`alerta` não tem `entidade_id`**, então as contagens em `vw_painel_financeiro` são globais
+  e se repetem idênticas em toda linha de entidade. A base corrige isso na Fase 3.
+- **O front chama `fn_avaliar_compra` por RPC antes** do update de confirmação: a exceção do
+  trigger faria rollback dos alertas que a função acabou de inserir.
+- **`tsc --noEmit` não enxerga SQL.** Mudança em nome de coluna quebra os smoke tests em
+  silêncio — só rodar `npm run db:test` pega.
+- Dois erros nos smoke tests são **propositais**: CASO 3 de `smoke.sql` e F3 de
+  `smoke_financeiro.sql`. Os testes inserem dados — precisa `db reset` depois.
+
+---
+
+## Convenções de código
+
+- **Tudo em português** — tabelas, colunas, funções, componentes, comentários, commits.
+- DB `snake_case` → TS `camelCase`.
+- Páginas e componentes `PascalCase.tsx`; hooks `use` + camelCase; migrations
+  `NNNN_nome_em_snake_case.sql`.
+- Handlers internos `handle*`; callbacks de prop `on*`.
+- Commits com prefixo convencional (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`),
+  mensagem em português.
+
+---
+
+## Pendências deste repo
+
+- **Configurar o `upstream`** para `ContMax/administra360` (só faz sentido depois da Fase 3).
+- **Projeto Supabase próprio** — ainda não existe. A única organização é *Contmax Serviços
+  Contábeis*; falta decidir se o projeto nasce nela ou em organização nova.
+- **Instalar Docker Desktop** e gravar o `baseline-smoke.txt` (`npm run db:reset && npm run
+  db:test`) — é o oráculo de regressão da Fase 4, e nada de schema deve começar sem ele.
+- **`README.md` promete dois erros propositais** nos smoke tests; a base terá um só. Alinhar
+  quando a Fase 4 acontecer.
+- **Placeholders de produção** — todos marcados `PLACEHOLDER` em `006_seed.sql`: segunda
+  empresa, razão social/CNPJ/regime da Dex Gold, PF do sócio, CNPJ da contraparte Alpha
+  Minerals.
