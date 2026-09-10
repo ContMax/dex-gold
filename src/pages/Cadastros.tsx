@@ -6,6 +6,9 @@ import { queryClient } from "@/lib/queryClient";
 import { brl, data as fmtData, documento as fmtDocumento, hoje, num, telefone as fmtTelefone } from "@/lib/format";
 import { REGIMES, rotuloRegime } from "@/lib/entidade";
 import { CONTRIBUINTE } from "@/lib/fornecedor";
+import { mensagemErro } from "@/lib/erros";
+import { CamposEndereco } from "@/components/CamposEndereco";
+import { ConfirmarExclusao } from "@/components/ConfirmarExclusao";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +31,27 @@ function useSalvar(key: string, fn: (v: Record<string, unknown>) => PromiseLike<
   });
 }
 
+/**
+ * Excluir com o erro traduzido. Sem isto, a violacao de chave estrangeira chega
+ * ao usuario como `violates foreign key constraint "conta_entidade_id_fkey"`.
+ */
+function useExcluir(chave: string, tabela: "entidade" | "fornecedor" | "cliente", oQue: string) {
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from(tabela).delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Excluido.");
+      queryClient.invalidateQueries({ queryKey: [chave] });
+      // O seletor do cabecalho le esta chave: excluir uma entidade tem que
+      // tira-la de la sem recarregar a pagina.
+      queryClient.invalidateQueries({ queryKey: ["entidades"] });
+    },
+    onError: (e) => toast.error(mensagemErro(e, oQue)),
+  });
+}
+
 function Campo({ label, children }: { label: string; children: ReactNode }) {
   return <div className="space-y-1"><Label>{label}</Label>{children}</div>;
 }
@@ -37,6 +61,8 @@ function Entidades() {
   const lista = useLista<Tables<"entidade">>("cad_entidades", () => supabase.from("entidade").select("*").order("tipo", { ascending: false }).order("nome"));
   const [edit, setEdit] = useState<Partial<Tables<"entidade">> | null>(null);
   const salvar = useSalvar("cad_entidades", (v) => (v.id ? supabase.from("entidade").update(v as never).eq("id", v.id as string) : supabase.from("entidade").insert(v as never)), () => setEdit(null));
+  const [excluir, setExcluir] = useState<Tables<"entidade"> | null>(null);
+  const remover = useExcluir("cad_entidades", "entidade", "esta empresa");
   const f = edit ?? {};
   const ehPJ = (f.tipo ?? "pj") === "pj";
 
@@ -52,7 +78,7 @@ function Entidades() {
     <>
       <div className="mb-2 flex justify-end"><Button size="sm" onClick={() => setEdit({ tipo: "pj", ativa: true })}>Nova entidade</Button></div>
       <Table>
-        <TableHeader><TableRow><TableHead>Tipo</TableHead><TableHead>Nome</TableHead><TableHead>Razão social</TableHead><TableHead>Documento</TableHead><TableHead>Regime</TableHead><TableHead>Cidade/UF</TableHead><TableHead>Ativa</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Tipo</TableHead><TableHead>Nome</TableHead><TableHead>Razão social</TableHead><TableHead>Documento</TableHead><TableHead>Regime</TableHead><TableHead>Cidade/UF</TableHead><TableHead>Ativa</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>
           {(lista.data ?? []).map((e) => (
             <TableRow key={e.id} className="cursor-pointer" onClick={() => setEdit(e)}>
@@ -62,6 +88,9 @@ function Entidades() {
               <TableCell>{e.regime ? rotuloRegime(e.regime) : "—"}</TableCell>
               <TableCell className="text-xs">{e.cidade ? e.cidade + (e.uf ? "/" + e.uf : "") : "—"}</TableCell>
               <TableCell>{e.ativa ? "sim" : "não"}</TableCell>
+              <TableCell className="text-right">
+                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={(ev) => { ev.stopPropagation(); setExcluir(e); }}>Excluir</Button>
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -104,14 +133,7 @@ function Entidades() {
             <div className="col-span-3"><Campo label="E-mail"><Input type="email" value={f.email ?? ""} onChange={(e) => setEdit({ ...f, email: e.target.value || null })} /></Campo></div>
             <div className="col-span-3"><Campo label="Telefone (só dígitos)"><Input value={f.telefone ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, telefone: soDigitos(e.target.value) })} /></Campo></div>
 
-            <div className="col-span-2"><Campo label="CEP (só dígitos)"><Input value={f.cep ?? ""} maxLength={8} onChange={(e) => setEdit({ ...f, cep: soDigitos(e.target.value) })} /></Campo></div>
-            <div className="col-span-3"><Campo label="Logradouro"><Input value={f.logradouro ?? ""} onChange={(e) => setEdit({ ...f, logradouro: e.target.value || null })} /></Campo></div>
-            <div className="col-span-1"><Campo label="Número"><Input value={f.numero ?? ""} onChange={(e) => setEdit({ ...f, numero: e.target.value || null })} /></Campo></div>
-            <div className="col-span-2"><Campo label="Complemento"><Input value={f.complemento ?? ""} onChange={(e) => setEdit({ ...f, complemento: e.target.value || null })} /></Campo></div>
-            <div className="col-span-2"><Campo label="Bairro"><Input value={f.bairro ?? ""} onChange={(e) => setEdit({ ...f, bairro: e.target.value || null })} /></Campo></div>
-            <div className="col-span-1"><Campo label="Cidade"><Input value={f.cidade ?? ""} onChange={(e) => setEdit({ ...f, cidade: e.target.value || null })} /></Campo></div>
-            {/* uf char(2) maiúsculo — entidade_uf_formato recusa minúscula. */}
-            <div className="col-span-1"><Campo label="UF"><Input value={f.uf ?? ""} maxLength={2} onChange={(e) => setEdit({ ...f, uf: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") || null })} /></Campo></div>
+            <CamposEndereco valor={f} onChange={(patch) => setEdit({ ...f, ...patch })} />
 
             <div className="col-span-6"><Campo label="Observação"><Input value={f.observacao ?? ""} onChange={(e) => setEdit({ ...f, observacao: e.target.value || null })} placeholder="anotação operacional" /></Campo></div>
             <div className="col-span-6 flex items-center gap-2"><input type="checkbox" checked={f.ativa ?? true} onChange={(e) => setEdit({ ...f, ativa: e.target.checked })} /><Label>Ativa</Label></div>
@@ -129,6 +151,16 @@ function Entidades() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmarExclusao
+        aberto={!!excluir}
+        onFechar={() => setExcluir(null)}
+        onConfirmar={() => { if (excluir) remover.mutate(excluir.id, { onSuccess: () => setExcluir(null) }); }}
+        oQue="a empresa"
+        nome={excluir ? `${excluir.tipo.toUpperCase()} · ${excluir.razao_social ?? excluir.nome}` : ""}
+        processando={remover.isPending}
+        aviso="Empresa com conta, lançamento ou compra não sai — nesse caso, desmarque Ativa em vez de excluir."
+      />
     </>
   );
 }
@@ -251,6 +283,8 @@ export function Fornecedores() {
   const lista = useLista<Tables<"fornecedor">>("cad_fornecedores", () => supabase.from("fornecedor").select("*").order("nome"));
   const [edit, setEdit] = useState<Partial<Tables<"fornecedor">> | null>(null);
   const salvar = useSalvar("cad_fornecedores", (v) => (v.id ? supabase.from("fornecedor").update(v as never).eq("id", v.id as string) : supabase.from("fornecedor").insert(v as never)), () => setEdit(null));
+  const [excluir, setExcluir] = useState<Tables<"fornecedor"> | null>(null);
+  const remover = useExcluir("cad_fornecedores", "fornecedor", "este fornecedor");
   const f = edit ?? {};
   const ehPF = f.tipo_pessoa === "pf";
   const soDigitos = (v: string) => v.replace(/\D/g, "") || null;
@@ -266,7 +300,7 @@ export function Fornecedores() {
     <>
       <div className="mb-2 flex justify-end"><Button size="sm" onClick={() => setEdit({ tipo_pessoa: "pj", ativo: true })}>Novo fornecedor</Button></div>
       <Table>
-        <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nome</TableHead><TableHead>Fantasia</TableHead><TableHead>Documento</TableHead><TableHead>Cidade/UF</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nome</TableHead><TableHead>Fantasia</TableHead><TableHead>Documento</TableHead><TableHead>Cidade/UF</TableHead><TableHead>Situação</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>
           {(lista.data ?? []).map((x) => (
             <TableRow key={x.id} className="cursor-pointer" onClick={() => setEdit(x)}>
@@ -276,9 +310,12 @@ export function Fornecedores() {
               <TableCell className="font-mono text-xs">{x.documento ? fmtDocumento(x.documento) : "—"}</TableCell>
               <TableCell className="text-xs">{x.cidade ? x.cidade + (x.uf ? "/" + x.uf : "") : "—"}</TableCell>
               <TableCell>{x.ativo ? "ativo" : "inativo"}</TableCell>
+              <TableCell className="text-right">
+                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={(e) => { e.stopPropagation(); setExcluir(x); }}>Excluir</Button>
+              </TableCell>
             </TableRow>
           ))}
-          {lista.data?.length === 0 && <TableRow><TableCell colSpan={6} className="text-sm text-muted-foreground">Nenhum fornecedor cadastrado.</TableCell></TableRow>}
+          {lista.data?.length === 0 && <TableRow><TableCell colSpan={7} className="text-sm text-muted-foreground">Nenhum fornecedor cadastrado.</TableCell></TableRow>}
         </TableBody>
       </Table>
 
@@ -292,6 +329,15 @@ export function Fornecedores() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmarExclusao
+        aberto={!!excluir}
+        onFechar={() => setExcluir(null)}
+        onConfirmar={() => { if (excluir) remover.mutate(excluir.id, { onSuccess: () => setExcluir(null) }); }}
+        oQue="o fornecedor"
+        nome={excluir ? `${excluir.codigo} · ${excluir.nome}` : ""}
+        processando={remover.isPending}
+      />
     </>
   );
 }
@@ -357,14 +403,7 @@ export function FornecedorCampos({ f, setEdit, ehPF, trocarTipo, soDigitos }: {
         </>
       )}
 
-      <div className="col-span-2"><Campo label="CEP (só dígitos)"><Input value={f.cep ?? ""} maxLength={8} onChange={(e) => setEdit({ ...f, cep: soDigitos(e.target.value) })} /></Campo></div>
-      <div className="col-span-3"><Campo label="Endereço"><Input value={f.logradouro ?? ""} onChange={(e) => setEdit({ ...f, logradouro: e.target.value || null })} /></Campo></div>
-      <div className="col-span-1"><Campo label="Número"><Input value={f.numero ?? ""} onChange={(e) => setEdit({ ...f, numero: e.target.value || null })} /></Campo></div>
-      <div className="col-span-2"><Campo label="Complemento"><Input value={f.complemento ?? ""} onChange={(e) => setEdit({ ...f, complemento: e.target.value || null })} /></Campo></div>
-      <div className="col-span-2"><Campo label="Bairro"><Input value={f.bairro ?? ""} onChange={(e) => setEdit({ ...f, bairro: e.target.value || null })} /></Campo></div>
-      <div className="col-span-1"><Campo label="Cidade"><Input value={f.cidade ?? ""} onChange={(e) => setEdit({ ...f, cidade: e.target.value || null })} /></Campo></div>
-      {/* uf char(2) maiúsculo — fornecedor_uf_formato recusa minúscula. */}
-      <div className="col-span-1"><Campo label="UF"><Input value={f.uf ?? ""} maxLength={2} onChange={(e) => setEdit({ ...f, uf: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") || null })} /></Campo></div>
+      <CamposEndereco valor={f} onChange={(patch) => setEdit({ ...f, ...patch })} />
 
       <div className="col-span-3"><Campo label="E-mail"><Input type="email" value={f.email ?? ""} onChange={(e) => setEdit({ ...f, email: e.target.value || null })} /></Campo></div>
       <div className="col-span-3"><Campo label="E-mail para envio da NF-e"><Input type="email" value={f.email_nfe ?? ""} onChange={(e) => setEdit({ ...f, email_nfe: e.target.value || null })} /></Campo></div>
@@ -423,6 +462,121 @@ function ContatosFornecedor({ fornecedorId }: { fornecedorId: string }) {
   );
 }
 
+// ---------------------------------------------------------------- clientes
+// Quem COMPRA da Dex Gold. Não confundir com `pessoa`, que é quem VENDE ouro no
+// balcão — cadastros separados de propósito: pessoa tem CPF obrigatório e a
+// regra do teto de isenção, e cliente PJ não caberia lá.
+function Clientes() {
+  const lista = useLista<Tables<"cliente">>("cad_clientes", () => supabase.from("cliente").select("*").order("nome"));
+  const [edit, setEdit] = useState<Partial<Tables<"cliente">> | null>(null);
+  const [excluir, setExcluir] = useState<Tables<"cliente"> | null>(null);
+  const salvar = useSalvar("cad_clientes", (v) => (v.id ? supabase.from("cliente").update(v as never).eq("id", v.id as string) : supabase.from("cliente").insert(v as never)), () => setEdit(null));
+  const remover = useExcluir("cad_clientes", "cliente", "este cliente");
+  const f = edit ?? {};
+  const ehPF = (f.tipo_pessoa ?? "pf") === "pf";
+  const soDigitos = (v: string) => v.replace(/\D/g, "") || null;
+
+  function trocarTipo(v: "pf" | "pj") {
+    setEdit({ ...f, tipo_pessoa: v, documento: null, rg: v === "pf" ? (f.rg ?? null) : null, data_nascimento: v === "pf" ? (f.data_nascimento ?? null) : null });
+  }
+
+  return (
+    <>
+      <div className="mb-2 flex justify-end"><Button size="sm" onClick={() => setEdit({ tipo_pessoa: "pf", ativo: true })}>Novo cliente</Button></div>
+      <Table>
+        <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nome</TableHead><TableHead>Documento</TableHead><TableHead>Cidade/UF</TableHead><TableHead>Contato</TableHead><TableHead>Situação</TableHead><TableHead /></TableRow></TableHeader>
+        <TableBody>
+          {(lista.data ?? []).map((x) => (
+            <TableRow key={x.id} className="cursor-pointer" onClick={() => setEdit(x)}>
+              <TableCell className="font-mono text-xs">{x.codigo}</TableCell>
+              <TableCell>{x.nome}</TableCell>
+              <TableCell className="font-mono text-xs">{x.documento ? fmtDocumento(x.documento) : "—"}</TableCell>
+              <TableCell className="text-xs">{x.cidade ? x.cidade + (x.uf ? "/" + x.uf : "") : "—"}</TableCell>
+              <TableCell className="text-xs text-muted-foreground">{x.celular ? fmtTelefone(x.celular) : (x.email ?? "—")}</TableCell>
+              <TableCell>{x.ativo ? "ativo" : "inativo"}</TableCell>
+              <TableCell className="text-right">
+                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={(e) => { e.stopPropagation(); setExcluir(x); }}>Excluir</Button>
+              </TableCell>
+            </TableRow>
+          ))}
+          {lista.data?.length === 0 && <TableRow><TableCell colSpan={7} className="text-sm text-muted-foreground">Nenhum cliente cadastrado.</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+
+      <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader><DialogTitle>{f.id ? "Editar cliente" : "Novo cliente"}</DialogTitle></DialogHeader>
+          <div className="grid grid-cols-6 gap-3">
+            <div className="col-span-1"><Campo label="Código"><Input value={f.codigo ?? ""} onChange={(e) => setEdit({ ...f, codigo: e.target.value })} placeholder="auto" /></Campo></div>
+            <div className="col-span-2"><Campo label="Tipo de pessoa">
+              <Select value={f.tipo_pessoa ?? "pf"} onValueChange={(v) => trocarTipo(v as "pf" | "pj")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="pf">Pessoa Física</SelectItem><SelectItem value="pj">Pessoa Jurídica</SelectItem></SelectContent>
+              </Select>
+            </Campo></div>
+            <div className="col-span-3"><Campo label={ehPF ? "CPF (só dígitos)" : "CNPJ (só dígitos)"}>
+              <Input value={f.documento ?? ""} maxLength={ehPF ? 11 : 14} onChange={(e) => setEdit({ ...f, documento: soDigitos(e.target.value) })} />
+            </Campo></div>
+
+            <div className="col-span-3"><Campo label={ehPF ? "Nome completo" : "Razão social"}><Input value={f.nome ?? ""} onChange={(e) => setEdit({ ...f, nome: e.target.value })} /></Campo></div>
+            <div className="col-span-3"><Campo label="Nome fantasia"><Input value={f.nome_fantasia ?? ""} onChange={(e) => setEdit({ ...f, nome_fantasia: e.target.value || null })} /></Campo></div>
+
+            {/* RG e nascimento só existem para pessoa física — é constraint no banco. */}
+            {ehPF ? (
+              <>
+                <div className="col-span-3"><Campo label="RG"><Input value={f.rg ?? ""} onChange={(e) => setEdit({ ...f, rg: e.target.value || null })} /></Campo></div>
+                <div className="col-span-3"><Campo label="Data de nascimento"><Input type="date" value={f.data_nascimento ?? ""} onChange={(e) => setEdit({ ...f, data_nascimento: e.target.value || null })} /></Campo></div>
+              </>
+            ) : (
+              <>
+                <div className="col-span-2"><Campo label="Inscrição estadual"><Input value={f.inscricao_estadual ?? ""} onChange={(e) => setEdit({ ...f, inscricao_estadual: e.target.value || null })} placeholder="ou ISENTO" /></Campo></div>
+                <div className="col-span-4"><Campo label="Contribuinte de ICMS">
+                  <Select value={f.contribuinte ?? ""} onValueChange={(v) => setEdit({ ...f, contribuinte: v })}>
+                    <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                    <SelectContent>{CONTRIBUINTE.map((c) => <SelectItem key={c.valor} value={c.valor}>{c.rotulo}</SelectItem>)}</SelectContent>
+                  </Select>
+                </Campo></div>
+              </>
+            )}
+
+            <CamposEndereco valor={f} onChange={(patch) => setEdit({ ...f, ...patch })} />
+
+            <div className="col-span-3"><Campo label="E-mail"><Input type="email" value={f.email ?? ""} onChange={(e) => setEdit({ ...f, email: e.target.value || null })} /></Campo></div>
+            <div className="col-span-3"><Campo label="E-mail para envio da NF-e"><Input type="email" value={f.email_nfe ?? ""} onChange={(e) => setEdit({ ...f, email_nfe: e.target.value || null })} /></Campo></div>
+            <div className="col-span-3"><Campo label="Celular (só dígitos)"><Input value={f.celular ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, celular: soDigitos(e.target.value) })} /></Campo></div>
+            <div className="col-span-3"><Campo label="Fone (só dígitos)"><Input value={f.fone ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, fone: soDigitos(e.target.value) })} /></Campo></div>
+
+            <div className="col-span-6"><Campo label="Observações"><Input value={f.observacao ?? ""} onChange={(e) => setEdit({ ...f, observacao: e.target.value || null })} /></Campo></div>
+            <div className="col-span-6 flex items-center gap-2"><input type="checkbox" checked={f.ativo ?? true} onChange={(e) => setEdit({ ...f, ativo: e.target.checked })} /><Label>Ativo</Label></div>
+          </div>
+          <DialogFooter>
+            <Button disabled={!f.nome || salvar.isPending} onClick={() => salvar.mutate({
+              id: f.id, codigo: f.codigo?.trim() || null, tipo_pessoa: f.tipo_pessoa ?? "pf",
+              nome: f.nome, nome_fantasia: f.nome_fantasia ?? null, documento: f.documento ?? null,
+              inscricao_estadual: ehPF ? null : (f.inscricao_estadual ?? null),
+              contribuinte: ehPF ? null : (f.contribuinte ?? null),
+              rg: ehPF ? (f.rg ?? null) : null, data_nascimento: ehPF ? (f.data_nascimento ?? null) : null,
+              cep: f.cep ?? null, logradouro: f.logradouro ?? null, numero: f.numero ?? null,
+              complemento: f.complemento ?? null, bairro: f.bairro ?? null, cidade: f.cidade ?? null, uf: f.uf ?? null,
+              email: f.email ?? null, email_nfe: f.email_nfe ?? null, celular: f.celular ?? null, fone: f.fone ?? null,
+              ativo: f.ativo ?? true, observacao: f.observacao ?? null,
+            })}>Salvar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmarExclusao
+        aberto={!!excluir}
+        onFechar={() => setExcluir(null)}
+        onConfirmar={() => { if (excluir) remover.mutate(excluir.id, { onSuccess: () => setExcluir(null) }); }}
+        oQue="o cliente"
+        nome={excluir ? `${excluir.codigo} · ${excluir.nome}` : ""}
+        processando={remover.isPending}
+      />
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- parâmetros (leitura)
 function Parametros() {
   const lista = useLista<Tables<"parametro">>("cad_parametros", () => supabase.from("parametro").select("*").order("chave").order("vigencia_ini", { ascending: false }));
@@ -449,9 +603,9 @@ export default function Cadastros() {
       <h1 className="text-2xl font-semibold">Cadastros</h1>
       <Tabs defaultValue="entidades">
         <TabsList>
-          <TabsTrigger value="entidades">Entidades</TabsTrigger>
+          <TabsTrigger value="entidades">Empresas e sócios</TabsTrigger>
           <TabsTrigger value="contas">Contas</TabsTrigger>
-          <TabsTrigger value="categorias">Categorias</TabsTrigger><TabsTrigger value="fornecedores">Fornecedores</TabsTrigger>
+          <TabsTrigger value="categorias">Categorias</TabsTrigger><TabsTrigger value="fornecedores">Fornecedores</TabsTrigger><TabsTrigger value="clientes">Clientes</TabsTrigger>
           <TabsTrigger value="cotacao">Cotação do ouro</TabsTrigger>
           <TabsTrigger value="parametros">Parâmetros</TabsTrigger>
         </TabsList>
@@ -461,6 +615,9 @@ export default function Cadastros() {
           <TabsContent value="categorias"><Categorias /></TabsContent>
           <TabsContent value="fornecedores">
             <Fornecedores />
+          </TabsContent>
+          <TabsContent value="clientes">
+            <Clientes />
           </TabsContent>
           <TabsContent value="cotacao"><Cotacao /></TabsContent>
           <TabsContent value="parametros"><Parametros /></TabsContent>

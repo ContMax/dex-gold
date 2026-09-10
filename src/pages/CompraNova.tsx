@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CamposEndereco } from "@/components/CamposEndereco";
 import { BuscaCadastro, type ItemBusca } from "@/components/BuscaCadastro";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 
@@ -229,25 +230,7 @@ export default function CompraNova() {
               <div className="col-span-6"><Label>E-mail</Label>
                 <Input type="email" value={np.email ?? ""} onChange={(e) => setNovaPessoa({ ...np, email: e.target.value || null })} />
               </div>
-              <div className="col-span-2"><Label>CEP (só dígitos)</Label>
-                <Input value={np.cep ?? ""} maxLength={8} onChange={(e) => setNovaPessoa({ ...np, cep: e.target.value.replace(/\D/g, "") || null })} />
-              </div>
-              <div className="col-span-3"><Label>Endereço</Label>
-                <Input value={np.logradouro ?? ""} onChange={(e) => setNovaPessoa({ ...np, logradouro: e.target.value || null })} />
-              </div>
-              <div className="col-span-1"><Label>Número</Label>
-                <Input value={np.numero ?? ""} onChange={(e) => setNovaPessoa({ ...np, numero: e.target.value || null })} />
-              </div>
-              <div className="col-span-2"><Label>Bairro</Label>
-                <Input value={np.bairro ?? ""} onChange={(e) => setNovaPessoa({ ...np, bairro: e.target.value || null })} />
-              </div>
-              <div className="col-span-3"><Label>Cidade</Label>
-                <Input value={np.cidade ?? ""} onChange={(e) => setNovaPessoa({ ...np, cidade: e.target.value || null })} />
-              </div>
-              {/* pessoa_uf_formato recusa minúscula. */}
-              <div className="col-span-1"><Label>UF</Label>
-                <Input value={np.uf ?? ""} maxLength={2} onChange={(e) => setNovaPessoa({ ...np, uf: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") || null })} />
-              </div>
+              <CamposEndereco valor={np} onChange={(patch) => setNovaPessoa({ ...np, ...patch })} />
             </div>
             <DialogFooter>
               <Button variant="ghost" onClick={() => setNovaPessoa(null)}>Cancelar</Button>
