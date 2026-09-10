@@ -53,3 +53,35 @@ select u.id,
     on conflict (id) do update
        set papel = 'admin',
            ativo = true;
+
+-- Relatório no log do `db push`. Sem isto, uma conta ainda não convidada passa
+-- despercebida — a migration não falha, ela apenas não insere. E o sintoma
+-- depois é a pessoa logar e ver tudo vazio, sem erro.
+do $$
+declare
+  v_esperados text[] := array[
+    'fernandov.guedes@gmail.com',
+    'rodolfo01042003@gmail.com',
+    'desenvolvimentocontmax@gmail.com'
+  ];
+  v_faltando text[];
+  v_ok       int;
+begin
+  select count(*) into v_ok
+    from public.usuario x
+    join auth.users u on u.id = x.id
+   where lower(u.email) = any (v_esperados)
+     and x.papel = 'admin'
+     and x.ativo;
+
+  select coalesce(array_agg(e), '{}') into v_faltando
+    from unnest(v_esperados) e
+   where not exists (select 1 from auth.users u where lower(u.email) = e);
+
+  raise notice 'Administradores ativos: % de %', v_ok, array_length(v_esperados, 1);
+
+  if array_length(v_faltando, 1) > 0 then
+    raise warning 'SEM CONTA NO AUTH (convide no painel e reaplique esta migration): %',
+      array_to_string(v_faltando, ', ');
+  end if;
+end $$;
