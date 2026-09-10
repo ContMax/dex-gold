@@ -8,11 +8,38 @@ Portal financeiro da **Dex-Gold**, cliente de BPO de ouro da **ContMax**. Este r
   `C:\Users\rodol\Documents\administra360`
 - Subdomínio previsto: `dexgold.administra360.com.br`
 
-> **Estado em 10/09/2026.** O repo acabou de sair de dentro de um diretório não-versionado e
-> agora vive sozinho em `Documents\dex-gold`. O código é o MVP original (`7965047`, tag
-> `v0-mvp`) — **nada de arquitetura white-label chegou aqui ainda**. Não existe `upstream`
-> configurado, não existe `src/client/`, e as migrations ainda são `001`–`007`. Isso acontece
-> na Fase 4, depois que a base tiver schema próprio.
+> **Estado em 10/09/2026.** O repo saiu de dentro de um diretório não-versionado e agora vive
+> sozinho em `Documents\dex-gold`. O código continua sendo o MVP original (`7965047`, tag
+> `v0-mvp`) — **nada de arquitetura white-label chegou aqui ainda**: não existe `upstream`
+> configurado nem `src/client/`. Isso acontece na Fase 4, depois que a base tiver schema próprio.
+>
+> O que mudou desde então: as migrations foram renumeradas para `0001`–`0007`, o `client.ts`
+> passou a falhar alto quando falta configuração, e **o schema foi aplicado no Supabase de
+> produção**.
+
+---
+
+## ⚠ Banco de PRODUÇÃO
+
+Projeto Supabase `rjkbqfchdisrxtuqojfh`, em organização própria. **Não há ambiente de
+desenvolvimento** — este projeto é o único, e é o que os usuários vão usar.
+
+Aplicado em 10/09/2026 por `supabase db push --linked`, **sem `--include-seed`**: as 9
+migrations (`0001`–`0007`, `9001`, `9002`), sem uma linha de dado fictício. As tabelas de
+referência vieram da `0006` (9 teores, 6 parâmetros, 12 categorias, 3 entidades, 1 contraparte);
+toda tabela operacional está zerada.
+
+Consequências que valem mais que qualquer conveniência:
+
+- **Nunca `supabase db reset`.** Recria o banco do zero. Vale para sempre neste projeto.
+- **Nunca rodar `smoke.sql` / `npm run db:test` contra ele.** Os testes inserem compras, levas e
+  apurações, e dependem de `db reset` para limpar. Ficam restritos a ambiente local com Docker.
+- **Nunca `--include-seed`.** `seed/demo.sql` são 434 linhas de operação fictícia mais um
+  usuário `demo@dexgold.com.br` com senha `demo1234` e papel admin.
+- A reestruturação da Fase 4 terá que vir por migrations **aditivas**, com dados reais dentro.
+
+`supabase db push` conecta direto no Postgres remoto e **não precisa de Docker**. Já
+`supabase db dump` precisa — ele roda `pg_dump` em container.
 
 ---
 
@@ -156,11 +183,16 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 
 ## Pendências deste repo
 
+- **Terceiro administrador.** A migration `9001` promove a admin três e-mails, mas só **duas**
+  contas existiam no Auth quando ela rodou (`usuario` tem 2 linhas). Convide a que falta em
+  Authentication > Users > Invite user e reaplique a `9001` — ela é idempotente.
+- **Plano Free pausa o projeto após 7 dias ocioso.** Sendo produção, o cliente veria o app
+  morto. Subir para plano pago é pré-requisito de qualquer usuário real entrar.
+- **CPF do sócio e CNPJ da Alpha Minerals** — continuam nulos. O CPF é usado pela regra do teto
+  de isenção mensal (`fn_acumulado_mes`). Entram numa migration `9003`.
 - **Configurar o `upstream`** para `ContMax/administra360` (só faz sentido depois da Fase 3).
-- **Projeto Supabase próprio** — ainda não existe. A única organização é *Contmax Serviços
-  Contábeis*; falta decidir se o projeto nasce nela ou em organização nova.
-- **Instalar Docker Desktop** e gravar o `baseline-smoke.txt` (`npm run db:reset && npm run
-  db:test`) — é o oráculo de regressão da Fase 4, e nada de schema deve começar sem ele.
+- **Instalar Docker Desktop** e gravar o `baseline-smoke.txt` — é o oráculo de regressão da
+  Fase 4. ⚠ Rodar num stack **local**, nunca contra produção.
 - **`README.md` promete dois erros propositais** nos smoke tests; a base terá um só. Alinhar
   quando a Fase 4 acontecer.
 - **Placeholders de produção** — todos marcados `PLACEHOLDER` em `006_seed.sql`: segunda
