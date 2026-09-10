@@ -1092,6 +1092,134 @@ export type Database = {
           },
         ]
       }
+      fornecedor: {
+        Row: {
+          ativo: boolean
+          bairro: string | null
+          celular: string | null
+          cep: string | null
+          cidade: string | null
+          codigo: string
+          complemento: string | null
+          contribuinte: string | null
+          created_at: string
+          data_nascimento: string | null
+          documento: string | null
+          email: string | null
+          email_nfe: string | null
+          fone: string | null
+          id: string
+          inscricao_estadual: string | null
+          logradouro: string | null
+          nome: string
+          nome_busca: string | null
+          nome_fantasia: string | null
+          numero: string | null
+          observacao: string | null
+          rg: string | null
+          tipo_pessoa: Database["public"]["Enums"]["tipo_pessoa"]
+          uf: string | null
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          bairro?: string | null
+          celular?: string | null
+          cep?: string | null
+          cidade?: string | null
+          codigo: string
+          complemento?: string | null
+          contribuinte?: string | null
+          created_at?: string
+          data_nascimento?: string | null
+          documento?: string | null
+          email?: string | null
+          email_nfe?: string | null
+          fone?: string | null
+          id?: string
+          inscricao_estadual?: string | null
+          logradouro?: string | null
+          nome: string
+          nome_busca?: string | null
+          nome_fantasia?: string | null
+          numero?: string | null
+          observacao?: string | null
+          rg?: string | null
+          tipo_pessoa: Database["public"]["Enums"]["tipo_pessoa"]
+          uf?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          bairro?: string | null
+          celular?: string | null
+          cep?: string | null
+          cidade?: string | null
+          codigo?: string
+          complemento?: string | null
+          contribuinte?: string | null
+          created_at?: string
+          data_nascimento?: string | null
+          documento?: string | null
+          email?: string | null
+          email_nfe?: string | null
+          fone?: string | null
+          id?: string
+          inscricao_estadual?: string | null
+          logradouro?: string | null
+          nome?: string
+          nome_busca?: string | null
+          nome_fantasia?: string | null
+          numero?: string | null
+          observacao?: string | null
+          rg?: string | null
+          tipo_pessoa?: Database["public"]["Enums"]["tipo_pessoa"]
+          uf?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      fornecedor_contato: {
+        Row: {
+          created_at: string
+          email: string | null
+          fornecedor_id: string
+          id: string
+          nome: string
+          observacao: string | null
+          telefone: string | null
+          tipo: string | null
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          fornecedor_id: string
+          id?: string
+          nome: string
+          observacao?: string | null
+          telefone?: string | null
+          tipo?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          fornecedor_id?: string
+          id?: string
+          nome?: string
+          observacao?: string | null
+          telefone?: string | null
+          tipo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fornecedor_contato_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "fornecedor"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       importacao_apuracao: {
         Row: {
           arquivo_nome: string
@@ -1209,6 +1337,7 @@ export type Database = {
           documento: string | null
           emissao: string
           entidade_id: string
+          fornecedor_id: string | null
           id: string
           natureza: Database["public"]["Enums"]["natureza_lancamento"]
           parcela: number
@@ -1237,6 +1366,7 @@ export type Database = {
           documento?: string | null
           emissao?: string
           entidade_id: string
+          fornecedor_id?: string | null
           id?: string
           natureza: Database["public"]["Enums"]["natureza_lancamento"]
           parcela?: number
@@ -1265,6 +1395,7 @@ export type Database = {
           documento?: string | null
           emissao?: string
           entidade_id?: string
+          fornecedor_id?: string | null
           id?: string
           natureza?: Database["public"]["Enums"]["natureza_lancamento"]
           parcela?: number
@@ -1374,6 +1505,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "fornecedor"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "lancamento_pessoa_id_fkey"
@@ -2532,6 +2670,7 @@ export type Database = {
         | "ficha_cadastral"
         | "outro"
       tipo_entidade: "pf" | "pj"
+      tipo_pessoa: "pf" | "pj"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2690,6 +2829,7 @@ export const Constants = {
         "outro",
       ],
       tipo_entidade: ["pf", "pj"],
+      tipo_pessoa: ["pf", "pj"],
     },
   },
 } as const
