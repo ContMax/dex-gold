@@ -21,6 +21,25 @@ export type Regime = (typeof REGIMES)[number]["valor"];
 export const rotuloRegime = (v: string | null | undefined) =>
   REGIMES.find((r) => r.valor === v)?.rotulo ?? (v ?? "—");
 
+/**
+ * Natureza jurídica da PJ — o "tipo de empresa".
+ *
+ * Mesmos valores da constraint `entidade_natureza_juridica_valida` (migration
+ * 9015). ⚠ `mei` aqui é a forma jurídica; o `mei` de REGIMES é o tributário.
+ */
+export const NATUREZAS_JURIDICAS = [
+  { valor: "mei", rotulo: "MEI", descricao: "Microempreendedor Individual" },
+  { valor: "ei", rotulo: "EI", descricao: "Empresário Individual" },
+  { valor: "ltda", rotulo: "LTDA", descricao: "Sociedade Limitada" },
+  { valor: "slu", rotulo: "SLU", descricao: "Sociedade Limitada Unipessoal" },
+  { valor: "sa", rotulo: "S/A", descricao: "Sociedade Anônima" },
+  { valor: "ss", rotulo: "SS", descricao: "Sociedade Simples" },
+  { valor: "outra", rotulo: "Outra", descricao: "Outra natureza jurídica" },
+] as const;
+
+export const rotuloNaturezaJuridica = (v: string | null | undefined) =>
+  NATUREZAS_JURIDICAS.find((n) => n.valor === v)?.rotulo ?? (v ?? "—");
+
 type EntidadeRotulo = Pick<Tables<"entidade">, "nome" | "razao_social" | "documento" | "tipo">;
 
 /**
@@ -52,7 +71,8 @@ export function encurtar(texto: string, limite = LIMITE_NOME): string {
  * gravado por causa de como ele aparece.
  */
 export function rotuloEntidade(e: EntidadeRotulo, limite = LIMITE_NOME): string {
-  const nome = e.razao_social?.trim() || e.nome;
+  // Razão social é só de PJ — PF antiga pode tê-la gravada, e é ignorada.
+  const nome = (e.tipo === "pj" && e.razao_social?.trim()) || e.nome;
   const curto = limite > 0 ? encurtar(nome, limite) : nome;
   const prefixo = e.tipo === "pj" ? cnpjRaiz(e.documento) : "";
   return prefixo ? `${prefixo} ${curto}` : curto;

@@ -66,7 +66,9 @@ export function CamposEndereco<T extends Endereco>({ valor, onChange, desabilita
     // ⚠ Só preenche o que voltou preenchido. CEP de município inteiro não traz
     // logradouro nem bairro, e apagar o que a pessoa digitou seria pior que
     // não preencher nada.
-    const patch: Partial<Endereco> = {};
+    // O CEP vai junto: se o pai montar o estado a partir de uma cópia anterior
+    // à digitação, o endereço entraria e o próprio CEP sumiria.
+    const patch: Partial<Endereco> = { cep };
     if (achado.logradouro) patch.logradouro = achado.logradouro;
     if (achado.bairro) patch.bairro = achado.bairro;
     if (achado.cidade) patch.cidade = achado.cidade;
@@ -90,11 +92,16 @@ export function CamposEndereco<T extends Endereco>({ valor, onChange, desabilita
               maxLength={9}
               inputMode="numeric"
               placeholder="00000-000"
+              className="pr-8"
               disabled={desabilitado}
               onChange={(e) => void aoDigitarCep(e.target.value)}
             />
+            {/* ⚠ O wrapper centraliza e só o ícone gira: `animate-spin` define
+                `transform` e anularia um `-translate-y-1/2` no mesmo elemento. */}
             {buscando && (
-              <Loader2 className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+              <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
+                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+              </span>
             )}
           </div>
         </Campo>

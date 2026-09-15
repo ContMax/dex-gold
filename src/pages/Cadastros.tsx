@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, type Tables } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
 import { brl, data as fmtData, documento as fmtDocumento, hoje, num, telefone as fmtTelefone } from "@/lib/format";
-import { REGIMES, rotuloRegime } from "@/lib/entidade";
+import { NATUREZAS_JURIDICAS, REGIMES, rotuloNaturezaJuridica, rotuloRegime } from "@/lib/entidade";
 import { CONTRIBUINTE } from "@/lib/fornecedor";
 import { mensagemErro } from "@/lib/erros";
 import { CamposEndereco } from "@/components/CamposEndereco";
@@ -56,7 +56,24 @@ function Campo({ label, children }: { label: string; children: ReactNode }) {
   return <div className="space-y-1"><Label>{label}</Label>{children}</div>;
 }
 
-// ---------------------------------------------------------------- entidades
+/**
+ * Limpa e SÓ DEPOIS corta. ⚠ Não usar `maxLength` nesses inputs: ele conta
+ * caracteres, e colar "54.589.103/0001-99" virava "54.589.103/000" — 11 dígitos
+ * num CNPJ, recusado por entidade_documento_formato.
+ */
+const soDigitos = (v: string, max: number) => v.replace(/\D/g, "").slice(0, max) || null;
+
+/** Documento pela metade: avisa na tela em vez de deixar a constraint responder. */
+function avisoDocumento(documento: string | null | undefined, ehPJ: boolean) {
+  const esperado = ehPJ ? 14 : 11;
+  if (!documento || documento.length === esperado) return null;
+  return `${ehPJ ? "CNPJ" : "CPF"} incompleto: ${documento.length} de ${esperado} dígitos`;
+}
+
+function AvisoCampo({ texto }: { texto: string | null }) {
+  return texto ? <p className="text-xs text-destructive">{texto}</p> : null;
+}
+
 function Entidades() {
   const lista = useLista<Tables<"entidade">>("cad_entidades", () => supabase.from("entidade").select("*").order("tipo", { ascending: false }).order("nome"));
   const [edit, setEdit] = useState<Partial<Tables<"entidade">> | null>(null);
@@ -68,22 +85,33 @@ function Entidades() {
 
   // Trocar para PF zera o regime junto. Sem isso o salvamento bateria na
   // constraint entidade_regime_so_pj e o toast mostraria o erro cru do Postgres.
+  // PF também não tem razão social: se só ela estava preenchida, vira o nome.
   function trocarTipo(v: "pf" | "pj") {
-    setEdit({ ...f, tipo: v, regime: v === "pj" ? (f.regime ?? null) : null });
+    const nome = v === "pf" && !f.nome?.trim() ? (f.razao_social ?? f.nome) : f.nome;
+    setEdit({
+      ...f, tipo: v, nome,
+      regime: v === "pj" ? (f.regime ?? null) : null,
+      natureza_juridica: v === "pj" ? (f.natureza_juridica ?? null) : null,
+    });
   }
 
-  const soDigitos = (v: string) => v.replace(/\D/g, "") || null;
+  const aviso = avisoDocumento(f.documento, ehPJ);
 
   return (
     <>
-      <div className="mb-2 flex justify-end"><Button size="sm" onClick={() => setEdit({ tipo: "pj", ativa: true })}>Nova entidade</Button></div>
+      <div className="mb-2 flex justify-end"><Button size="sm" onClick={() => setEdit({ tipo: "pj", ativa: true })}>Cadastrar</Button></div>
       <Table>
-        <TableHeader><TableRow><TableHead>Tipo</TableHead><TableHead>Nome</TableHead><TableHead>Razão social</TableHead><TableHead>Documento</TableHead><TableHead>Regime</TableHead><TableHead>Cidade/UF</TableHead><TableHead>Ativa</TableHead><TableHead /></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Pessoa</TableHead><TableHead>Nome</TableHead><TableHead>Razão social</TableHead><TableHead>Documento</TableHead><TableHead>Regime</TableHead><TableHead>Cidade/UF</TableHead><TableHead>Ativa</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>
           {(lista.data ?? []).map((e) => (
             <TableRow key={e.id} className="cursor-pointer" onClick={() => setEdit(e)}>
-              <TableCell className="uppercase">{e.tipo}</TableCell><TableCell>{e.nome}</TableCell>
-              <TableCell className="text-xs text-muted-foreground">{e.razao_social ?? "—"}</TableCell>
+              <TableCell className="whitespace-nowrap">
+                {e.tipo.toUpperCase()}
+                {e.tipo === "pj" && e.natureza_juridica && <span className="text-xs text-muted-foreground"> · {rotuloNaturezaJuridica(e.natureza_juridica)}</span>}
+              </TableCell>
+              <TableCell>{e.nome}</TableCell>
+              {/* PF antiga pode ter razao_social gravada (cópia do nome): não é dela, não mostra. */}
+              <TableCell className="text-xs text-muted-foreground">{e.tipo === "pj" && e.razao_social ? e.razao_social : "—"}</TableCell>
               <TableCell className="font-mono text-xs">{e.documento ? fmtDocumento(e.documento) : "—"}</TableCell>
               <TableCell>{e.regime ? rotuloRegime(e.regime) : "—"}</TableCell>
               <TableCell className="text-xs">{e.cidade ? e.cidade + (e.uf ? "/" + e.uf : "") : "—"}</TableCell>
@@ -99,31 +127,47 @@ function Entidades() {
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader><DialogTitle>{f.id ? "Editar entidade" : "Nova entidade"}</DialogTitle></DialogHeader>
           <div className="grid grid-cols-6 gap-3">
-            <div className="col-span-2"><Campo label="Tipo">
+            {/* "Pessoa" é PF/PJ. "Tipo de empresa" é a natureza jurídica da PJ. */}
+            <div className="col-span-2"><Campo label="Pessoa">
               <Select value={f.tipo ?? "pj"} onValueChange={(v) => trocarTipo(v as "pf" | "pj")}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="pf">PF</SelectItem><SelectItem value="pj">PJ</SelectItem></SelectContent>
+                <SelectContent><SelectItem value="pf">Física</SelectItem><SelectItem value="pj">Jurídica</SelectItem></SelectContent>
               </Select>
             </Campo></div>
-            <div className="col-span-2"><Campo label={ehPJ ? "CNPJ (só dígitos)" : "CPF (só dígitos)"}>
-              <Input value={f.documento ?? ""} maxLength={ehPJ ? 14 : 11} onChange={(e) => setEdit({ ...f, documento: soDigitos(e.target.value) })} />
-            </Campo></div>
-            {/* Regime só existe para empresa — pessoa física não tem regime tributário. */}
+            {/* Natureza jurídica e regime só existem para empresa — é constraint no banco. */}
             {ehPJ && (
-              <div className="col-span-2"><Campo label="Regime tributário">
-                <Select value={f.regime ?? ""} onValueChange={(v) => setEdit({ ...f, regime: v })}>
+              <div className="col-span-2"><Campo label="Tipo de empresa">
+                <Select value={f.natureza_juridica ?? ""} onValueChange={(v) => setEdit({ ...f, natureza_juridica: v })}>
                   <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
-                  <SelectContent>{REGIMES.map((r) => <SelectItem key={r.valor} value={r.valor}>{r.rotulo}</SelectItem>)}</SelectContent>
+                  <SelectContent>{NATUREZAS_JURIDICAS.map((n) => <SelectItem key={n.valor} value={n.valor}>{n.rotulo} — {n.descricao}</SelectItem>)}</SelectContent>
                 </Select>
               </Campo></div>
             )}
+            <div className={ehPJ ? "col-span-2" : "col-span-4"}><Campo label={ehPJ ? "CNPJ (só dígitos)" : "CPF (só dígitos)"}>
+              <Input value={f.documento ?? ""} inputMode="numeric" onChange={(e) => setEdit({ ...f, documento: soDigitos(e.target.value, ehPJ ? 14 : 11) })} />
+              <AvisoCampo texto={aviso} />
+            </Campo></div>
 
-            <div className="col-span-3"><Campo label="Nome (apelido interno)"><Input value={f.nome ?? ""} onChange={(e) => setEdit({ ...f, nome: e.target.value })} /></Campo></div>
-            <div className="col-span-3"><Campo label={ehPJ ? "Razão social" : "Nome completo"}><Input value={f.razao_social ?? ""} onChange={(e) => setEdit({ ...f, razao_social: e.target.value || null })} /></Campo></div>
+            {/* Apelido e razão social são coisa de empresa. Pessoa física tem um
+                nome só, gravado em `nome`; `razao_social` vai nula. */}
+            {ehPJ ? (
+              <>
+                <div className="col-span-3"><Campo label="Nome (apelido interno)"><Input value={f.nome ?? ""} onChange={(e) => setEdit({ ...f, nome: e.target.value })} /></Campo></div>
+                <div className="col-span-3"><Campo label="Razão social"><Input value={f.razao_social ?? ""} onChange={(e) => setEdit({ ...f, razao_social: e.target.value || null })} /></Campo></div>
+              </>
+            ) : (
+              <div className="col-span-6"><Campo label="Nome completo"><Input value={f.nome ?? ""} onChange={(e) => setEdit({ ...f, nome: e.target.value })} /></Campo></div>
+            )}
 
             {ehPJ && (
               <>
-                <div className="col-span-4"><Campo label="Inscrições estaduais (separadas por vírgula)">
+                <div className="col-span-2"><Campo label="Regime tributário">
+                  <Select value={f.regime ?? ""} onValueChange={(v) => setEdit({ ...f, regime: v })}>
+                    <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                    <SelectContent>{REGIMES.map((r) => <SelectItem key={r.valor} value={r.valor}>{r.rotulo}</SelectItem>)}</SelectContent>
+                  </Select>
+                </Campo></div>
+                <div className="col-span-2"><Campo label="Inscrições estaduais (vírgula)">
                   <Input value={(f.inscricoes_estaduais ?? []).join(", ")} onChange={(e) => setEdit({ ...f, inscricoes_estaduais: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} />
                 </Campo></div>
                 <div className="col-span-2"><Campo label="CNAE principal"><Input value={f.cnae ?? ""} onChange={(e) => setEdit({ ...f, cnae: e.target.value || null })} placeholder="47.83-1-01" /></Campo></div>
@@ -131,17 +175,19 @@ function Entidades() {
             )}
 
             <div className="col-span-3"><Campo label="E-mail"><Input type="email" value={f.email ?? ""} onChange={(e) => setEdit({ ...f, email: e.target.value || null })} /></Campo></div>
-            <div className="col-span-3"><Campo label="Telefone (só dígitos)"><Input value={f.telefone ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, telefone: soDigitos(e.target.value) })} /></Campo></div>
+            <div className="col-span-3"><Campo label="Telefone (só dígitos)"><Input value={f.telefone ?? ""} inputMode="numeric" onChange={(e) => setEdit({ ...f, telefone: soDigitos(e.target.value, 11) })} /></Campo></div>
 
-            <CamposEndereco valor={f} onChange={(patch) => setEdit({ ...f, ...patch })} />
+            {/* Updater funcional: a busca de CEP chama onChange depois de um await. */}
+            <CamposEndereco valor={f} onChange={(patch) => setEdit((p) => ({ ...p, ...patch }))} />
 
             <div className="col-span-6"><Campo label="Observação"><Input value={f.observacao ?? ""} onChange={(e) => setEdit({ ...f, observacao: e.target.value || null })} placeholder="anotação operacional" /></Campo></div>
             <div className="col-span-6 flex items-center gap-2"><input type="checkbox" checked={f.ativa ?? true} onChange={(e) => setEdit({ ...f, ativa: e.target.checked })} /><Label>Ativa</Label></div>
           </div>
           <DialogFooter>
-            <Button disabled={!f.nome || salvar.isPending} onClick={() => salvar.mutate({
-              id: f.id, tipo: f.tipo, nome: f.nome, razao_social: f.razao_social ?? null,
+            <Button disabled={!f.nome || !!aviso || salvar.isPending} onClick={() => salvar.mutate({
+              id: f.id, tipo: f.tipo, nome: f.nome, razao_social: ehPJ ? (f.razao_social ?? null) : null,
               documento: f.documento ?? null, regime: ehPJ ? (f.regime ?? null) : null,
+              natureza_juridica: ehPJ ? (f.natureza_juridica ?? null) : null,
               inscricoes_estaduais: f.inscricoes_estaduais ?? [], cnae: ehPJ ? (f.cnae ?? null) : null,
               email: f.email ?? null, telefone: f.telefone ?? null,
               cep: f.cep ?? null, logradouro: f.logradouro ?? null, numero: f.numero ?? null,
@@ -157,7 +203,7 @@ function Entidades() {
         onFechar={() => setExcluir(null)}
         onConfirmar={() => { if (excluir) remover.mutate(excluir.id, { onSuccess: () => setExcluir(null) }); }}
         oQue="a empresa"
-        nome={excluir ? `${excluir.tipo.toUpperCase()} · ${excluir.razao_social ?? excluir.nome}` : ""}
+        nome={excluir ? `${excluir.tipo.toUpperCase()} · ${(excluir.tipo === "pj" && excluir.razao_social) || excluir.nome}` : ""}
         processando={remover.isPending}
         aviso="Empresa com conta, lançamento ou compra não sai — nesse caso, desmarque Ativa em vez de excluir."
       />
@@ -287,7 +333,7 @@ export function Fornecedores() {
   const remover = useExcluir("cad_fornecedores", "fornecedor", "este fornecedor");
   const f = edit ?? {};
   const ehPF = f.tipo_pessoa === "pf";
-  const soDigitos = (v: string) => v.replace(/\D/g, "") || null;
+  const aviso = avisoDocumento(f.documento, !ehPF);
 
   // Trocar para PJ zera RG e nascimento. Sem isso o salvamento bateria nas
   // constraints fornecedor_rg_so_pf / fornecedor_nascimento_so_pf e o toast
@@ -322,10 +368,10 @@ export function Fornecedores() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader><DialogTitle>{f.id ? "Editar fornecedor" : "Novo fornecedor"}</DialogTitle></DialogHeader>
-          <FornecedorCampos f={f} setEdit={setEdit} ehPF={ehPF} trocarTipo={trocarTipo} soDigitos={soDigitos} />
+          <FornecedorCampos f={f} setEdit={setEdit} ehPF={ehPF} trocarTipo={trocarTipo} />
           {f.id && <ContatosFornecedor fornecedorId={f.id} />}
           <DialogFooter>
-            <Button disabled={!f.nome || salvar.isPending} onClick={() => salvar.mutate(payloadFornecedor(f, ehPF))}>Salvar</Button>
+            <Button disabled={!f.nome || !!aviso || salvar.isPending} onClick={() => salvar.mutate(payloadFornecedor(f, ehPF))}>Salvar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -364,12 +410,11 @@ export function payloadFornecedor(f: Partial<Tables<"fornecedor">>, ehPF: boolea
 }
 
 /** Os campos do fornecedor. Fora do dialog para o cadastro rápido reusar. */
-export function FornecedorCampos({ f, setEdit, ehPF, trocarTipo, soDigitos }: {
+export function FornecedorCampos({ f, setEdit, ehPF, trocarTipo }: {
   f: Partial<Tables<"fornecedor">>;
-  setEdit: (v: Partial<Tables<"fornecedor">>) => void;
+  setEdit: Dispatch<SetStateAction<Partial<Tables<"fornecedor">> | null>>;
   ehPF: boolean;
   trocarTipo: (v: "pf" | "pj") => void;
-  soDigitos: (v: string) => string | null;
 }) {
   return (
     <div className="grid grid-cols-6 gap-3">
@@ -381,7 +426,8 @@ export function FornecedorCampos({ f, setEdit, ehPF, trocarTipo, soDigitos }: {
         </Select>
       </Campo></div>
       <div className="col-span-3"><Campo label={ehPF ? "CPF (só dígitos)" : "CNPJ (só dígitos)"}>
-        <Input value={f.documento ?? ""} maxLength={ehPF ? 11 : 14} onChange={(e) => setEdit({ ...f, documento: soDigitos(e.target.value) })} />
+        <Input value={f.documento ?? ""} inputMode="numeric" onChange={(e) => setEdit({ ...f, documento: soDigitos(e.target.value, ehPF ? 11 : 14) })} />
+        <AvisoCampo texto={avisoDocumento(f.documento, !ehPF)} />
       </Campo></div>
 
       <div className="col-span-3"><Campo label={ehPF ? "Nome completo" : "Razão social"}><Input value={f.nome ?? ""} onChange={(e) => setEdit({ ...f, nome: e.target.value })} /></Campo></div>
@@ -403,12 +449,12 @@ export function FornecedorCampos({ f, setEdit, ehPF, trocarTipo, soDigitos }: {
         </>
       )}
 
-      <CamposEndereco valor={f} onChange={(patch) => setEdit({ ...f, ...patch })} />
+      <CamposEndereco valor={f} onChange={(patch) => setEdit((p) => ({ ...p, ...patch }))} />
 
       <div className="col-span-3"><Campo label="E-mail"><Input type="email" value={f.email ?? ""} onChange={(e) => setEdit({ ...f, email: e.target.value || null })} /></Campo></div>
       <div className="col-span-3"><Campo label="E-mail para envio da NF-e"><Input type="email" value={f.email_nfe ?? ""} onChange={(e) => setEdit({ ...f, email_nfe: e.target.value || null })} /></Campo></div>
-      <div className="col-span-3"><Campo label="Celular (só dígitos)"><Input value={f.celular ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, celular: soDigitos(e.target.value) })} /></Campo></div>
-      <div className="col-span-3"><Campo label="Fone (só dígitos)"><Input value={f.fone ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, fone: soDigitos(e.target.value) })} /></Campo></div>
+      <div className="col-span-3"><Campo label="Celular (só dígitos)"><Input value={f.celular ?? ""} inputMode="numeric" onChange={(e) => setEdit({ ...f, celular: soDigitos(e.target.value, 11) })} /></Campo></div>
+      <div className="col-span-3"><Campo label="Fone (só dígitos)"><Input value={f.fone ?? ""} inputMode="numeric" onChange={(e) => setEdit({ ...f, fone: soDigitos(e.target.value, 11) })} /></Campo></div>
 
       <div className="col-span-6"><Campo label="Observações"><Input value={f.observacao ?? ""} onChange={(e) => setEdit({ ...f, observacao: e.target.value || null })} /></Campo></div>
       <div className="col-span-6 flex items-center gap-2"><input type="checkbox" checked={f.ativo ?? true} onChange={(e) => setEdit({ ...f, ativo: e.target.checked })} /><Label>Ativo</Label></div>
@@ -450,7 +496,7 @@ function ContatosFornecedor({ fornecedorId }: { fornecedorId: string }) {
           <div className="col-span-2"><Campo label="Tipo"><Input value={c.tipo ?? ""} onChange={(e) => setNovo({ ...c, tipo: e.target.value || null })} placeholder="financeiro" /></Campo></div>
           <div className="col-span-4"><Campo label="Nome"><Input value={c.nome ?? ""} onChange={(e) => setNovo({ ...c, nome: e.target.value })} /></Campo></div>
           <div className="col-span-3"><Campo label="E-mail"><Input type="email" value={c.email ?? ""} onChange={(e) => setNovo({ ...c, email: e.target.value || null })} /></Campo></div>
-          <div className="col-span-3"><Campo label="Telefone (só dígitos)"><Input value={c.telefone ?? ""} maxLength={11} onChange={(e) => setNovo({ ...c, telefone: e.target.value.replace(/\D/g, "") || null })} /></Campo></div>
+          <div className="col-span-3"><Campo label="Telefone (só dígitos)"><Input value={c.telefone ?? ""} inputMode="numeric" onChange={(e) => setNovo({ ...c, telefone: soDigitos(e.target.value, 11) })} /></Campo></div>
           <div className="col-span-6"><Campo label="Informações do contato"><Input value={c.observacao ?? ""} onChange={(e) => setNovo({ ...c, observacao: e.target.value || null })} /></Campo></div>
           <div className="col-span-6 flex gap-2">
             <Button type="button" size="sm" disabled={!c.nome || salvar.isPending} onClick={() => salvar.mutate({ id: c.id, fornecedor_id: fornecedorId, tipo: c.tipo ?? null, nome: c.nome, email: c.email ?? null, telefone: c.telefone ?? null, observacao: c.observacao ?? null })}>Salvar contato</Button>
@@ -474,7 +520,7 @@ function Clientes() {
   const remover = useExcluir("cad_clientes", "cliente", "este cliente");
   const f = edit ?? {};
   const ehPF = (f.tipo_pessoa ?? "pf") === "pf";
-  const soDigitos = (v: string) => v.replace(/\D/g, "") || null;
+  const aviso = avisoDocumento(f.documento, !ehPF);
 
   function trocarTipo(v: "pf" | "pj") {
     setEdit({ ...f, tipo_pessoa: v, documento: null, rg: v === "pf" ? (f.rg ?? null) : null, data_nascimento: v === "pf" ? (f.data_nascimento ?? null) : null });
@@ -515,7 +561,8 @@ function Clientes() {
               </Select>
             </Campo></div>
             <div className="col-span-3"><Campo label={ehPF ? "CPF (só dígitos)" : "CNPJ (só dígitos)"}>
-              <Input value={f.documento ?? ""} maxLength={ehPF ? 11 : 14} onChange={(e) => setEdit({ ...f, documento: soDigitos(e.target.value) })} />
+              <Input value={f.documento ?? ""} inputMode="numeric" onChange={(e) => setEdit({ ...f, documento: soDigitos(e.target.value, ehPF ? 11 : 14) })} />
+              <AvisoCampo texto={aviso} />
             </Campo></div>
 
             <div className="col-span-3"><Campo label={ehPF ? "Nome completo" : "Razão social"}><Input value={f.nome ?? ""} onChange={(e) => setEdit({ ...f, nome: e.target.value })} /></Campo></div>
@@ -539,18 +586,18 @@ function Clientes() {
               </>
             )}
 
-            <CamposEndereco valor={f} onChange={(patch) => setEdit({ ...f, ...patch })} />
+            <CamposEndereco valor={f} onChange={(patch) => setEdit((p) => ({ ...p, ...patch }))} />
 
             <div className="col-span-3"><Campo label="E-mail"><Input type="email" value={f.email ?? ""} onChange={(e) => setEdit({ ...f, email: e.target.value || null })} /></Campo></div>
             <div className="col-span-3"><Campo label="E-mail para envio da NF-e"><Input type="email" value={f.email_nfe ?? ""} onChange={(e) => setEdit({ ...f, email_nfe: e.target.value || null })} /></Campo></div>
-            <div className="col-span-3"><Campo label="Celular (só dígitos)"><Input value={f.celular ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, celular: soDigitos(e.target.value) })} /></Campo></div>
-            <div className="col-span-3"><Campo label="Fone (só dígitos)"><Input value={f.fone ?? ""} maxLength={11} onChange={(e) => setEdit({ ...f, fone: soDigitos(e.target.value) })} /></Campo></div>
+            <div className="col-span-3"><Campo label="Celular (só dígitos)"><Input value={f.celular ?? ""} inputMode="numeric" onChange={(e) => setEdit({ ...f, celular: soDigitos(e.target.value, 11) })} /></Campo></div>
+            <div className="col-span-3"><Campo label="Fone (só dígitos)"><Input value={f.fone ?? ""} inputMode="numeric" onChange={(e) => setEdit({ ...f, fone: soDigitos(e.target.value, 11) })} /></Campo></div>
 
             <div className="col-span-6"><Campo label="Observações"><Input value={f.observacao ?? ""} onChange={(e) => setEdit({ ...f, observacao: e.target.value || null })} /></Campo></div>
             <div className="col-span-6 flex items-center gap-2"><input type="checkbox" checked={f.ativo ?? true} onChange={(e) => setEdit({ ...f, ativo: e.target.checked })} /><Label>Ativo</Label></div>
           </div>
           <DialogFooter>
-            <Button disabled={!f.nome || salvar.isPending} onClick={() => salvar.mutate({
+            <Button disabled={!f.nome || !!aviso || salvar.isPending} onClick={() => salvar.mutate({
               id: f.id, codigo: f.codigo?.trim() || null, tipo_pessoa: f.tipo_pessoa ?? "pf",
               nome: f.nome, nome_fantasia: f.nome_fantasia ?? null, documento: f.documento ?? null,
               inscricao_estadual: ehPF ? null : (f.inscricao_estadual ?? null),

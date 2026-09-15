@@ -216,7 +216,7 @@ export default function CompraNova() {
             <DialogHeader><DialogTitle>Cadastrar vendedor</DialogTitle></DialogHeader>
             <div className="grid grid-cols-6 gap-3">
               <div className="col-span-2"><Label>CPF (só dígitos)</Label>
-                <Input value={np.cpf ?? ""} maxLength={11} onChange={(e) => setNovaPessoa({ ...np, cpf: e.target.value.replace(/\D/g, "") })} />
+                <Input value={np.cpf ?? ""} inputMode="numeric" onChange={(e) => setNovaPessoa({ ...np, cpf: e.target.value.replace(/\D/g, "").slice(0, 11) })} />
               </div>
               <div className="col-span-4"><Label>Nome</Label>
                 <Input value={np.nome ?? ""} onChange={(e) => setNovaPessoa({ ...np, nome: e.target.value })} />
@@ -225,12 +225,12 @@ export default function CompraNova() {
                 <Input type="date" value={np.data_nascimento ?? ""} onChange={(e) => setNovaPessoa({ ...np, data_nascimento: e.target.value || null })} />
               </div>
               <div className="col-span-3"><Label>Telefone (só dígitos)</Label>
-                <Input value={np.telefone ?? ""} maxLength={11} onChange={(e) => setNovaPessoa({ ...np, telefone: e.target.value.replace(/\D/g, "") || null })} />
+                <Input value={np.telefone ?? ""} inputMode="numeric" onChange={(e) => setNovaPessoa({ ...np, telefone: e.target.value.replace(/\D/g, "").slice(0, 11) || null })} />
               </div>
               <div className="col-span-6"><Label>E-mail</Label>
                 <Input type="email" value={np.email ?? ""} onChange={(e) => setNovaPessoa({ ...np, email: e.target.value || null })} />
               </div>
-              <CamposEndereco valor={np} onChange={(patch) => setNovaPessoa({ ...np, ...patch })} />
+              <CamposEndereco valor={np} onChange={(patch) => setNovaPessoa((p) => ({ ...p, ...patch }))} />
             </div>
             <DialogFooter>
               <Button variant="ghost" onClick={() => setNovaPessoa(null)}>Cancelar</Button>

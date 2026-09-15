@@ -1096,6 +1096,7 @@ export type Database = {
           id: string
           inscricoes_estaduais: string[]
           logradouro: string | null
+          natureza_juridica: string | null
           nome: string
           numero: string | null
           observacao: string | null
@@ -1120,6 +1121,7 @@ export type Database = {
           id?: string
           inscricoes_estaduais?: string[]
           logradouro?: string | null
+          natureza_juridica?: string | null
           nome: string
           numero?: string | null
           observacao?: string | null
@@ -1144,6 +1146,7 @@ export type Database = {
           id?: string
           inscricoes_estaduais?: string[]
           logradouro?: string | null
+          natureza_juridica?: string | null
           nome?: string
           numero?: string | null
           observacao?: string | null
