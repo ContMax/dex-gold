@@ -73,6 +73,18 @@ diferença. É esse número que a operadora olha no fim do dia.
 ativa, já o quita — a compra é paga em PIX na hora. A venda gera o título a
 receber. Ambos os triggers são idempotentes: reconfirmar não duplica.
 
+**Venda de balcão × venda da leva (`9016`).** São duas tabelas de propósito.
+`venda` é a leva vendida à refinaria: contraparte obrigatória, título 1.1, entra
+na margem da leva. `venda_balcao` é a loja vendendo qualquer coisa — peça, item,
+serviço — com itens livres (`venda_balcao_item`, sem estoque) e cliente opcional
+(nulo = consumidor final). Na confirmação nasce um título a receber na categoria
+**1.2**, no valor Σ itens − desconto calculado no banco: à vista já baixado na
+conta escolhida (ou na primeira ativa), a prazo em aberto até o vencimento.
+Confirmada, só NF e observação mudam. Cancelar exige motivo e cancela o título;
+é recusado se o recebimento já foi conciliado ou se houver baixa lançada à mão —
+essas se desfazem antes. A `9017` exercita tudo isso dentro de um bloco que se
+desfaz sozinho.
+
 **Guardas que evitam saldo errado:**
 
 - Baixa não pode exceder o saldo do lançamento (duplo clique na tela de quitação).
