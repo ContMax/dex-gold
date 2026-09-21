@@ -13,6 +13,7 @@ const rotas = [
   { to: "/lancamentos", label: "Pagar / Receber" },
   { to: "/conciliacao", label: "Conciliação" },
   { to: "/compras", label: "Compras" },
+  { to: "/vendas", label: "Vendas" },
   { to: "/cadastros", label: "Cadastros" },
 ];
 

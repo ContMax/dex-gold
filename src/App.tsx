@@ -11,6 +11,8 @@ import Lancamentos from "@/pages/Lancamentos";
 import Conciliacao from "@/pages/Conciliacao";
 import Compras from "@/pages/Compras";
 import CompraNova from "@/pages/CompraNova";
+import Vendas from "@/pages/Vendas";
+import VendaNova from "@/pages/VendaNova";
 import Cadastros from "@/pages/Cadastros";
 
 function Protegido() {
@@ -36,6 +38,8 @@ export default function App() {
               <Route path="/conciliacao" element={<Conciliacao />} />
               <Route path="/compras" element={<Compras />} />
               <Route path="/compras/nova" element={<CompraNova />} />
+              <Route path="/vendas" element={<Vendas />} />
+              <Route path="/vendas/nova" element={<VendaNova />} />
               <Route path="/cadastros" element={<Cadastros />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
