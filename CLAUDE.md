@@ -54,9 +54,12 @@ Consequências que valem mais que qualquer conveniência:
   exatamente esse o erro da `9005`, corrigido pela `9006`.
 - ⚠ **Toda função nova em `public` nasce exposta como RPC.** Antes de criar qualquer
   `security definer`, decida quem executa — e revogue de `public`.
-- **Pendente:** pôr `pode_operar()` dentro dessas funções. Hoje elas ignoram o RLS mesmo para
-  usuário autenticado sem linha em `public.usuario`. Com o signup fechado o risco caiu muito,
-  mas o conserto de verdade é esse, e ele mexe em função da base.
+- **Guarda de operador dentro das funções — feito em 24/09/2026 (`9020`/`9021`).** Toda
+  `security definer` que escreve chama `fn_exigir_operador()`; as de leitura filtram por
+  `fn_pode_executar()`. Passa quem tem `pode_operar()`, `service_role`, ou nenhum JWT (o
+  próprio banco: `db push`, SQL Editor, pg_cron). `fn_projecao_caixa`, que tinha ficado fora
+  da `9006` e ainda executava para `anon`, foi fechada na `9021`. **Função nova
+  `security definer` deve chamar `fn_exigir_operador()` e revogar de `public`.**
 
 ---
 
@@ -175,8 +178,13 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 - **Alerta nunca é apagado**: só recebe `tratativa` + `tratado_em` (é constraint na tabela).
 - **`fn_projecao_caixa` ignora títulos já vencidos**, apesar do comentário da função dizer o
   contrário. Bug conhecido, documentado, ainda não corrigido.
-- **`alerta` não tem `entidade_id`**, então as contagens em `vw_painel_financeiro` são globais
-  e se repetem idênticas em toda linha de entidade. A base corrige isso na Fase 3.
+- **Entidades não se conversam.** Cada empresa/sócio tem os próprios lançamentos, contas,
+  compras, vendas e alertas; toda tela filtra pelo seletor. `alerta.entidade_id` é preenchido
+  por trigger a partir da compra/leva/apuração (`9018`); baixa em conta de outra empresa é
+  recusada (`9019`); o teto de isenção mensal é **por empresa compradora** (`9020`,
+  `fn_acumulado_mes(entidade, pessoa, data)`). Dinheiro entre empresas só por
+  `fn_transferir`. Cadastros (`pessoa`, `cliente`, `fornecedor`, `categoria`) são
+  compartilhados de propósito.
 - **O front chama `fn_avaliar_compra` por RPC antes** do update de confirmação: a exceção do
   trigger faria rollback dos alertas que a função acabou de inserir.
 - **`tsc --noEmit` não enxerga SQL.** Mudança em nome de coluna quebra os smoke tests em

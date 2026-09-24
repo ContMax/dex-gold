@@ -143,6 +143,18 @@ quando pela regra os dois meses estavam livres. Aqui o corte é mensal. E como a
 isenção é benefício do vendedor pessoa física, não obrigação de quem compra, o
 valor vive em `parametro` com vigência, não numa constraint.
 
+**O teto é contado por empresa compradora** (decisão de 24/09/2026, migration `9020`).
+O mesmo CPF vendendo R$ 20.000 à Dex Gold e R$ 20.000 à L'FEMME no mesmo mês aparece
+com R$ 20.000 em cada uma. `fn_acumulado_mes` recebe a entidade como primeiro
+parâmetro, e as regras R3 (valor idêntico no dia) e R4 (agrupamento por endereço)
+também só comparam compras da mesma empresa.
+
+**Entidades não se conversam.** Tudo que movimenta dinheiro ou ouro tem `entidade_id`,
+inclusive `alerta` (`9018`, derivado por trigger). Uma baixa só entra em conta da
+mesma empresa do lançamento (`9019`). Dinheiro entre empresas é transferência
+(`fn_transferir`): dois lançamentos, cada um com a baixa na conta da própria empresa.
+Cadastros de pessoas, clientes, fornecedores e o plano de contas são compartilhados.
+
 **Bloqueio não é parede.** Um alerta de bloqueio impede confirmar a compra até
 que alguém escreva uma justificativa em `compra.override_motivo`. A justificativa
 fica gravada, e o alerta continua no histórico. Travar de vez uma operação

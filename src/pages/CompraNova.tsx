@@ -110,10 +110,11 @@ export default function CompraNova() {
   });
 
   const acumulado = useQuery({
-    queryKey: ["acumulado", pessoaId, data],
-    enabled: !!pessoaId && !!data,
+    // Teto mensal por empresa compradora (9020): a mesma pessoa tem um acumulado em cada entidade.
+    queryKey: ["acumulado", entidadeId, pessoaId, data],
+    enabled: !!entidadeId && !!pessoaId && !!data,
     queryFn: async () => {
-      const { data: v, error } = await supabase.rpc("fn_acumulado_mes", { p_pessoa_id: pessoaId, p_data: data, p_excluir_compra: compraId ?? undefined });
+      const { data: v, error } = await supabase.rpc("fn_acumulado_mes", { p_entidade_id: entidadeId, p_pessoa_id: pessoaId, p_data: data, p_excluir_compra: compraId ?? undefined });
       if (error) throw error;
       return v ?? 0;
     },

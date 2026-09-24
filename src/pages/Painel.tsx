@@ -62,11 +62,13 @@ export default function Painel() {
   });
 
   const alertas = useQuery({
-    queryKey: ["alertas"],
+    queryKey: ["alertas", entidadeId],
+    enabled: !!entidadeId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("alerta")
         .select("*")
+        .eq("entidade_id", entidadeId)
         .is("tratado_em", null)
         .order("severidade", { ascending: false })
         .order("created_at", { ascending: false })
