@@ -44,6 +44,7 @@ export type Database = {
           apuracao_id: string | null
           compra_id: string | null
           created_at: string
+          entidade_id: string
           id: string
           leva_id: string | null
           mensagem: string
@@ -58,6 +59,7 @@ export type Database = {
           apuracao_id?: string | null
           compra_id?: string | null
           created_at?: string
+          entidade_id: string
           id?: string
           leva_id?: string | null
           mensagem: string
@@ -72,6 +74,7 @@ export type Database = {
           apuracao_id?: string | null
           compra_id?: string | null
           created_at?: string
+          entidade_id?: string
           id?: string
           leva_id?: string | null
           mensagem?: string
@@ -117,6 +120,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_dossie"
             referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "alerta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
           },
           {
             foreignKeyName: "alerta_leva_id_fkey"
@@ -2335,6 +2352,7 @@ export type Database = {
         Row: {
           competencia: string | null
           cpf: string | null
+          entidade_id: string | null
           nome: string | null
           pessoa_id: string | null
           qtd_operacoes: number | null
@@ -2343,6 +2361,20 @@ export type Database = {
           uso_do_teto: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
           {
             foreignKeyName: "compra_pessoa_id_fkey"
             columns: ["pessoa_id"]
@@ -2991,7 +3023,12 @@ export type Database = {
     }
     Functions: {
       fn_acumulado_mes: {
-        Args: { p_data: string; p_excluir_compra?: string; p_pessoa_id: string }
+        Args: {
+          p_data: string
+          p_entidade_id: string
+          p_excluir_compra?: string
+          p_pessoa_id: string
+        }
         Returns: number
       }
       fn_avaliar_compra: { Args: { p_compra_id: string }; Returns: number }
@@ -3004,6 +3041,7 @@ export type Database = {
         Args: { p_data: string; p_metal: Database["public"]["Enums"]["metal"] }
         Returns: number
       }
+      fn_exigir_operador: { Args: never; Returns: undefined }
       fn_lacunas_nf: {
         Args: { p_competencia: string; p_entidade: string }
         Returns: {
@@ -3021,6 +3059,7 @@ export type Database = {
         Returns: number
       }
       fn_pct: { Args: { casas?: number; v: number }; Returns: string }
+      fn_pode_executar: { Args: never; Returns: boolean }
       fn_projecao_caixa: {
         Args: { p_dias?: number; p_entidade: string }
         Returns: {
