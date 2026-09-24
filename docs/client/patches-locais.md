@@ -25,9 +25,10 @@ Tudo o mais é da base e entra aqui.
 | `src/pages/CompraNova.tsx` | O endereço do cadastro rápido virou `CamposEndereco`, ganhando complemento (que faltava) e CEP automático. Antes disso, o bloco de seleção do vendedor virou `BuscaCadastro`, e o cadastro rápido de pessoa passou a gravar na hora, em diálogo — antes o `insert` só acontecia junto com o da compra, então cancelar a compra perdia o cadastro. O formulário rápido ganhou os campos que a tabela `pessoa` já tinha e nasciam nulos. | 2026-09-10 | Sim |
 | `src/pages/CompraNova.tsx` (2) | `fn_acumulado_mes` passou a receber `p_entidade_id` (`9020` — teto mensal por empresa compradora); a query do acumulado entra no cache por entidade. | 2026-09-24 | Sim, até a base adotar o teto por entidade |
 | `src/pages/Painel.tsx` | Alertas filtrados por `entidade_id` (`9018`), com `queryKey: ["alertas", entidadeId]`. Antes, `feat/vendas`: card de ciclo de caixa sem descrição e sem mensagem de vazio. | 2026-09-24 | Sim, até a Fase 3 da base levar `entidade_id` ao `alerta` |
+| `src/pages/Lancamentos.tsx` | Botão **Novo lançamento** (a pagar/receber, com parcelado e recorrente), **Editar** e **Cancelar com motivo** para lançamento manual, e a parcela `i/N` na lista. As regras moram no trigger da `9023`. | 2026-09-24 | Sim, até a base ter lançamento manual |
 | `index.html` | Título da aba de "Portal Financeiro — Dex Gold" para "Administra360 — Dex Gold", acompanhando a decisão de marca. | 2026-09-10 | Não. A base já tem o equivalente. |
 
-**Território neutro, sem patch:** `src/lib/entidade.ts`, `src/lib/fornecedor.ts`, `src/lib/cep.ts`, `src/lib/erros.ts`, `src/components/BuscaCadastro.tsx`, `src/components/CamposEndereco.tsx` e `src/components/ConfirmarExclusao.tsx` são arquivos novos, criados por este repo. Não
+**Território neutro, sem patch:** `src/lib/entidade.ts`, `src/lib/fornecedor.ts`, `src/lib/cep.ts`, `src/lib/erros.ts`, `src/components/BuscaCadastro.tsx`, `src/components/CamposEndereco.tsx` e `src/components/ConfirmarExclusao.tsx` e `src/components/LancamentoDialog.tsx` são arquivos novos, criados por este repo. Não
 existe na base, então não conflita. Quando a Fase 3 levar as colunas cadastrais para o schema da
 base, ele deve subir junto.
 

@@ -18,6 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
+import { LancamentoDialog } from "@/components/LancamentoDialog";
+import { Textarea } from "@/components/ui/textarea";
 
 type Lanc = Views<"vw_lancamento">;
 type Natureza = "pagar" | "receber";
@@ -50,6 +52,9 @@ export default function Lancamentos() {
   const [categoria, setCategoria] = useState("todas");
   const [faixa, setFaixa] = useState<string | null>(null);
   const [baixar, setBaixar] = useState<Lanc | null>(null);
+  // null = fechado; "" = novo; id = editar
+  const [editar, setEditar] = useState<string | null>(null);
+  const [cancelar, setCancelar] = useState<Lanc | null>(null);
 
   const categorias = useCategorias();
 
@@ -96,12 +101,15 @@ export default function Lancamentos() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Contas a pagar e a receber</h1>
-        <Tabs value={natureza} onValueChange={(v) => { setNatureza(v as Natureza); setFaixa(null); }}>
-          <TabsList>
-            <TabsTrigger value="pagar">A pagar</TabsTrigger>
-            <TabsTrigger value="receber">A receber</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="flex items-center gap-3">
+          <Button onClick={() => setEditar("")} disabled={!entidadeId}>Novo lançamento</Button>
+          <Tabs value={natureza} onValueChange={(v) => { setNatureza(v as Natureza); setFaixa(null); }}>
+            <TabsList>
+              <TabsTrigger value="pagar">A pagar</TabsTrigger>
+              <TabsTrigger value="receber">A receber</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
       </div>
 
       <div className="grid grid-cols-5 gap-2">
@@ -171,6 +179,11 @@ export default function Lancamentos() {
                 <TableCell>
                   <div>{l.descricao}</div>
                   {l.automatico && <div className="text-xs text-muted-foreground">automático · {l.documento ?? ""}</div>}
+                  {!l.automatico && ((l.parcela_total ?? 1) > 1 || l.documento) && (
+                    <div className="text-xs text-muted-foreground">
+                      {[(l.parcela_total ?? 1) > 1 ? `parcela ${l.parcela}/${l.parcela_total}` : null, l.documento].filter(Boolean).join(" · ")}
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{l.categoria_codigo} {l.categoria_nome}</TableCell>
                 <TableCell>{fmtData(l.vencimento)}</TableCell>
@@ -180,9 +193,18 @@ export default function Lancamentos() {
                 <TableCell><SituacaoBadge situacao={l.situacao} /></TableCell>
                 <TableCell className="text-right">{l.dias_atraso ? `${l.dias_atraso} d` : ""}</TableCell>
                 <TableCell>
-                  {!l.cancelado && (l.saldo ?? 0) > 0 && (
-                    <Button size="sm" variant="outline" onClick={() => setBaixar(l)}>Baixar</Button>
-                  )}
+                  <div className="flex justify-end gap-1">
+                    {!l.cancelado && (l.saldo ?? 0) > 0 && (
+                      <Button size="sm" variant="outline" onClick={() => setBaixar(l)}>Baixar</Button>
+                    )}
+                    {/* Automático se altera na origem; as regras estão no trigger da 9023. */}
+                    {!l.automatico && !l.cancelado && (
+                      <Button size="sm" variant="ghost" onClick={() => setEditar(l.id!)}>Editar</Button>
+                    )}
+                    {!l.automatico && !l.cancelado && (l.valor_baixado ?? 0) === 0 && (
+                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setCancelar(l)}>Cancelar</Button>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
@@ -191,6 +213,10 @@ export default function Lancamentos() {
       </div>
 
       {baixar && <BaixaDialog lanc={baixar} userId={userId} onClose={() => setBaixar(null)} />}
+      {editar !== null && (
+        <LancamentoDialog natureza={natureza} entidadeId={entidadeId} userId={userId} lancamentoId={editar || undefined} onClose={() => setEditar(null)} />
+      )}
+      {cancelar && <CancelarDialog lanc={cancelar} onClose={() => setCancelar(null)} />}
     </div>
   );
 }
@@ -251,6 +277,46 @@ function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | n
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
           <Button disabled={!conta || !data || Number(valor) <= 0 || salvar.isPending} onClick={() => salvar.mutate()}>Confirmar baixa</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CancelarDialog({ lanc, onClose }: { lanc: Lanc; onClose: () => void }) {
+  const [motivo, setMotivo] = useState("");
+
+  const salvar = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("lancamento").update({ cancelado: true, cancelado_motivo: motivo.trim() }).eq("id", lanc.id!);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Lançamento cancelado.");
+      invalidarFinanceiro();
+      onClose();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Cancelar — {lanc.descricao}</DialogTitle>
+          <DialogDescription>
+            {brl(lanc.valor)} · venc. {fmtData(lanc.vencimento)}
+            {(lanc.parcela_total ?? 1) > 1 ? ` · parcela ${lanc.parcela}/${lanc.parcela_total} (as outras parcelas continuam)` : ""}.
+            O lançamento não é apagado: fica na lista como cancelado, com o motivo.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1">
+          <Label>Motivo</Label>
+          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: lançado em duplicidade" />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Voltar</Button>
+          <Button variant="destructive" disabled={!motivo.trim() || salvar.isPending} onClick={() => salvar.mutate()}>Cancelar lançamento</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

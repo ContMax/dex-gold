@@ -155,6 +155,13 @@ mesma empresa do lançamento (`9019`). Dinheiro entre empresas é transferência
 (`fn_transferir`): dois lançamentos, cada um com a baixa na conta da própria empresa.
 Cadastros de pessoas, clientes, fornecedores e o plano de contas são compartilhados.
 
+**Lançamento manual tem regra no banco** (`9023`). Categoria obrigatória e da mesma
+natureza, competência sempre no dia 1, conta prevista da mesma empresa. Depois de
+criado, empresa e natureza não mudam; automático só muda na origem; cancelado não
+volta; com baixa, não cancela e o valor não desce abaixo do baixado. As regras só
+valem para escrita vinda do app (`current_user = 'authenticated'`), porque são as
+funções `security definer` da operação que mantêm os lançamentos automáticos.
+
 **Bloqueio não é parede.** Um alerta de bloqueio impede confirmar a compra até
 que alguém escreva uma justificativa em `compra.override_motivo`. A justificativa
 fica gravada, e o alerta continua no histórico. Travar de vez uma operação
