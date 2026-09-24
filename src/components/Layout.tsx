@@ -25,15 +25,15 @@ export default function Layout() {
     <div className="min-h-screen bg-muted/30">
       <header className="border-b bg-background">
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3">
-          <span className="font-semibold tracking-tight">Dex Gold · Financeiro</span>
-          <nav className="flex gap-1">
+          <span className="whitespace-nowrap font-semibold tracking-tight">Dex Gold · Financeiro</span>
+          <nav className="flex gap-2">
             {rotas.map((r) => (
               <NavLink
                 key={r.to}
                 to={r.to}
                 end={r.to === "/"}
                 className={({ isActive }) =>
-                  cn("rounded-md px-3 py-1.5 text-sm", isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")
+                  cn("whitespace-nowrap rounded-md px-3 py-1.5 text-sm", isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")
                 }
               >
                 {r.label}
@@ -42,15 +42,15 @@ export default function Layout() {
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <Select value={entidadeId} onValueChange={setEntidadeId}>
-              <SelectTrigger className="w-80"><SelectValue placeholder="Entidade" /></SelectTrigger>
+              <SelectTrigger className="w-64"><SelectValue placeholder="Entidade" /></SelectTrigger>
               <SelectContent>
                 {entidades.map((e) => (
                   <SelectItem key={e.id} value={e.id} title={rotuloEntidadeCompleto(e)}>{rotuloEntidade(e)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <span className="text-xs text-muted-foreground">{session?.user.email}</span>
-            <Button variant="ghost" size="icon" title="Sair" onClick={() => supabase.auth.signOut()}><LogOut /></Button>
+            <span className="hidden text-xs text-muted-foreground 2xl:inline">{session?.user.email}</span>
+            <Button variant="ghost" size="icon" title={`Sair (${session?.user.email ?? ""})`} onClick={() => supabase.auth.signOut()}><LogOut /></Button>
           </div>
         </div>
       </header>
