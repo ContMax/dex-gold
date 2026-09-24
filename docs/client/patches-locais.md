@@ -29,9 +29,10 @@ Tudo o mais é da base e entra aqui.
 | `src/pages/Compras.tsx` | Lista enxuta: sem composição, peso, custo/g fina, teor e NF (a tela de compra deixou de pedir NF e itens por teor — `9025`). Coluna "Cliente" virou "Vendedor", entrou "Forma". | 2026-09-24 | Sim |
 | `src/components/Layout.tsx` (2) | Menu sem quebra de linha: `gap-2`, `whitespace-nowrap`, seletor `w-64`, e-mail só em `2xl`. | 2026-09-24 | Sim |
 | `src/App.tsx` e `src/components/Layout.tsx` (3) | Rota e item de menu **Relatórios** (DRE, resultado mensal, fluxo de caixa); cabeçalho some na impressão (`print:hidden`). | 2026-09-24 | Sim, até a base ter relatórios |
+| `src/App.tsx` (2) e `src/pages/Lancamentos.tsx` (2) | Rota `/transferencias` e botão **Transferências** no cabeçalho de Pagar / Receber (`9027`). | 2026-09-24 | Sim |
 | `index.html` | Título da aba de "Portal Financeiro — Dex Gold" para "Administra360 — Dex Gold", acompanhando a decisão de marca. | 2026-09-10 | Não. A base já tem o equivalente. |
 
-**Território neutro, sem patch:** `src/lib/entidade.ts`, `src/lib/fornecedor.ts`, `src/lib/cep.ts`, `src/lib/erros.ts`, `src/components/BuscaCadastro.tsx`, `src/components/CamposEndereco.tsx` e `src/components/ConfirmarExclusao.tsx` `src/components/LancamentoDialog.tsx` e `src/pages/Relatorios.tsx` são arquivos novos, criados por este repo. Não
+**Território neutro, sem patch:** `src/lib/entidade.ts`, `src/lib/fornecedor.ts`, `src/lib/cep.ts`, `src/lib/erros.ts`, `src/components/BuscaCadastro.tsx`, `src/components/CamposEndereco.tsx` e `src/components/ConfirmarExclusao.tsx` `src/components/LancamentoDialog.tsx` `src/pages/Relatorios.tsx` e `src/pages/Transferencias.tsx` são arquivos novos, criados por este repo. Não
 existe na base, então não conflita. Quando a Fase 3 levar as colunas cadastrais para o schema da
 base, ele deve subir junto.
 

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { format, subDays } from "date-fns";
@@ -102,6 +103,7 @@ export default function Lancamentos() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Contas a pagar e a receber</h1>
         <div className="flex items-center gap-3">
+          <Button variant="outline" asChild><Link to="/transferencias">Transferências</Link></Button>
           <Button onClick={() => setEditar("")} disabled={!entidadeId}>Novo lançamento</Button>
           <Tabs value={natureza} onValueChange={(v) => { setNatureza(v as Natureza); setFaixa(null); }}>
             <TabsList>

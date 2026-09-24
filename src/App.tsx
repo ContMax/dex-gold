@@ -15,6 +15,7 @@ import Vendas from "@/pages/Vendas";
 import VendaNova from "@/pages/VendaNova";
 import Cadastros from "@/pages/Cadastros";
 import Relatorios from "@/pages/Relatorios";
+import Transferencias from "@/pages/Transferencias";
 
 function Protegido() {
   const { session, loading } = useAuth();
@@ -41,6 +42,7 @@ export default function App() {
               <Route path="/compras/nova" element={<CompraNova />} />
               <Route path="/vendas" element={<Vendas />} />
               <Route path="/vendas/nova" element={<VendaNova />} />
+              <Route path="/transferencias" element={<Transferencias />} />
               <Route path="/relatorios" element={<Relatorios />} />
               <Route path="/cadastros" element={<Cadastros />} />
               <Route path="*" element={<Navigate to="/" replace />} />

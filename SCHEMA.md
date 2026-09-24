@@ -162,6 +162,13 @@ volta; com baixa, não cancela e o valor não desce abaixo do baixado. As regras
 valem para escrita vinda do app (`current_user = 'authenticated'`), porque são as
 funções `security definer` da operação que mantêm os lançamentos automáticos.
 
+**Transferência escolhe a categoria pelo tipo de movimento** (`9027`). Entre contas da
+mesma empresa ou entre empresas: 3.4 na saída e 3.3 na entrada. PF do sócio → PJ: a
+entrada é 3.1 Aporte do sócio. PJ → PF do sócio: a saída é 3.2 Retirada do sócio. Tudo
+fora do DRE. Cancelar (`fn_cancelar_transferencia`, só supervisão) cancela os dois
+lançamentos e mantém as baixas — as views de saldo e fluxo já ignoram lançamento
+cancelado — e é recusado se alguma baixa já foi conciliada com o extrato.
+
 **Bloqueio não é parede.** Um alerta de bloqueio impede confirmar a compra até
 que alguém escreva uma justificativa em `compra.override_motivo`. A justificativa
 fica gravada, e o alerta continua no histórico. Travar de vez uma operação
