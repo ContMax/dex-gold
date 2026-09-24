@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { rotuloEntidade, rotuloEntidadeCompleto } from "@/lib/entidade";
 import { cn } from "@/lib/utils";
+import { marca } from "@/client/marca";
 
 const rotas = [
   { to: "/", label: "Painel" },
@@ -26,7 +27,12 @@ export default function Layout() {
     <div className="min-h-screen bg-muted/30 print:bg-white">
       <header className="border-b bg-background print:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3">
-          <span className="whitespace-nowrap font-semibold tracking-tight">Dex Gold · Financeiro</span>
+          <NavLink to="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${marca.nome} — Painel`}>
+            <span className="h-9 w-9 overflow-hidden rounded-md">
+              <img src={marca.logoCliente} alt="" width={782} height={782} className="h-full w-full scale-[1.04]" />
+            </span>
+            <span className="whitespace-nowrap font-marca text-xl font-semibold leading-none text-grafite">{marca.nome}</span>
+          </NavLink>
           <nav className="flex gap-2">
             {rotas.map((r) => (
               <NavLink
@@ -58,6 +64,10 @@ export default function Layout() {
       <main className="mx-auto max-w-7xl px-4 py-6 print:max-w-none print:p-0">
         <Outlet />
       </main>
+      <footer className="mx-auto flex max-w-7xl items-center justify-end gap-2 px-4 pb-6 opacity-70 print:hidden">
+        <span className="font-apoio text-[10px] uppercase tracking-[0.2em] text-muted-foreground">powered by</span>
+        <img src={marca.logoPlataforma} alt={marca.plataforma} width={900} height={173} className="h-[18px] w-auto" />
+      </footer>
     </div>
   );
 }
