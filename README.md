@@ -106,7 +106,8 @@ supabase/
   justificativa.
 - `fn_projecao_caixa` filtra `data between current_date and …`, então títulos já
   vencidos não entram na projeção, apesar do comentário da função dizer o contrário.
-- `alerta` não tem `entidade_id`; as contagens em `vw_painel_financeiro` são globais.
+- ~~`alerta` não tem `entidade_id`~~ — corrigido na `9018` (24/09/2026): o alerta herda a
+  empresa da compra, leva ou apuração, e o painel conta só os da entidade selecionada.
 
 ## Fora de escopo
 

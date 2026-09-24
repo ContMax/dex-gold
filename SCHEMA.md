@@ -73,6 +73,18 @@ diferença. É esse número que a operadora olha no fim do dia.
 ativa, já o quita — a compra é paga em PIX na hora. A venda gera o título a
 receber. Ambos os triggers são idempotentes: reconfirmar não duplica.
 
+**Venda de balcão × venda da leva (`9016`).** São duas tabelas de propósito.
+`venda` é a leva vendida à refinaria: contraparte obrigatória, título 1.1, entra
+na margem da leva. `venda_balcao` é a loja vendendo qualquer coisa — peça, item,
+serviço — com itens livres (`venda_balcao_item`, sem estoque) e cliente opcional
+(nulo = consumidor final). Na confirmação nasce um título a receber na categoria
+**1.2**, no valor Σ itens − desconto calculado no banco: à vista já baixado na
+conta escolhida (ou na primeira ativa), a prazo em aberto até o vencimento.
+Confirmada, só NF e observação mudam. Cancelar exige motivo e cancela o título;
+é recusado se o recebimento já foi conciliado ou se houver baixa lançada à mão —
+essas se desfazem antes. A `9017` exercita tudo isso dentro de um bloco que se
+desfaz sozinho.
+
 **Guardas que evitam saldo errado:**
 
 - Baixa não pode exceder o saldo do lançamento (duplo clique na tela de quitação).
@@ -130,6 +142,32 @@ aparece com o teto "esgotado" somando R$ 30.000 de julho com R$ 5.000 de agosto,
 quando pela regra os dois meses estavam livres. Aqui o corte é mensal. E como a
 isenção é benefício do vendedor pessoa física, não obrigação de quem compra, o
 valor vive em `parametro` com vigência, não numa constraint.
+
+**O teto é contado por empresa compradora** (decisão de 24/09/2026, migration `9020`).
+O mesmo CPF vendendo R$ 20.000 à Dex Gold e R$ 20.000 à L'FEMME no mesmo mês aparece
+com R$ 20.000 em cada uma. `fn_acumulado_mes` recebe a entidade como primeiro
+parâmetro, e as regras R3 (valor idêntico no dia) e R4 (agrupamento por endereço)
+também só comparam compras da mesma empresa.
+
+**Entidades não se conversam.** Tudo que movimenta dinheiro ou ouro tem `entidade_id`,
+inclusive `alerta` (`9018`, derivado por trigger). Uma baixa só entra em conta da
+mesma empresa do lançamento (`9019`). Dinheiro entre empresas é transferência
+(`fn_transferir`): dois lançamentos, cada um com a baixa na conta da própria empresa.
+Cadastros de pessoas, clientes, fornecedores e o plano de contas são compartilhados.
+
+**Lançamento manual tem regra no banco** (`9023`). Categoria obrigatória e da mesma
+natureza, competência sempre no dia 1, conta prevista da mesma empresa. Depois de
+criado, empresa e natureza não mudam; automático só muda na origem; cancelado não
+volta; com baixa, não cancela e o valor não desce abaixo do baixado. As regras só
+valem para escrita vinda do app (`current_user = 'authenticated'`), porque são as
+funções `security definer` da operação que mantêm os lançamentos automáticos.
+
+**Transferência escolhe a categoria pelo tipo de movimento** (`9027`). Entre contas da
+mesma empresa ou entre empresas: 3.4 na saída e 3.3 na entrada. PF do sócio → PJ: a
+entrada é 3.1 Aporte do sócio. PJ → PF do sócio: a saída é 3.2 Retirada do sócio. Tudo
+fora do DRE. Cancelar (`fn_cancelar_transferencia`, só supervisão) cancela os dois
+lançamentos e mantém as baixas — as views de saldo e fluxo já ignoram lançamento
+cancelado — e é recusado se alguma baixa já foi conciliada com o extrato.
 
 **Bloqueio não é parede.** Um alerta de bloqueio impede confirmar a compra até
 que alguém escreva uma justificativa em `compra.override_motivo`. A justificativa

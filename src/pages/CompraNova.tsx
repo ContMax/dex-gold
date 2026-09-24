@@ -1,13 +1,12 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, type Enums, type Tables } from "@/integrations/supabase/client";
 import { useEntidade } from "@/hooks/useEntidade";
 import { useAuth } from "@/hooks/useAuth";
-import { useTeores } from "@/hooks/useCadastros";
 import { invalidarFinanceiro, queryClient } from "@/lib/queryClient";
-import { brl, cpf as fmtCpf, hoje, num, pct } from "@/lib/format";
+import { brl, cpf as fmtCpf, hoje } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,14 +19,12 @@ import { CamposEndereco } from "@/components/CamposEndereco";
 import { BuscaCadastro, type ItemBusca } from "@/components/BuscaCadastro";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 
-type Item = { teorId: string; gramas: string };
 const FORMAS: Enums<"forma_pagamento">[] = ["pix", "ted", "dinheiro", "pix_dinheiro", "ted_dinheiro"];
 
 export default function CompraNova() {
   const { entidadeId } = useEntidade();
   const { userId } = useAuth();
   const navigate = useNavigate();
-  const teores = useTeores();
 
   const [busca, setBusca] = useState("");
   // O selecionado guarda o rotulo junto, para o resumo nao precisar reconsultar.
@@ -39,9 +36,7 @@ export default function CompraNova() {
   const [data, setData] = useState(hoje());
   const [valor, setValor] = useState("");
   const [forma, setForma] = useState<Enums<"forma_pagamento">>("pix");
-  const [nf, setNf] = useState("");
   const [descricao, setDescricao] = useState("");
-  const [itens, setItens] = useState<Item[]>([{ teorId: "18", gramas: "" }]);
 
   // estado do fluxo rascunho → confirmada
   const [compraId, setCompraId] = useState<string | null>(null);
@@ -87,49 +82,36 @@ export default function CompraNova() {
 
   // --- painel ao vivo -------------------------------------------------
   const valorNum = Number(valor) || 0;
-  const finas = useMemo(() => {
-    const byId = new Map((teores.data ?? []).map((t) => [String(t.id), t.pureza]));
-    return itens.reduce((s, i) => s + (Number(i.gramas) || 0) * (byId.get(i.teorId) ?? 0), 0);
-  }, [itens, teores.data]);
-  const brutas = itens.reduce((s, i) => s + (Number(i.gramas) || 0), 0);
-  const custoFina = finas > 0 && valorNum > 0 ? valorNum / finas : null;
-
-  const cotacao = useQuery({
-    queryKey: ["cotacao_dia", data],
+  // Sem itens por teor (removidos da tela em 24/09/2026), não há peso nem custo
+  // por grama fina: o painel ao vivo fica só com o teto mensal.
+  const tetoMensal = useQuery({
+    queryKey: ["teto_mensal", data],
     enabled: !!data,
     queryFn: async () => {
-      const [c, max, min, teto] = await Promise.all([
-        supabase.rpc("fn_cotacao", { p_metal: "ouro", p_data: data }),
-        supabase.rpc("fn_parametro", { p_chave: "fator_max_custo_grama_fina", p_data: data }),
-        supabase.rpc("fn_parametro", { p_chave: "fator_min_custo_grama_fina", p_data: data }),
-        supabase.rpc("fn_parametro", { p_chave: "teto_isencao_mensal", p_data: data }),
-      ]);
-      for (const r of [c, max, min, teto]) if (r.error) throw r.error;
-      return { cotacao: c.data, fatorMax: max.data, fatorMin: min.data, teto: teto.data };
+      const { data: v, error } = await supabase.rpc("fn_parametro", { p_chave: "teto_isencao_mensal", p_data: data });
+      if (error) throw error;
+      return v;
     },
   });
 
   const acumulado = useQuery({
-    queryKey: ["acumulado", pessoaId, data],
-    enabled: !!pessoaId && !!data,
+    // Teto mensal por empresa compradora (9020): a mesma pessoa tem um acumulado em cada entidade.
+    queryKey: ["acumulado", entidadeId, pessoaId, data],
+    enabled: !!entidadeId && !!pessoaId && !!data,
     queryFn: async () => {
-      const { data: v, error } = await supabase.rpc("fn_acumulado_mes", { p_pessoa_id: pessoaId, p_data: data, p_excluir_compra: compraId ?? undefined });
+      const { data: v, error } = await supabase.rpc("fn_acumulado_mes", { p_entidade_id: entidadeId, p_pessoa_id: pessoaId, p_data: data, p_excluir_compra: compraId ?? undefined });
       if (error) throw error;
       return v ?? 0;
     },
   });
 
-  const cot = cotacao.data;
-  const desvio = custoFina != null && cot?.cotacao ? custoFina / cot.cotacao - 1 : null;
-  const acimaMax = custoFina != null && cot?.cotacao != null && cot.fatorMax != null && custoFina > cot.cotacao * cot.fatorMax;
-  const abaixoMin = custoFina != null && cot?.cotacao != null && cot.fatorMin != null && custoFina < cot.cotacao * cot.fatorMin;
   const jaAcumulado = novaPessoa ? 0 : (acumulado.data ?? 0);
   const comEsta = jaAcumulado + valorNum;
-  const teto = cot?.teto ?? null;
+  const teto = tetoMensal.data ?? null;
   const usoTeto = teto ? comEsta / teto : null;
 
   // --- fluxo de gravação -----------------------------------------------
-  const valido = !!pessoaId && valorNum > 0 && nf.trim() && itens.some((i) => Number(i.gramas) > 0);
+  const valido = !!pessoaId && valorNum > 0;
 
   const salvar = useMutation({
     mutationFn: async (override: string | null) => {
@@ -138,17 +120,11 @@ export default function CompraNova() {
         const pid = pessoaId;
         const { data: c, error } = await supabase.from("compra").insert({
           entidade_id: entidadeId, pessoa_id: pid, data, valor_pago: valorNum, forma_pagamento: forma,
-          nf_entrada: nf.trim(), descricao_joias: descricao || null, situacao: "rascunho", criado_por: userId,
+          descricao_joias: descricao || null, situacao: "rascunho", criado_por: userId,
         }).select("id").single();
         if (error) throw error;
         id = c.id;
         setCompraId(id);
-
-        const byId = new Map((teores.data ?? []).map((t) => [String(t.id), t.pureza]));
-        const { error: ei } = await supabase.from("compra_item").insert(
-          itens.filter((i) => Number(i.gramas) > 0).map((i) => ({ compra_id: id!, teor_id: Number(i.teorId), gramas_brutas: Number(i.gramas), pureza_declarada: byId.get(i.teorId)! })),
-        );
-        if (ei) throw ei;
       }
 
       // A exceção do trigger de confirmação desfaz os alertas que ele mesmo gravou.
@@ -243,7 +219,7 @@ export default function CompraNova() {
 
         <Card>
           <CardHeader><CardTitle className="text-base">Operação</CardTitle></CardHeader>
-          <CardContent className="grid grid-cols-4 gap-3">
+          <CardContent className="grid grid-cols-3 gap-3">
             <div className="space-y-1"><Label>Data</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} disabled={!!compraId} /></div>
             <div className="space-y-1"><Label>Valor pago (R$)</Label><Input type="number" step="0.01" min="0" value={valor} onChange={(e) => setValor(e.target.value)} disabled={!!compraId} /></div>
             <div className="space-y-1">
@@ -253,32 +229,7 @@ export default function CompraNova() {
                 <SelectContent>{FORMAS.map((f) => <SelectItem key={f} value={f}>{f.replace("_", " + ").toUpperCase()}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-1"><Label>NF de entrada</Label><Input value={nf} onChange={(e) => setNf(e.target.value.replace(/\D/g, ""))} placeholder="obrigatória p/ confirmar" disabled={!!compraId} /></div>
-            <div className="col-span-4 space-y-1"><Label>Descrição das joias</Label><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} disabled={!!compraId} /></div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle className="text-base">Itens por teor</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {itens.map((it, idx) => (
-              <div key={idx} className="flex items-end gap-3">
-                <div className="w-48 space-y-1">
-                  <Label>Teor</Label>
-                  <Select value={it.teorId} onValueChange={(v) => setItens(itens.map((x, i) => (i === idx ? { ...x, teorId: v } : x)))} disabled={!!compraId}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {(teores.data ?? []).filter((t) => t.metal === "ouro").map((t) => (
-                        <SelectItem key={t.id} value={String(t.id)}>{t.rotulo} · {pct(t.pureza, 2)}{t.aproximado ? " (faixa)" : ""}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="w-40 space-y-1"><Label>Gramas brutas</Label><Input type="number" step="0.001" min="0" value={it.gramas} onChange={(e) => setItens(itens.map((x, i) => (i === idx ? { ...x, gramas: e.target.value } : x)))} disabled={!!compraId} /></div>
-                {itens.length > 1 && <Button variant="ghost" size="sm" disabled={!!compraId} onClick={() => setItens(itens.filter((_, i) => i !== idx))}>Remover</Button>}
-              </div>
-            ))}
-            <Button variant="outline" size="sm" disabled={!!compraId} onClick={() => setItens([...itens, { teorId: "14", gramas: "" }])}>Adicionar teor</Button>
+            <div className="col-span-3 space-y-1"><Label>Descrição das joias</Label><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} disabled={!!compraId} /></div>
           </CardContent>
         </Card>
 
@@ -294,25 +245,6 @@ export default function CompraNova() {
         <Card className="sticky top-4">
           <CardHeader><CardTitle className="text-base">Ao vivo</CardTitle></CardHeader>
           <CardContent className="space-y-4 text-sm">
-            <div>
-              <div className="text-xs text-muted-foreground">Peso bruto</div>
-              <div className="text-lg font-semibold">{num(brutas, 3)} g</div>
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">Gramas finas projetadas (Σ bruto × pureza)</div>
-              <div className="text-lg font-semibold">{num(finas, 3)} g</div>
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">Custo por grama fina</div>
-              <div className={cn("text-2xl font-semibold", acimaMax && "text-rose-700", abaixoMin && "text-amber-700")}>{brl(custoFina)}</div>
-              <div className="text-xs text-muted-foreground">
-                cotação do dia {brl(cot?.cotacao)}
-                {desvio != null && <> · desvio <span className={cn("font-medium", desvio > 0 ? "text-rose-700" : "text-emerald-700")}>{desvio > 0 ? "+" : ""}{pct(desvio)}</span></>}
-              </div>
-              {acimaMax && <div className="mt-1 text-xs text-rose-700">Acima de {pct(cot?.fatorMax, 0)} da cotação: vai bloquear.</div>}
-              {abaixoMin && <div className="mt-1 text-xs text-amber-700">Abaixo de {pct(cot?.fatorMin, 0)} da cotação: gera aviso. Conferir peso e valor.</div>}
-              {cot && cot.cotacao == null && <div className="mt-1 text-xs text-amber-700">Sem cotação para a data: as regras de preço não avaliam.</div>}
-            </div>
             <div>
               <div className="text-xs text-muted-foreground">Acumulado do CPF no mês</div>
               <div className="text-lg font-semibold">{brl(comEsta)} <span className="text-sm font-normal text-muted-foreground">/ {brl(teto)}</span></div>

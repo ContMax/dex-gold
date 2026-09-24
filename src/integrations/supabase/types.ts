@@ -44,6 +44,7 @@ export type Database = {
           apuracao_id: string | null
           compra_id: string | null
           created_at: string
+          entidade_id: string
           id: string
           leva_id: string | null
           mensagem: string
@@ -58,6 +59,7 @@ export type Database = {
           apuracao_id?: string | null
           compra_id?: string | null
           created_at?: string
+          entidade_id: string
           id?: string
           leva_id?: string | null
           mensagem: string
@@ -72,6 +74,7 @@ export type Database = {
           apuracao_id?: string | null
           compra_id?: string | null
           created_at?: string
+          entidade_id?: string
           id?: string
           leva_id?: string | null
           mensagem?: string
@@ -117,6 +120,34 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_dossie"
             referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "alerta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "alerta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "alerta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
           {
             foreignKeyName: "alerta_leva_id_fkey"
@@ -324,6 +355,20 @@ export type Database = {
             referencedColumns: ["entidade_id"]
           },
           {
+            foreignKeyName: "atendimento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "atendimento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+          {
             foreignKeyName: "atendimento_lancado_por_fkey"
             columns: ["lancado_por"]
             isOneToOne: false
@@ -423,6 +468,20 @@ export type Database = {
             referencedColumns: ["conta_id"]
           },
           {
+            foreignKeyName: "baixa_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "baixa_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
+          },
+          {
             foreignKeyName: "baixa_criado_por_fkey"
             columns: ["criado_por"]
             isOneToOne: false
@@ -442,6 +501,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_lancamento"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "baixa_lancamento_id_fkey"
+            columns: ["lancamento_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_balcao"
+            referencedColumns: ["lancamento_id"]
           },
         ]
       }
@@ -525,6 +591,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "centro_custo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "centro_custo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
         ]
       }
@@ -747,6 +827,20 @@ export type Database = {
             referencedColumns: ["entidade_id"]
           },
           {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+          {
             foreignKeyName: "compra_lote_fk"
             columns: ["lote_id"]
             isOneToOne: false
@@ -945,6 +1039,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
         ]
       }
@@ -1215,6 +1323,20 @@ export type Database = {
             referencedColumns: ["conta_id"]
           },
           {
+            foreignKeyName: "extrato_item_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "extrato_item_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
+          },
+          {
             foreignKeyName: "extrato_item_importacao_id_fkey"
             columns: ["importacao_id"]
             isOneToOne: false
@@ -1442,6 +1564,20 @@ export type Database = {
             referencedColumns: ["conta_id"]
           },
           {
+            foreignKeyName: "importacao_extrato_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "importacao_extrato_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
+          },
+          {
             foreignKeyName: "importacao_extrato_importado_por_fkey"
             columns: ["importado_por"]
             isOneToOne: false
@@ -1479,6 +1615,7 @@ export type Database = {
           updated_at: string
           valor: number
           vencimento: string
+          venda_balcao_id: string | null
           venda_id: string | null
         }
         Insert: {
@@ -1509,6 +1646,7 @@ export type Database = {
           updated_at?: string
           valor: number
           vencimento: string
+          venda_balcao_id?: string | null
           venda_id?: string | null
         }
         Update: {
@@ -1539,6 +1677,7 @@ export type Database = {
           updated_at?: string
           valor?: number
           vencimento?: string
+          venda_balcao_id?: string | null
           venda_id?: string | null
         }
         Relationships: [
@@ -1606,6 +1745,20 @@ export type Database = {
             referencedColumns: ["conta_id"]
           },
           {
+            foreignKeyName: "lancamento_conta_prevista_id_fkey"
+            columns: ["conta_prevista_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "lancamento_conta_prevista_id_fkey"
+            columns: ["conta_prevista_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
+          },
+          {
             foreignKeyName: "lancamento_contraparte_entidade_id_fkey"
             columns: ["contraparte_entidade_id"]
             isOneToOne: false
@@ -1618,6 +1771,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_contraparte_entidade_id_fkey"
+            columns: ["contraparte_entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_contraparte_entidade_id_fkey"
+            columns: ["contraparte_entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
           {
             foreignKeyName: "lancamento_contraparte_id_fkey"
@@ -1648,6 +1815,20 @@ export type Database = {
             referencedColumns: ["entidade_id"]
           },
           {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+          {
             foreignKeyName: "lancamento_fornecedor_id_fkey"
             columns: ["fornecedor_id"]
             isOneToOne: false
@@ -1673,6 +1854,27 @@ export type Database = {
             columns: ["transferencia_par_id"]
             isOneToOne: false
             referencedRelation: "vw_lancamento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_transferencia_par_id_fkey"
+            columns: ["transferencia_par_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_balcao"
+            referencedColumns: ["lancamento_id"]
+          },
+          {
+            foreignKeyName: "lancamento_venda_balcao_id_fkey"
+            columns: ["venda_balcao_id"]
+            isOneToOne: false
+            referencedRelation: "venda_balcao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_venda_balcao_id_fkey"
+            columns: ["venda_balcao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_balcao"
             referencedColumns: ["id"]
           },
           {
@@ -1730,6 +1932,20 @@ export type Database = {
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
           },
+          {
+            foreignKeyName: "leva_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "leva_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
         ]
       }
       lote: {
@@ -1768,6 +1984,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "lote_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "lote_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
           {
             foreignKeyName: "lote_leva_id_fkey"
@@ -1904,6 +2134,10 @@ export type Database = {
       }
       transferencia: {
         Row: {
+          cancelada: boolean
+          cancelada_em: string | null
+          cancelada_motivo: string | null
+          cancelada_por: string | null
           conta_destino_id: string
           conta_origem_id: string
           created_at: string
@@ -1916,6 +2150,10 @@ export type Database = {
           valor: number
         }
         Insert: {
+          cancelada?: boolean
+          cancelada_em?: string | null
+          cancelada_motivo?: string | null
+          cancelada_por?: string | null
           conta_destino_id: string
           conta_origem_id: string
           created_at?: string
@@ -1928,6 +2166,10 @@ export type Database = {
           valor: number
         }
         Update: {
+          cancelada?: boolean
+          cancelada_em?: string | null
+          cancelada_motivo?: string | null
+          cancelada_por?: string | null
           conta_destino_id?: string
           conta_origem_id?: string
           created_at?: string
@@ -1941,6 +2183,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "transferencia_cancelada_por_fkey"
+            columns: ["cancelada_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "transferencia_conta_destino_id_fkey"
             columns: ["conta_destino_id"]
             isOneToOne: false
@@ -1955,6 +2204,20 @@ export type Database = {
             referencedColumns: ["conta_id"]
           },
           {
+            foreignKeyName: "transferencia_conta_destino_id_fkey"
+            columns: ["conta_destino_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "transferencia_conta_destino_id_fkey"
+            columns: ["conta_destino_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
+          },
+          {
             foreignKeyName: "transferencia_conta_origem_id_fkey"
             columns: ["conta_origem_id"]
             isOneToOne: false
@@ -1967,6 +2230,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_saldo_conta"
             referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "transferencia_conta_origem_id_fkey"
+            columns: ["conta_origem_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "transferencia_conta_origem_id_fkey"
+            columns: ["conta_origem_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
           },
           {
             foreignKeyName: "transferencia_criado_por_fkey"
@@ -1990,6 +2267,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "transferencia_lancamento_entrada_id_fkey"
+            columns: ["lancamento_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_balcao"
+            referencedColumns: ["lancamento_id"]
+          },
+          {
             foreignKeyName: "transferencia_lancamento_saida_id_fkey"
             columns: ["lancamento_saida_id"]
             isOneToOne: false
@@ -2002,6 +2286,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_lancamento"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencia_lancamento_saida_id_fkey"
+            columns: ["lancamento_saida_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_balcao"
+            referencedColumns: ["lancamento_id"]
           },
         ]
       }
@@ -2089,6 +2380,20 @@ export type Database = {
             referencedColumns: ["entidade_id"]
           },
           {
+            foreignKeyName: "venda_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "venda_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+          {
             foreignKeyName: "venda_leva_id_fkey"
             columns: ["leva_id"]
             isOneToOne: false
@@ -2101,6 +2406,188 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_margem_leva"
             referencedColumns: ["leva_id"]
+          },
+        ]
+      }
+      venda_balcao: {
+        Row: {
+          a_prazo: boolean
+          cancelada_motivo: string | null
+          cliente_id: string | null
+          competencia: string | null
+          conta_id: string | null
+          created_at: string
+          criado_por: string | null
+          data: string
+          desconto: number
+          entidade_id: string
+          forma_recebimento: string
+          id: string
+          nf_saida: string | null
+          nf_saida_chave: string | null
+          numero: number
+          observacao: string | null
+          situacao: string
+          updated_at: string
+          vencimento: string | null
+        }
+        Insert: {
+          a_prazo?: boolean
+          cancelada_motivo?: string | null
+          cliente_id?: string | null
+          competencia?: string | null
+          conta_id?: string | null
+          created_at?: string
+          criado_por?: string | null
+          data?: string
+          desconto?: number
+          entidade_id: string
+          forma_recebimento?: string
+          id?: string
+          nf_saida?: string | null
+          nf_saida_chave?: string | null
+          numero?: never
+          observacao?: string | null
+          situacao?: string
+          updated_at?: string
+          vencimento?: string | null
+        }
+        Update: {
+          a_prazo?: boolean
+          cancelada_motivo?: string | null
+          cliente_id?: string | null
+          competencia?: string | null
+          conta_id?: string | null
+          created_at?: string
+          criado_por?: string | null
+          data?: string
+          desconto?: number
+          entidade_id?: string
+          forma_recebimento?: string
+          id?: string
+          nf_saida?: string | null
+          nf_saida_chave?: string | null
+          numero?: never
+          observacao?: string | null
+          situacao?: string
+          updated_at?: string
+          vencimento?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venda_balcao_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+        ]
+      }
+      venda_balcao_item: {
+        Row: {
+          created_at: string
+          descricao: string
+          id: string
+          quantidade: number
+          valor_total: number | null
+          valor_unitario: number
+          venda_balcao_id: string
+        }
+        Insert: {
+          created_at?: string
+          descricao: string
+          id?: string
+          quantidade: number
+          valor_total?: number | null
+          valor_unitario: number
+          venda_balcao_id: string
+        }
+        Update: {
+          created_at?: string
+          descricao?: string
+          id?: string
+          quantidade?: number
+          valor_total?: number | null
+          valor_unitario?: number
+          venda_balcao_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venda_balcao_item_venda_balcao_id_fkey"
+            columns: ["venda_balcao_id"]
+            isOneToOne: false
+            referencedRelation: "venda_balcao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_item_venda_balcao_id_fkey"
+            columns: ["venda_balcao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_balcao"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -2136,6 +2623,7 @@ export type Database = {
         Row: {
           competencia: string | null
           cpf: string | null
+          entidade_id: string | null
           nome: string | null
           pessoa_id: string | null
           qtd_operacoes: number | null
@@ -2144,6 +2632,34 @@ export type Database = {
           uso_do_teto: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
           {
             foreignKeyName: "compra_pessoa_id_fkey"
             columns: ["pessoa_id"]
@@ -2177,6 +2693,20 @@ export type Database = {
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
           },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
         ]
       }
       vw_baixa_pendente: {
@@ -2205,6 +2735,20 @@ export type Database = {
             referencedColumns: ["conta_id"]
           },
           {
+            foreignKeyName: "baixa_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "baixa_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
+          },
+          {
             foreignKeyName: "lancamento_entidade_id_fkey"
             columns: ["entidade_id"]
             isOneToOne: false
@@ -2217,6 +2761,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
         ]
       }
@@ -2243,6 +2801,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
         ]
       }
@@ -2276,6 +2848,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
         ]
       }
@@ -2330,6 +2916,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "compra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
           {
             foreignKeyName: "compra_lote_fk"
@@ -2399,6 +2999,20 @@ export type Database = {
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
           },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
         ]
       }
       vw_extrato_pendente: {
@@ -2431,6 +3045,20 @@ export type Database = {
             referencedColumns: ["entidade_id"]
           },
           {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+          {
             foreignKeyName: "extrato_item_conta_id_fkey"
             columns: ["conta_id"]
             isOneToOne: false
@@ -2443,6 +3071,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_saldo_conta"
             referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "extrato_item_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "extrato_item_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
           },
         ]
       }
@@ -2554,6 +3196,20 @@ export type Database = {
             referencedColumns: ["entidade_id"]
           },
           {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+          {
             foreignKeyName: "lancamento_pessoa_id_fkey"
             columns: ["pessoa_id"]
             isOneToOne: false
@@ -2598,6 +3254,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "leva_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "leva_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
         ]
       }
@@ -2680,6 +3350,20 @@ export type Database = {
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
           },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
         ]
       }
       vw_saldo_conta: {
@@ -2711,6 +3395,20 @@ export type Database = {
             referencedRelation: "vw_painel_financeiro"
             referencedColumns: ["entidade_id"]
           },
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "conta_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
         ]
       }
       vw_saldo_ouro: {
@@ -2722,14 +3420,142 @@ export type Database = {
         }
         Relationships: []
       }
+      vw_transferencia: {
+        Row: {
+          cancelada: boolean | null
+          cancelada_em: string | null
+          cancelada_motivo: string | null
+          conciliada: boolean | null
+          created_at: string | null
+          data: string | null
+          descricao: string | null
+          destino_banco: string | null
+          destino_conta_id: string | null
+          destino_conta_nome: string | null
+          destino_entidade_id: string | null
+          destino_entidade_nome: string | null
+          id: string | null
+          origem_banco: string | null
+          origem_conta_id: string | null
+          origem_conta_nome: string | null
+          origem_entidade_id: string | null
+          origem_entidade_nome: string | null
+          valor: number | null
+        }
+        Relationships: []
+      }
+      vw_venda_balcao: {
+        Row: {
+          a_prazo: boolean | null
+          cancelada_motivo: string | null
+          cliente_documento: string | null
+          cliente_id: string | null
+          cliente_nome: string | null
+          competencia: string | null
+          conta_id: string | null
+          created_at: string | null
+          data: string | null
+          desconto: number | null
+          entidade_id: string | null
+          forma_recebimento: string | null
+          id: string | null
+          lancamento_id: string | null
+          nf_saida: string | null
+          nf_saida_chave: string | null
+          numero: number | null
+          observacao: string | null
+          qtd_itens: number | null
+          resumo_itens: string | null
+          situacao: string | null
+          titulo_saldo: number | null
+          titulo_situacao: string | null
+          total: number | null
+          total_bruto: number | null
+          vencimento: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venda_balcao_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "venda_balcao_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+        ]
+      }
     }
     Functions: {
       fn_acumulado_mes: {
-        Args: { p_data: string; p_excluir_compra?: string; p_pessoa_id: string }
+        Args: {
+          p_data: string
+          p_entidade_id: string
+          p_excluir_compra?: string
+          p_pessoa_id: string
+        }
         Returns: number
       }
       fn_avaliar_compra: { Args: { p_compra_id: string }; Returns: number }
       fn_brl: { Args: { v: number }; Returns: string }
+      fn_cancelar_transferencia: {
+        Args: { p_motivo: string; p_transferencia: string }
+        Returns: undefined
+      }
       fn_conciliar_automatico: {
         Args: { p_conta: string; p_tolerancia_dias?: number }
         Returns: number
@@ -2738,6 +3564,7 @@ export type Database = {
         Args: { p_data: string; p_metal: Database["public"]["Enums"]["metal"] }
         Returns: number
       }
+      fn_exigir_operador: { Args: never; Returns: undefined }
       fn_lacunas_nf: {
         Args: { p_competencia: string; p_entidade: string }
         Returns: {
@@ -2755,6 +3582,7 @@ export type Database = {
         Returns: number
       }
       fn_pct: { Args: { casas?: number; v: number }; Returns: string }
+      fn_pode_executar: { Args: never; Returns: boolean }
       fn_projecao_caixa: {
         Args: { p_dias?: number; p_entidade: string }
         Returns: {
