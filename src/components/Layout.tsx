@@ -14,6 +14,7 @@ const rotas = [
   { to: "/conciliacao", label: "Conciliação" },
   { to: "/compras", label: "Compras" },
   { to: "/vendas", label: "Vendas" },
+  { to: "/relatorios", label: "Relatórios" },
   { to: "/cadastros", label: "Cadastros" },
 ];
 
@@ -22,8 +23,8 @@ export default function Layout() {
   const { entidades, entidadeId, setEntidadeId } = useEntidade();
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <header className="border-b bg-background">
+    <div className="min-h-screen bg-muted/30 print:bg-white">
+      <header className="border-b bg-background print:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3">
           <span className="whitespace-nowrap font-semibold tracking-tight">Dex Gold · Financeiro</span>
           <nav className="flex gap-2">
@@ -54,7 +55,7 @@ export default function Layout() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 print:max-w-none print:p-0">
         <Outlet />
       </main>
     </div>
