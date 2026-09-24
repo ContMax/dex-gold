@@ -115,7 +115,6 @@ export default function Painel() {
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Ciclo de caixa — capital na rua</CardTitle>
-          <CardDescription>Compras já pagas em PIX cujo dinheiro ainda não voltou da refinaria.</CardDescription>
         </CardHeader>
         <CardContent>
           {c ? (
@@ -126,9 +125,7 @@ export default function Painel() {
               <div><div className="text-xs text-muted-foreground">Dias máximo</div><div className="text-2xl font-semibold">{num(c.dias_maximo, 0)}</div></div>
               <div><div className="text-xs text-muted-foreground">Acima de 60 dias</div><div className="text-2xl font-semibold">{brl(c.acima_60_dias ?? 0)}</div></div>
             </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Nenhuma compra com dinheiro na rua.</p>
-          )}
+          ) : null}
         </CardContent>
       </Card>
 
