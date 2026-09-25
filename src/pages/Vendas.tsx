@@ -50,7 +50,7 @@ export default function Vendas() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Vendas</h1>
+        <h1 className="titulo-pagina">Vendas</h1>
         <Button asChild><Link to="/vendas/nova">Nova venda</Link></Button>
       </div>
       <p className="text-sm text-muted-foreground">

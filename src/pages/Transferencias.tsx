@@ -53,7 +53,7 @@ export default function Transferencias() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Transferências</h1>
+          <h1 className="titulo-pagina">Transferências</h1>
           <p className="text-sm text-muted-foreground">
             Entre contas da mesma empresa, entre empresas, e aporte ou retirada do sócio. Não entram no DRE.{" "}
             <Link to="/lancamentos" className="underline">Voltar para Pagar / Receber</Link>

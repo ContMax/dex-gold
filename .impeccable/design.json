@@ -1,0 +1,608 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-25T16:10:00-03:00",
+  "title": "Design System: VO Joias · Portal financeiro",
+  "extensions": {
+    "colorMeta": {
+      "grafite": {
+        "role": "primary",
+        "displayName": "Grafite de Vitrine",
+        "canonical": "#2A2E30",
+        "tonalRamp": [
+          "#151718",
+          "#1F2224",
+          "#2A2E30",
+          "#40464A",
+          "#5F666A",
+          "#8A9195",
+          "#B8BDC0",
+          "#E6E8E9"
+        ]
+      },
+      "grafite-hover": {
+        "role": "primary",
+        "displayName": "Grafite Aceso",
+        "canonical": "#3F4345",
+        "tonalRamp": [
+          "#1A1C1D",
+          "#2A2E30",
+          "#3F4345",
+          "#555A5D",
+          "#6E7478",
+          "#959A9E",
+          "#BFC3C5",
+          "#E9EBEC"
+        ]
+      },
+      "ouro": {
+        "role": "secondary",
+        "displayName": "Ouro Filete",
+        "canonical": "#C2A565",
+        "tonalRamp": [
+          "#3D321A",
+          "#5E4D28",
+          "#8A7240",
+          "#C2A565",
+          "#D2BC88",
+          "#E0D0AA",
+          "#EDE3CB",
+          "#F8F3E8"
+        ]
+      },
+      "papel": {
+        "role": "neutral",
+        "displayName": "Papel",
+        "canonical": "#FAFAF9",
+        "tonalRamp": [
+          "#1C1917",
+          "#44403C",
+          "#78716C",
+          "#A8A29E",
+          "#D6D3D1",
+          "#E7E5E4",
+          "#F5F5F4",
+          "#FAFAF9"
+        ]
+      },
+      "superficie": {
+        "role": "neutral",
+        "displayName": "Superfície",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0F172A",
+          "#334155",
+          "#64748B",
+          "#94A3B8",
+          "#CBD5E1",
+          "#E2E8F0",
+          "#F1F5F9",
+          "#FFFFFF"
+        ]
+      },
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#020817",
+        "tonalRamp": [
+          "#020817",
+          "#0F172A",
+          "#1E293B",
+          "#334155",
+          "#475569",
+          "#64748B",
+          "#94A3B8",
+          "#CBD5E1"
+        ]
+      },
+      "tinta-suave": {
+        "role": "neutral",
+        "displayName": "Tinta Suave",
+        "canonical": "#64748B",
+        "tonalRamp": [
+          "#0F172A",
+          "#1E293B",
+          "#334155",
+          "#475569",
+          "#64748B",
+          "#94A3B8",
+          "#CBD5E1",
+          "#F1F5F9"
+        ]
+      },
+      "fundo-app": {
+        "role": "neutral",
+        "displayName": "Fundo do App",
+        "canonical": "#F8FAFC",
+        "tonalRamp": [
+          "#0F172A",
+          "#334155",
+          "#64748B",
+          "#94A3B8",
+          "#CBD5E1",
+          "#E2E8F0",
+          "#F1F5F9",
+          "#F8FAFC"
+        ]
+      },
+      "linha": {
+        "role": "neutral",
+        "displayName": "Linha",
+        "canonical": "#E2E8F0",
+        "tonalRamp": [
+          "#0F172A",
+          "#334155",
+          "#64748B",
+          "#94A3B8",
+          "#CBD5E1",
+          "#E2E8F0",
+          "#F1F5F9",
+          "#F8FAFC"
+        ]
+      },
+      "vazio": {
+        "role": "neutral",
+        "displayName": "Vazio",
+        "canonical": "#F1F5F9",
+        "tonalRamp": [
+          "#0F172A",
+          "#334155",
+          "#64748B",
+          "#94A3B8",
+          "#CBD5E1",
+          "#E2E8F0",
+          "#F1F5F9",
+          "#F8FAFC"
+        ]
+      },
+      "erro": {
+        "role": "tertiary",
+        "displayName": "Vermelho Erro",
+        "canonical": "#EF4444",
+        "tonalRamp": [
+          "#450A0A",
+          "#7F1D1D",
+          "#B91C1C",
+          "#EF4444",
+          "#F87171",
+          "#FCA5A5",
+          "#FECACA",
+          "#FEF2F2"
+        ]
+      },
+      "valor-negativo": {
+        "role": "tertiary",
+        "displayName": "Rosa Débito",
+        "canonical": "#BE123C",
+        "tonalRamp": [
+          "#4C0519",
+          "#881337",
+          "#BE123C",
+          "#E11D48",
+          "#FB7185",
+          "#FDA4AF",
+          "#FECDD3",
+          "#FFF1F2"
+        ]
+      },
+      "valor-positivo": {
+        "role": "tertiary",
+        "displayName": "Verde Crédito",
+        "canonical": "#047857",
+        "tonalRamp": [
+          "#022C22",
+          "#064E3B",
+          "#047857",
+          "#059669",
+          "#34D399",
+          "#6EE7B7",
+          "#A7F3D0",
+          "#ECFDF5"
+        ]
+      },
+      "estado-parcial": {
+        "role": "tertiary",
+        "displayName": "Céu Parcial",
+        "canonical": "#0369A1",
+        "tonalRamp": [
+          "#082F49",
+          "#0C4A6E",
+          "#0369A1",
+          "#0284C7",
+          "#38BDF8",
+          "#7DD3FC",
+          "#BAE6FD",
+          "#E0F2FE"
+        ]
+      },
+      "estado-vencido": {
+        "role": "tertiary",
+        "displayName": "Âmbar Vencido",
+        "canonical": "#92400E",
+        "tonalRamp": [
+          "#451A03",
+          "#78350F",
+          "#92400E",
+          "#B45309",
+          "#F59E0B",
+          "#FCD34D",
+          "#FDE68A",
+          "#FEF3C7"
+        ]
+      },
+      "estado-quitado": {
+        "role": "tertiary",
+        "displayName": "Verde Quitado",
+        "canonical": "#065F46",
+        "tonalRamp": [
+          "#022C22",
+          "#064E3B",
+          "#065F46",
+          "#047857",
+          "#10B981",
+          "#6EE7B7",
+          "#A7F3D0",
+          "#D1FAE5"
+        ]
+      },
+      "estado-bloqueio": {
+        "role": "tertiary",
+        "displayName": "Rosa Bloqueio",
+        "canonical": "#9F1239",
+        "tonalRamp": [
+          "#4C0519",
+          "#881337",
+          "#9F1239",
+          "#BE123C",
+          "#F43F5E",
+          "#FDA4AF",
+          "#FECDD3",
+          "#FFE4E6"
+        ]
+      },
+      "grafico-entrada": {
+        "role": "tertiary",
+        "displayName": "Gráfico · Entrada",
+        "canonical": "#059669",
+        "tonalRamp": [
+          "#022C22",
+          "#064E3B",
+          "#047857",
+          "#059669",
+          "#10B981",
+          "#6EE7B7",
+          "#A7F3D0",
+          "#ECFDF5"
+        ]
+      },
+      "grafico-saida": {
+        "role": "tertiary",
+        "displayName": "Gráfico · Saída",
+        "canonical": "#E11D48",
+        "tonalRamp": [
+          "#4C0519",
+          "#881337",
+          "#BE123C",
+          "#E11D48",
+          "#FB7185",
+          "#FDA4AF",
+          "#FECDD3",
+          "#FFF1F2"
+        ]
+      },
+      "grafico-saldo": {
+        "role": "tertiary",
+        "displayName": "Gráfico · Saldo",
+        "canonical": "#1D4ED8",
+        "tonalRamp": [
+          "#172554",
+          "#1E3A8A",
+          "#1D4ED8",
+          "#2563EB",
+          "#60A5FA",
+          "#93C5FD",
+          "#BFDBFE",
+          "#EFF6FF"
+        ]
+      },
+      "grafico-grade": {
+        "role": "neutral",
+        "displayName": "Gráfico · Grade",
+        "canonical": "#E5E7EB",
+        "tonalRamp": [
+          "#111827",
+          "#374151",
+          "#6B7280",
+          "#9CA3AF",
+          "#D1D5DB",
+          "#E5E7EB",
+          "#F3F4F6",
+          "#F9FAFB"
+        ]
+      },
+      "grafite-claro": {
+        "role": "primary",
+        "displayName": "Grafite Claro",
+        "canonical": "#B8BDC0",
+        "tonalRamp": [
+          "#2A2E30",
+          "#40464A",
+          "#5F666A",
+          "#8A9195",
+          "#B8BDC0",
+          "#CFD3D5",
+          "#E6E8E9",
+          "#F4F5F5"
+        ]
+      },
+      "rosa-lfemme": {
+        "role": "secondary",
+        "displayName": "Rosa L'Femme",
+        "canonical": "#F3BAB9",
+        "tonalRamp": [
+          "#4A1F24",
+          "#6B2E36",
+          "#9C4E57",
+          "#D98A8C",
+          "#F3BAB9",
+          "#F7CFCE",
+          "#FAE2E1",
+          "#FDF3F3"
+        ]
+      },
+      "vinho-lfemme": {
+        "role": "secondary",
+        "displayName": "Vinho L'Femme",
+        "canonical": "#6B2E36",
+        "tonalRamp": [
+          "#2E1316",
+          "#4A1F24",
+          "#6B2E36",
+          "#7D3F47",
+          "#9C5C63",
+          "#C28E93",
+          "#E3C4C7",
+          "#F6ECED"
+        ]
+      },
+      "vinho-lfemme-suave": {
+        "role": "secondary",
+        "displayName": "Vinho Suave",
+        "canonical": "#7D3F47",
+        "tonalRamp": [
+          "#2E1316",
+          "#4A1F24",
+          "#6B2E36",
+          "#7D3F47",
+          "#9C5C63",
+          "#C28E93",
+          "#E3C4C7",
+          "#F6ECED"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Nome do produto no painel da marca. Uma vez por tela, só em tela de marca."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título de tela de marca (login)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Título de cartão e de seção."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto de interface, células de tabela, campos."
+      },
+      "numero": {
+        "displayName": "Número",
+        "purpose": "Valor-chave dos cartões do painel, sempre tabular."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Carimbo da marca em caixa alta: powered by, selo do serviço."
+      },
+      "titulo-pagina": {
+        "displayName": "Título de página",
+        "purpose": "h1 de toda tela interna, pela classe .titulo-pagina."
+      }
+    },
+    "shadows": [
+      {
+        "name": "repouso-cartao",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Cartões e painéis."
+      },
+      {
+        "name": "flutuante",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Diálogo, select aberto."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transicao-cor",
+        "value": "color, background-color 200ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Hover e foco de botões, itens de menu e linhas de tabela."
+      },
+      {
+        "name": "giro-carregando",
+        "value": "spin 1s linear infinite",
+        "purpose": "Ícone de carregamento; desligado com prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "2xl",
+        "value": "1536px"
+      },
+      {
+        "name": "container",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ação principal da tela. Grafite sólido, firme e tátil.",
+      "html": "<button class=\"ds-btn-primary\">Salvar lançamento</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; background: #2A2E30; color: #FFFFFF; border: none; border-radius: 6px; font: 500 14px/1.43 ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color 200ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-primary:hover { background: #3F4345; } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #2A2E30; } .ds-btn-primary:active { background: #1F2224; }"
+    },
+    {
+      "name": "Botão contorno",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Ação secundária: Transferências, Cancelar, filtros.",
+      "html": "<button class=\"ds-btn-outline\">Transferências</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 8px 16px; background: #FFFFFF; color: #020817; border: 1px solid #E2E8F0; border-radius: 6px; font: 500 14px/1.43 ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color 200ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-outline:hover { background: #F1F5F9; } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #2A2E30; }"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo padrão de formulário.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Valor</span><input class=\"ds-input\" placeholder=\"R$ 0,00\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; width: 280px; } .ds-field-label { font: 500 14px/1 ui-sans-serif, system-ui, sans-serif; color: #020817; } .ds-input { height: 40px; padding: 8px 12px; background: #FFFFFF; color: #020817; border: 1px solid #E2E8F0; border-radius: 6px; font: 400 14px/1.43 ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-input::placeholder { color: #64748B; } .ds-input:focus-visible { outline: none; box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #2A2E30; }"
+    },
+    {
+      "name": "Menu do cabeçalho",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Navegação sobre a faixa grafite; item ativo com filete de ouro.",
+      "html": "<header class=\"ds-header\"><nav class=\"ds-nav\"><a class=\"ds-nav-item\" href=\"#\">Painel</a><a class=\"ds-nav-item ds-nav-item-active\" href=\"#\" aria-current=\"page\">Pagar / Receber</a><a class=\"ds-nav-item\" href=\"#\">Conciliação</a><a class=\"ds-nav-item\" href=\"#\">Relatórios</a></nav></header>",
+      "css": ".ds-header { background: #2A2E30; padding: 12px 16px; } .ds-nav { display: flex; gap: 8px; } .ds-nav-item { white-space: nowrap; padding: 6px 12px; border-radius: 6px; font: 400 14px/1.43 ui-sans-serif, system-ui, sans-serif; color: #B8BDC0; text-decoration: none; transition: background-color 200ms cubic-bezier(0.4, 0, 0.2, 1), color 200ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-nav-item:hover { background: rgb(255 255 255 / 0.05); color: #FFFFFF; } .ds-nav-item:focus-visible { outline: none; box-shadow: 0 0 0 2px #C2A565; } .ds-nav-item-active, .ds-nav-item-active:hover { background: rgb(255 255 255 / 0.1); color: #FFFFFF; box-shadow: inset 0 -2px 0 0 #C2A565; }"
+    },
+    {
+      "name": "Badges de situação",
+      "kind": "chip",
+      "refersTo": "badge-situacao",
+      "description": "Estado do título: vencido é âmbar, bloqueio é rosa, cancelado é riscado.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-badge-aberto\">Aberto</span><span class=\"ds-badge ds-badge-parcial\">Parcial</span><span class=\"ds-badge ds-badge-vencido\">Vencido</span><span class=\"ds-badge ds-badge-quitado\">Quitado</span><span class=\"ds-badge ds-badge-bloqueio\">Bloqueio</span><span class=\"ds-badge ds-badge-cancelado\">Cancelado</span></div>",
+      "css": ".ds-badges { display: flex; flex-wrap: wrap; gap: 8px; } .ds-badge { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 9999px; border: 1px solid; font: 500 12px/1.33 ui-sans-serif, system-ui, sans-serif; } .ds-badge-aberto { background: #F1F5F9; color: #334155; border-color: #E2E8F0; } .ds-badge-parcial { background: #E0F2FE; color: #075985; border-color: #BAE6FD; } .ds-badge-vencido { background: #FEF3C7; color: #92400E; border-color: #FDE68A; } .ds-badge-quitado { background: #D1FAE5; color: #065F46; border-color: #A7F3D0; } .ds-badge-bloqueio { background: #FFE4E6; color: #9F1239; border-color: #FECDD3; } .ds-badge-cancelado { background: #F1F5F9; color: #94A3B8; border-color: #E2E8F0; text-decoration: line-through; }"
+    },
+    {
+      "name": "Cartão de indicador",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Indicador do painel: descrição e número tabular; destaque de atenção em âmbar.",
+      "html": "<div class=\"ds-cards\"><div class=\"ds-card\"><div class=\"ds-card-desc\">Saldo em contas</div><div class=\"ds-card-num\">R$ 74.212,90</div></div><div class=\"ds-card\"><div class=\"ds-card-desc\">Vencidos a pagar</div><div class=\"ds-card-num ds-card-num-atencao\">R$ 3.800,00</div></div></div>",
+      "css": ".ds-cards { display: flex; gap: 16px; background: #F8FAFC; padding: 16px; } .ds-card { width: 220px; padding: 24px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-card-desc { font: 400 14px/1.43 ui-sans-serif, system-ui, sans-serif; color: #64748B; margin-bottom: 6px; } .ds-card-num { font: 600 24px/1 ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #020817; } .ds-card-num-atencao { color: #B45309; }"
+    },
+    {
+      "name": "Selo da marca",
+      "kind": "custom",
+      "refersTo": "selo-marca",
+      "description": "Assinatura VO Joias: nome em Cormorant, filete de ouro, rótulo Montserrat em ouro sobre grafite.",
+      "html": "<div class=\"ds-selo\"><div class=\"ds-selo-nome\">Portal financeiro</div><div class=\"ds-selo-filete\"></div><div class=\"ds-selo-rotulo\">BPO financeiro · VO Joias</div></div>",
+      "css": ".ds-selo { display: flex; flex-direction: column; align-items: center; padding: 40px 32px; background: #2A2E30; color: #FFFFFF; } .ds-selo-nome { font: 500 40px/1 Cormorant, Georgia, serif; letter-spacing: 0.025em; } .ds-selo-filete { width: 64px; height: 1px; margin: 20px 0; background: #C2A565; } .ds-selo-rotulo { font: 400 12px/1.2 Montserrat, system-ui, sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: #C2A565; }"
+    },
+    {
+      "name": "Powered by",
+      "kind": "custom",
+      "refersTo": "label",
+      "description": "Assinatura discreta da plataforma, menor que a marca do cliente.",
+      "html": "<div class=\"ds-powered\"><span>powered by</span><strong>Administra360</strong></div>",
+      "css": ".ds-powered { display: flex; align-items: center; gap: 8px; opacity: 0.7; } .ds-powered span { font: 400 11px/1 Montserrat, system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #64748B; } .ds-powered strong { font: 600 14px/1 ui-sans-serif, system-ui, sans-serif; color: #2A2E30; }"
+    },
+    {
+      "name": "Cabeçalho L'Femme",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "A mesma faixa vestida com a marca L'Femme: rosa do fundo da logo, texto e filete em vinho.",
+      "html": "<header class=\"ds-header-lf\"><nav class=\"ds-nav\"><a class=\"ds-lf-item\" href=\"#\">Painel</a><a class=\"ds-lf-item ds-lf-item-active\" href=\"#\" aria-current=\"page\">Pagar / Receber</a><a class=\"ds-lf-item\" href=\"#\">Conciliação</a></nav></header>",
+      "css": ".ds-header-lf { background: #F3BAB9; padding: 12px 16px; } .ds-nav { display: flex; gap: 8px; } .ds-lf-item { white-space: nowrap; padding: 6px 12px; border-radius: 6px; font: 400 14px/1.43 ui-sans-serif, system-ui, sans-serif; color: #7D3F47; text-decoration: none; transition: background-color 200ms cubic-bezier(0.4, 0, 0.2, 1), color 200ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-lf-item:hover { background: rgb(255 255 255 / 0.25); color: #6B2E36; } .ds-lf-item:focus-visible { outline: none; box-shadow: inset 0 0 0 2px #6B2E36; } .ds-lf-item-active, .ds-lf-item-active:hover { background: rgb(255 255 255 / 0.45); color: #6B2E36; box-shadow: inset 0 -2px 0 0 #6B2E36; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "O Livro-Caixa do Ourives",
+    "overview": "A precisão de um escritório contábil com o acabamento de uma joalheria. O portal é, antes de\ntudo, uma ferramenta de trabalho: o operador da ContMax passa o dia em listas de lançamentos,\nextratos e conciliações, e a tela existe para que cada número seja lido de primeira. O luxo\nnão está no enfeite — está na exatidão, no alinhamento tabular e na calma com que um valor\nvencido é mostrado sem alarme.\n\nA marca VO Joias entra como fio, não como tinta. Grafite (a cor exata do fundo da logo) é a\ncor que age: botão principal, item de menu ativo, painel da marca. Ouro aparece pouco, sempre\nsobre grafite, como o filete de uma balança. Cormorant dá voz aos títulos, Montserrat em\ncaixa alta assina os rótulos da marca, e o texto corrido e os números ficam na sans do\nsistema, densos e tabulares. \"Powered by Administra360\" fecha o rodapé, discreto.\n\n**Estado atual (25/09/2026):** o login e a moldura já estão nesse mundo — o cabeçalho é uma\nfaixa grafite e o token `--primary`/`--ring` do shadcn aponta para o grafite, então todo botão\nprincipal e todo anel de foco já saem na marca. O título de cada tela é Cormorant (classe\n`titulo-pagina`). **A marca é a regra**: tela nova já nasce grafite/ouro/Cormorant.",
+    "keyCharacteristics": [
+      "Grafite age, ouro assina; o resto é neutro.",
+      "Números sempre tabulares, alinhados à direita, com cor só quando o sinal importa.",
+      "Estado é informação, não alarme: vencido é âmbar, não vermelho.",
+      "Firme e tátil: controles sólidos, estados de hover e foco evidentes.",
+      "Uma entidade de cada vez: o seletor de entidade é parte permanente da moldura."
+    ],
+    "rules": [
+      {
+        "name": "A Regra do Ouro sobre Grafite",
+        "body": "Ouro nunca é texto sobre branco nem fundo de botão. Se não há grafite atrás, não há ouro.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Vencido Âmbar",
+        "body": "Vencido é estado, não falha. Âmbar para vencido e aviso; rosa só para bloqueio e débito; vermelho só para erro do sistema.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Grafite que Age",
+        "body": "Em qualquer tela, grafite sólido marca a ação principal e a posição atual no menu. Nada mais disputa esse peso.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra da Coluna Tabular",
+        "body": "Todo valor em BRL, peso ou quantidade usa `tabular-nums` e alinha à direita em tabela. Um número que dança de largura é um número que se lê errado. Toda `<table>` já herda algarismos tabulares da base; fora de tabela (cartões, painéis ao vivo), a classe vai explícita.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra da Serifa com Parcimônia",
+        "body": "Cormorant só em títulos de 1.5rem para cima. Em tamanho de corpo ela perde legibilidade; ali manda a sans.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra da Borda antes da Sombra",
+        "body": "Separar com borda fina e fundo tonal primeiro; sombra só para o que flutua sobre a página.",
+        "section": "elevation"
+      },
+      {
+        "name": "A Regra da Mesma Navegação",
+        "body": "Nenhuma largura esconde um item de menu atrás de um botão: a faixa rola, mas tudo continua a um toque.",
+        "section": "layout"
+      },
+      {
+        "name": "A Regra da Faixa que Avisa",
+        "body": "Trocar de empresa troca a cor da faixa. É o aviso mais difícil de ignorar de onde se está lançando; por isso cada empresa com marca própria tem faixa própria, e a cor da faixa é sempre a do fundo da logo.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do usar grafite (#2A2E30) para a ação principal — via `bg-primary`, que já é grafite.",
+      "Do colocar ouro (#C2A565) só sobre grafite, em filete, rótulo ou anel de foco.",
+      "Do cadastrar marca nova de empresa em `marcasPorCnpj`, com as sete cores do tema e o",
+      "Do tingir a seleção de texto de ouro a 35%.",
+      "Do aplicar `tabular-nums` e alinhamento à direita em todo valor monetário.",
+      "Do tratar vencido e aviso em âmbar; rosa só para bloqueio e débito.",
+      "Do ler nome, logos e textos de marca de `src/client/marca.ts`, nunca de texto solto.",
+      "Do manter \"powered by Administra360\" presente e discreto, menor que a marca do cliente.",
+      "Do garantir que relatórios imprimam limpos: moldura oculta, fundo branco."
+    ],
+    "donts": [
+      "Don't usar ouro como texto sobre branco ou como fundo de botão.",
+      "Don't usar vermelho de erro para estado de negócio (vencido, parcial).",
+      "Don't criar tela nova com o primário ardósia do shadcn (#0F172A) — é dívida, não padrão.",
+      "Don't usar Cormorant abaixo de 1.5rem nem em tabela.",
+      "Don't deixar a marca Administra360 competir com a VO Joias em tamanho ou posição.",
+      "Don't mostrar a logo VO sem o contêiner que corta a borda branca de 1px.",
+      "Don't escrever cor de cabeçalho fixa no `Layout` — ela vem das variáveis `--cab-*`.",
+      "Don't usar texto branco sobre o rosa L'Femme (1,6:1)."
+    ]
+  }
+}

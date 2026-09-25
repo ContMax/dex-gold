@@ -37,7 +37,13 @@ function mesesEntre(de: string, ate: string): string[] {
 }
 const rotuloMes = (m: string) => format(parseISO(`${m}-01`), "MMM/yy", { locale: ptBR });
 const mesAtual = () => format(new Date(), "yyyy-MM");
-const brlCurto = (v: number) => brl(v).replace(/,\d\d$/, "");
+// Eixo do gráfico em forma curta ("R$ 12 mil"): o valor exato está no tooltip e na tabela.
+// Com o formato cheio, o eixo tomava 90px — um quarto da largura num celular.
+const brlEixo = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 });
+// Recuo dos cartões: menor no celular, onde a moldura já tira 16px de cada lado.
+const recuo = "px-4 sm:px-6";
+// Primeira coluna presa à esquerda: a tabela rola de lado no celular sem perder o mês.
+const colunaPresa = "sticky left-0 z-10 bg-background";
 
 export default function Relatorios() {
   const { entidadeId, entidades } = useEntidade();
@@ -50,15 +56,17 @@ export default function Relatorios() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Relatórios — {entidadeNome}</h1>
+          <h1 className="titulo-pagina">Relatórios{entidadeNome && ` — ${entidadeNome}`}</h1>
           <p className="text-sm text-muted-foreground">
             Período {meses.length ? `${rotuloMes(meses[0])} a ${rotuloMes(meses[meses.length - 1])}` : "inválido"} · emitido em {fmtData(hoje())}
           </p>
         </div>
-        <div className="flex items-end gap-3 print:hidden">
-          <div className="space-y-1"><Label>De</Label><Input type="month" value={de} onChange={(e) => setDe(e.target.value)} /></div>
-          <div className="space-y-1"><Label>Até</Label><Input type="month" value={ate} onChange={(e) => setAte(e.target.value)} /></div>
-          <Button variant="outline" onClick={() => window.print()}><Printer /> Imprimir / PDF</Button>
+        {/* No celular: De e Até lado a lado, imprimir embaixo na largura toda. Os campos
+            vão a 16px ali, senão o Safari do iPhone dá zoom na página ao tocar. */}
+        <div className="grid w-full grid-cols-2 items-end gap-3 print:hidden sm:flex sm:w-auto">
+          <div className="min-w-0 space-y-1"><Label htmlFor="rel-de">De</Label><Input id="rel-de" type="month" value={de} onChange={(e) => setDe(e.target.value)} className="px-2 text-base sm:px-3 sm:text-sm" /></div>
+          <div className="min-w-0 space-y-1"><Label htmlFor="rel-ate">Até</Label><Input id="rel-ate" type="month" value={ate} onChange={(e) => setAte(e.target.value)} className="px-2 text-base sm:px-3 sm:text-sm" /></div>
+          <Button variant="outline" onClick={() => window.print()} className="col-span-2 sm:col-span-1"><Printer /> Imprimir / PDF</Button>
         </div>
       </div>
 
@@ -66,10 +74,10 @@ export default function Relatorios() {
         <p className="text-sm text-destructive">O mês inicial precisa ser anterior ou igual ao final.</p>
       ) : (
         <Tabs defaultValue="dre">
-          <TabsList className="print:hidden">
-            <TabsTrigger value="dre">DRE</TabsTrigger>
-            <TabsTrigger value="resultado">Resultado mensal</TabsTrigger>
-            <TabsTrigger value="fluxo">Fluxo de caixa</TabsTrigger>
+          <TabsList className="flex w-full print:hidden sm:inline-flex sm:w-auto">
+            <TabsTrigger value="dre" className="flex-1 sm:flex-none">DRE</TabsTrigger>
+            <TabsTrigger value="resultado" className="flex-1 sm:flex-none">Resultado mensal</TabsTrigger>
+            <TabsTrigger value="fluxo" className="flex-1 sm:flex-none">Fluxo de caixa</TabsTrigger>
           </TabsList>
           <TabsContent value="dre"><DreTab entidadeId={entidadeId} meses={meses} /></TabsContent>
           <TabsContent value="resultado"><ResultadoTab entidadeId={entidadeId} meses={meses} /></TabsContent>
@@ -138,7 +146,8 @@ function DreTab({ entidadeId, meses }: { entidadeId: string; meses: string[] }) 
       </TableRow>
       {ls.map((l) => (
         <TableRow key={`${l.natureza}${l.codigo}`}>
-          <TableCell className="sticky left-0 whitespace-nowrap bg-background pl-6 text-muted-foreground">{l.codigo} · {l.nome}</TableCell>
+          {/* No celular a categoria quebra linha: presa à esquerda e sem quebra, ela sozinha ocupava a tela. */}
+          <TableCell className="sticky left-0 min-w-[9rem] max-w-[11rem] bg-background pl-6 text-muted-foreground sm:max-w-none sm:whitespace-nowrap">{l.codigo} · {l.nome}</TableCell>
           {meses.map((m) => celula(m, l.porMes[m], () => setDetalhe({ codigo: l.codigo, nome: l.nome, natureza: l.natureza, mes: m })))}
           {celula("total", l.total)}
         </TableRow>
@@ -148,13 +157,13 @@ function DreTab({ entidadeId, meses }: { entidadeId: string; meses: string[] }) 
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className={recuo}>
         <CardTitle className="text-lg">DRE por competência</CardTitle>
         <CardDescription>
           Pelo mês a que o fato pertence, não pela data do pagamento. Transferências, aporte e retirada do sócio ficam fora — movem caixa, não são resultado. Clique num valor para ver os lançamentos.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className={recuo}>
         {dre.isLoading ? <p className="text-sm text-muted-foreground">Carregando…</p> : (
           <div className="overflow-x-auto rounded-md border">
             <Table>
@@ -262,17 +271,17 @@ function ResultadoTab({ entidadeId, meses }: { entidadeId: string; meses: string
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className={recuo}>
         <CardTitle className="text-lg">Resultado mensal</CardTitle>
         <CardDescription>Receitas e despesas operacionais por competência — os mesmos números do DRE, mês a mês.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className={cn(recuo, "space-y-4")}>
         <div className="h-72">
           <ResponsiveContainer>
-            <ComposedChart data={serie} margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
+            <ComposedChart data={serie} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <CartesianGrid vertical={false} stroke="#e5e7eb" />
               <XAxis dataKey="rotulo" tickLine={false} axisLine={false} fontSize={12} />
-              <YAxis tickLine={false} axisLine={false} width={90} fontSize={12} tickFormatter={brlCurto} />
+              <YAxis tickLine={false} axisLine={false} width={72} fontSize={12} tickFormatter={(v: number) => brlEixo.format(v)} />
               <Tooltip formatter={(v) => brl(Number(v))} />
               <Legend />
               <Bar dataKey="receitas" name="Receitas" fill="#059669" radius={[3, 3, 0, 0]} isAnimationActive={false} />
@@ -285,7 +294,7 @@ function ResultadoTab({ entidadeId, meses }: { entidadeId: string; meses: string
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Mês</TableHead>
+                <TableHead className={colunaPresa}>Mês</TableHead>
                 <TableHead className="text-right">Receitas</TableHead>
                 <TableHead className="text-right">Despesas</TableHead>
                 <TableHead className="text-right">Resultado</TableHead>
@@ -295,15 +304,15 @@ function ResultadoTab({ entidadeId, meses }: { entidadeId: string; meses: string
             <TableBody>
               {serie.map((r) => (
                 <TableRow key={r.mes}>
-                  <TableCell className="capitalize">{r.rotulo}</TableCell>
-                  <TableCell className="text-right tabular-nums">{brl(r.receitas)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{brl(r.despesas)}</TableCell>
+                  <TableCell className={cn(colunaPresa, "capitalize")}>{r.rotulo}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums">{brl(r.receitas)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums">{brl(r.despesas)}</TableCell>
                   <TableCell className={cn("text-right font-medium tabular-nums", r.resultado < 0 && "text-rose-700")}>{brl(r.resultado)}</TableCell>
                   <TableCell className={cn("text-right tabular-nums", r.acumulado < 0 && "text-rose-700")}>{brl(r.acumulado)}</TableCell>
                 </TableRow>
               ))}
               <TableRow className="border-t-2 font-semibold">
-                <TableCell>Total</TableCell>
+                <TableCell className={colunaPresa}>Total</TableCell>
                 <TableCell className="text-right tabular-nums">{brl(tot.receitas)}</TableCell>
                 <TableCell className="text-right tabular-nums">{brl(tot.despesas)}</TableCell>
                 <TableCell className={cn("text-right tabular-nums", tot.receitas - tot.despesas < 0 && "text-rose-700")}>{brl(tot.receitas - tot.despesas)}</TableCell>
@@ -397,17 +406,17 @@ function FluxoTab({ entidadeId, meses }: { entidadeId: string; meses: string[] }
 
   const tabela = (titulo: string, descricao: string, linhas: LinhaFluxo[], carregando: boolean, rotuloAcumulado: string) => (
     <Card>
-      <CardHeader>
+      <CardHeader className={recuo}>
         <CardTitle className="text-lg">{titulo}</CardTitle>
         <CardDescription>{descricao}</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className={recuo}>
         {carregando ? <p className="text-sm text-muted-foreground">Carregando…</p> : (
           <div className="rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Mês</TableHead>
+                  <TableHead className={colunaPresa}>Mês</TableHead>
                   <TableHead className="text-right">Entradas</TableHead>
                   <TableHead className="text-right">Saídas</TableHead>
                   <TableHead className="text-right">Líquido</TableHead>
@@ -417,9 +426,9 @@ function FluxoTab({ entidadeId, meses }: { entidadeId: string; meses: string[] }
               <TableBody>
                 {linhas.map((l) => (
                   <TableRow key={l.chave} className={cn(l.atraso && (l.entradas || l.saidas) && "bg-amber-50")}>
-                    <TableCell className={cn("capitalize", l.atraso && "font-medium text-amber-800")}>{l.rotulo}</TableCell>
-                    <TableCell className="text-right tabular-nums text-emerald-700">{l.entradas ? brl(l.entradas) : "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums text-rose-700">{l.saidas ? brl(l.saidas) : "—"}</TableCell>
+                    <TableCell className={cn(colunaPresa, "whitespace-nowrap first-letter:uppercase", l.atraso && "font-medium text-amber-800", l.atraso && (l.entradas || l.saidas) && "bg-amber-50")}>{l.rotulo}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums text-emerald-700">{l.entradas ? brl(l.entradas) : <span className="text-muted-foreground">—</span>}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums text-rose-700">{l.saidas ? brl(l.saidas) : <span className="text-muted-foreground">—</span>}</TableCell>
                     <TableCell className={cn("text-right font-medium tabular-nums", l.liquido < 0 && "text-rose-700")}>{brl(l.liquido)}</TableCell>
                     <TableCell className={cn("text-right tabular-nums", l.acumulado < 0 && "text-rose-700")}>{brl(l.acumulado)}</TableCell>
                   </TableRow>
@@ -434,8 +443,8 @@ function FluxoTab({ entidadeId, meses }: { entidadeId: string; meses: string[] }
 
   return (
     <div className="space-y-4">
-      <label className="flex items-center gap-2 text-sm print:hidden">
-        <input type="checkbox" checked={comNaoOperacional} onChange={(e) => setComNaoOperacional(e.target.checked)} />
+      <label className="flex cursor-pointer items-start gap-2 py-1 text-sm print:hidden sm:items-center">
+        <input type="checkbox" checked={comNaoOperacional} onChange={(e) => setComNaoOperacional(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-grafite sm:mt-0" />
         Incluir transferências entre contas/empresas e aporte/retirada do sócio
       </label>
       {tabela(

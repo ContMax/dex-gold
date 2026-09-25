@@ -18,7 +18,7 @@ function Kpi({ titulo, valor, sub, destaque }: { titulo: string; valor: string; 
     <Card>
       <CardHeader className="pb-2">
         <CardDescription>{titulo}</CardDescription>
-        <CardTitle className={destaque ? "text-2xl text-amber-700" : "text-2xl"}>{valor}</CardTitle>
+        <CardTitle className={destaque ? "text-2xl tabular-nums text-amber-700" : "text-2xl tabular-nums"}>{valor}</CardTitle>
       </CardHeader>
       {sub && <CardContent className="text-xs text-muted-foreground">{sub}</CardContent>}
     </Card>
@@ -102,7 +102,7 @@ export default function Painel() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Painel — {p?.entidade_nome ?? "…"}</h1>
+      <h1 className="titulo-pagina">Painel — {p?.entidade_nome ?? "…"}</h1>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Kpi titulo="Saldo de hoje" valor={brl(p?.saldo_hoje)} sub="saldo inicial + baixas, todas as contas" />
@@ -121,11 +121,11 @@ export default function Painel() {
         <CardContent>
           {c ? (
             <div className="grid grid-cols-2 gap-6 md:grid-cols-5">
-              <div><div className="text-xs text-muted-foreground">Capital na rua</div><div className="text-2xl font-semibold">{brl(c.capital_na_rua)}</div></div>
-              <div><div className="text-xs text-muted-foreground">Compras em aberto</div><div className="text-2xl font-semibold">{num(c.compras_em_aberto, 0)}</div></div>
-              <div><div className="text-xs text-muted-foreground">Dias médios no giro</div><div className="text-2xl font-semibold">{num(c.dias_medios, 0)}</div></div>
-              <div><div className="text-xs text-muted-foreground">Dias máximo</div><div className="text-2xl font-semibold">{num(c.dias_maximo, 0)}</div></div>
-              <div><div className="text-xs text-muted-foreground">Acima de 60 dias</div><div className="text-2xl font-semibold">{brl(c.acima_60_dias ?? 0)}</div></div>
+              <div><div className="text-xs text-muted-foreground">Capital na rua</div><div className="text-2xl font-semibold tabular-nums">{brl(c.capital_na_rua)}</div></div>
+              <div><div className="text-xs text-muted-foreground">Compras em aberto</div><div className="text-2xl font-semibold tabular-nums">{num(c.compras_em_aberto, 0)}</div></div>
+              <div><div className="text-xs text-muted-foreground">Dias médios no giro</div><div className="text-2xl font-semibold tabular-nums">{num(c.dias_medios, 0)}</div></div>
+              <div><div className="text-xs text-muted-foreground">Dias máximo</div><div className="text-2xl font-semibold tabular-nums">{num(c.dias_maximo, 0)}</div></div>
+              <div><div className="text-xs text-muted-foreground">Acima de 60 dias</div><div className="text-2xl font-semibold tabular-nums">{brl(c.acima_60_dias ?? 0)}</div></div>
             </div>
           ) : null}
         </CardContent>

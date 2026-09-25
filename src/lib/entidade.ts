@@ -80,3 +80,22 @@ export function rotuloEntidade(e: EntidadeRotulo, limite = LIMITE_NOME): string 
 
 /** O rótulo sem corte, para o `title` de quem mostra a versão encurtada. */
 export const rotuloEntidadeCompleto = (e: EntidadeRotulo) => rotuloEntidade(e, 0);
+
+/**
+ * `socio_majoritario_id` (migration 9028): na PJ, a PF dona do CNPJ.
+ *
+ * Declarado à parte enquanto `types.ts` não é regenerado depois da 9028 — com o
+ * tipo novo, a interseção continua valendo e pode sair. Antes de a coluna existir
+ * no banco, o campo simplesmente não vem e tudo cai na marca padrão.
+ */
+type EntidadeComSocio = Tables<"entidade"> & { socio_majoritario_id?: string | null };
+
+/**
+ * A empresa cuja marca vale para a entidade escolhida: ela mesma, se for PJ; se
+ * for PF, a PJ de que ela é sócia majoritária.
+ */
+export function empresaDaMarca(entidades: Tables<"entidade">[], id: string): Tables<"entidade"> | undefined {
+  const e = entidades.find((x) => x.id === id);
+  if (!e || e.tipo === "pj") return e;
+  return (entidades as EntidadeComSocio[]).find((x) => x.tipo === "pj" && x.socio_majoritario_id === e.id) ?? e;
+}
