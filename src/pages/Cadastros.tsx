@@ -647,7 +647,7 @@ function Parametros() {
 export default function Cadastros() {
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Cadastros</h1>
+      <h1 className="titulo-pagina">Cadastros</h1>
       <Tabs defaultValue="entidades">
         <TabsList>
           <TabsTrigger value="entidades">Empresas e sócios</TabsTrigger>

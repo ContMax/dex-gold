@@ -124,7 +124,7 @@ export default function VendaNova() {
   return (
     <div className="grid grid-cols-3 gap-6">
       <div className="col-span-2 space-y-4">
-        <h1 className="text-2xl font-semibold">Nova venda</h1>
+        <h1 className="titulo-pagina">Nova venda</h1>
 
         <Card>
           <CardHeader><CardTitle className="text-base">Cliente</CardTitle></CardHeader>
@@ -240,7 +240,7 @@ export default function VendaNova() {
             )}
             <div>
               <div className="text-xs text-muted-foreground">Total a receber</div>
-              <div className={cn("text-2xl font-semibold", total <= 0 && bruto > 0 && "text-rose-700")}>{brl(total)}</div>
+              <div className={cn("text-2xl font-semibold tabular-nums", total <= 0 && bruto > 0 && "text-rose-700")}>{brl(total)}</div>
               {total <= 0 && bruto > 0 && <div className="mt-1 text-xs text-rose-700">O desconto zera a venda.</div>}
             </div>
             <div className="text-xs text-muted-foreground">

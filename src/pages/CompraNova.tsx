@@ -164,7 +164,7 @@ export default function CompraNova() {
   return (
     <div className="grid grid-cols-3 gap-6">
       <div className="col-span-2 space-y-4">
-        <h1 className="text-2xl font-semibold">Nova compra</h1>
+        <h1 className="titulo-pagina">Nova compra</h1>
 
         <Card>
           <CardHeader><CardTitle className="text-base">Vendedor (pessoa física)</CardTitle></CardHeader>

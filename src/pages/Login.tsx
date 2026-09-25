@@ -19,7 +19,9 @@ function PoweredBy({ className }: { className?: string }) {
   return (
     <div className={className}>
       <span className="font-apoio text-[11px] uppercase tracking-[0.2em] text-muted-foreground">powered by</span>
-      <img src={marca.logoPlataforma} alt={marca.plataforma} width={900} height={173} className="h-[22px] w-auto" />
+      <a href="https://administra360.com.br" target="_blank" rel="noopener noreferrer" className="cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+        <img src={marca.logoPlataforma} alt={marca.plataforma} width={900} height={173} className="h-[32px] w-auto" />
+      </a>
     </div>
   );
 }

@@ -125,7 +125,7 @@ export default function Conciliacao() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-4">
-        <h1 className="text-2xl font-semibold">Conciliação bancária</h1>
+        <h1 className="titulo-pagina">Conciliação bancária</h1>
         <Select value={contaId} onValueChange={(v) => { setContaSel(v); setExtSel(null); setBxSel(null); }}>
           <SelectTrigger className="w-72"><SelectValue placeholder="Conta" /></SelectTrigger>
           <SelectContent>{(contas.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.nome} · {c.banco}</SelectItem>)}</SelectContent>

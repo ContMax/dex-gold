@@ -21,7 +21,7 @@ export default function Compras() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Compras</h1>
+        <h1 className="titulo-pagina">Compras</h1>
         <Button asChild><Link to="/compras/nova">Nova compra</Link></Button>
       </div>
       <div className="rounded-md border bg-background">

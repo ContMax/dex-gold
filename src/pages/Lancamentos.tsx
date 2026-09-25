@@ -101,7 +101,7 @@ export default function Lancamentos() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Contas a pagar e a receber</h1>
+        <h1 className="titulo-pagina">Contas a pagar e a receber</h1>
         <div className="flex items-center gap-3">
           <Button variant="outline" asChild><Link to="/transferencias">Transferências</Link></Button>
           <Button onClick={() => setEditar("")} disabled={!entidadeId}>Novo lançamento</Button>

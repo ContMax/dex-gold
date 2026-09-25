@@ -10,8 +10,9 @@
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
+    /* Grafite da marca (#2A2E30, DESIGN.md): ação principal, item ativo, foco. */
+    --primary: 200 6.7% 17.6%;
+    --primary-foreground: 0 0% 100%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
@@ -22,7 +23,7 @@
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
+    --ring: 200 6.7% 17.6%;
     --radius: 0.5rem;
   }
 }
@@ -30,4 +31,16 @@
 @layer base {
   * { @apply border-border; }
   body { @apply bg-background text-foreground; }
+  ::selection { background-color: rgb(194 165 101 / 0.35); }
+  /* A Regra da Coluna Tabular (DESIGN.md): valor em tabela não dança de largura. */
+  table { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  /* Título de página: a voz da marca no miolo. Cormorant tem olho pequeno, por isso
+     2rem — em 1.5rem, o tamanho antigo em sans, ela lia menor que o título de cartão. */
+  .titulo-pagina {
+    @apply font-marca text-[2rem] font-semibold leading-[1.1] text-grafite;
+    text-wrap: balance;
+  }
 }
