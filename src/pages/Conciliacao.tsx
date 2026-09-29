@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SugestoesExtrato } from "@/components/SugestoesExtrato";
 
 type Extrato = Views<"vw_extrato_pendente">;
 type Baixa = Views<"vw_baixa_pendente">;
@@ -124,13 +125,13 @@ export default function Conciliacao() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-3">
         <h1 className="titulo-pagina">Conciliação bancária</h1>
         <Select value={contaId} onValueChange={(v) => { setContaSel(v); setExtSel(null); setBxSel(null); }}>
-          <SelectTrigger className="w-72"><SelectValue placeholder="Conta" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-72"><SelectValue placeholder="Conta" /></SelectTrigger>
           <SelectContent>{(contas.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.nome} · {c.banco}</SelectItem>)}</SelectContent>
         </Select>
-        <div className="ml-auto flex gap-2">
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
           <input ref={fileRef} type="file" accept=".ofx,.OFX" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importar.mutate(f); e.target.value = ""; }} />
           <Button variant="outline" disabled={!contaId || importar.isPending} onClick={() => fileRef.current?.click()}>Importar OFX</Button>
           <Button disabled={!contaId || automatico.isPending} onClick={() => automatico.mutate()}>Conciliar automático</Button>
@@ -150,17 +151,22 @@ export default function Conciliacao() {
         </CardContent>
       </Card>
 
-      <div className="flex items-center gap-3 rounded-md border bg-background p-3 text-sm">
+      {contaId && (extrato.data?.length ?? 0) > 0 && (
+        <SugestoesExtrato contaId={contaId} entidadeId={entidadeId} extrato={extrato.data ?? []} baixas={baixas.data ?? []}
+          onMudou={limpar} onIgnorar={setIgnorar} />
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 rounded-md border bg-background p-3 text-sm">
         <span className="text-muted-foreground">Manual: selecione uma linha do extrato e uma baixa.</span>
         <Button size="sm" className="ml-auto" disabled={!extSel || !bxSel || manual.isPending} onClick={() => manual.mutate()}>Conciliar selecionados</Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 md:grid-cols-2">
         <Coluna titulo={`Extrato pendente (${extrato.data?.length ?? 0})`}>
           {(extrato.data ?? []).map((e) => (
             <Linha key={e.extrato_item_id} ativo={extSel === e.extrato_item_id} onClick={() => setExtSel(extSel === e.extrato_item_id ? null : e.extrato_item_id)}>
               <span className="w-20 text-muted-foreground">{fmtData(e.data)}</span>
-              <span className="flex-1 truncate">{e.descricao} <span className="text-muted-foreground">{e.memo}</span></span>
+              <span className="min-w-0 flex-1 truncate">{e.descricao} <span className="text-muted-foreground">{e.memo}</span></span>
               <span className={cn("w-28 text-right font-medium", (e.valor ?? 0) < 0 ? "text-rose-700" : "text-emerald-700")}>{brl(e.valor)}</span>
               <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={(ev) => { ev.stopPropagation(); setIgnorar(e); }}>Ignorar</Button>
             </Linha>
@@ -170,7 +176,7 @@ export default function Conciliacao() {
           {(baixas.data ?? []).map((b) => (
             <Linha key={b.baixa_id} ativo={bxSel === b.baixa_id} onClick={() => setBxSel(bxSel === b.baixa_id ? null : b.baixa_id)}>
               <span className="w-20 text-muted-foreground">{fmtData(b.data)}</span>
-              <span className="flex-1 truncate">{b.descricao}</span>
+              <span className="min-w-0 flex-1 truncate">{b.descricao}</span>
               <span className={cn("w-28 text-right font-medium", b.natureza === "pagar" ? "text-rose-700" : "text-emerald-700")}>
                 {b.natureza === "pagar" ? "−" : "+"}{brl(b.valor)}
               </span>
@@ -195,7 +201,7 @@ export default function Conciliacao() {
 
 function Coluna({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-md border bg-background">
+    <div className="min-w-0 rounded-md border bg-background">
       <div className="border-b px-3 py-2 text-sm font-medium">{titulo}</div>
       <div className="max-h-[60vh] overflow-auto">{children}</div>
     </div>
