@@ -3623,6 +3623,15 @@ export type Database = {
         Returns: number
       }
       fn_exigir_operador: { Args: never; Returns: undefined }
+      fn_importar_venda_nfe: {
+        Args: {
+          p_cliente: Json
+          p_entidade: string
+          p_itens: Json
+          p_venda: Json
+        }
+        Returns: string
+      }
       fn_lacunas_nf: {
         Args: { p_competencia: string; p_entidade: string }
         Returns: {
