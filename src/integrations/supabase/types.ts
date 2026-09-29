@@ -12,31 +12,6 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.5"
   }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
   public: {
     Tables: {
       alerta: {
@@ -1210,6 +1185,7 @@ export type Database = {
           observacao: string | null
           razao_social: string | null
           regime: string | null
+          socio_majoritario_id: string | null
           telefone: string | null
           tipo: Database["public"]["Enums"]["tipo_entidade"]
           uf: string | null
@@ -1235,6 +1211,7 @@ export type Database = {
           observacao?: string | null
           razao_social?: string | null
           regime?: string | null
+          socio_majoritario_id?: string | null
           telefone?: string | null
           tipo: Database["public"]["Enums"]["tipo_entidade"]
           uf?: string | null
@@ -1260,12 +1237,42 @@ export type Database = {
           observacao?: string | null
           razao_social?: string | null
           regime?: string | null
+          socio_majoritario_id?: string | null
           telefone?: string | null
           tipo?: Database["public"]["Enums"]["tipo_entidade"]
           uf?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "entidade_socio_majoritario_id_fkey"
+            columns: ["socio_majoritario_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entidade_socio_majoritario_id_fkey"
+            columns: ["socio_majoritario_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "entidade_socio_majoritario_id_fkey"
+            columns: ["socio_majoritario_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "entidade_socio_majoritario_id_fkey"
+            columns: ["socio_majoritario_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+        ]
       }
       extrato_item: {
         Row: {
@@ -3551,6 +3558,57 @@ export type Database = {
         Returns: number
       }
       fn_avaliar_compra: { Args: { p_compra_id: string }; Returns: number }
+      fn_bling_consumir_estado: {
+        Args: { p_state: string }
+        Returns: {
+          chave: string
+          entidade_id: string
+          usuario_id: string
+          voltar_para: string
+        }[]
+      }
+      fn_bling_credenciais: {
+        Args: { p_entidade: string }
+        Returns: {
+          access_expira_em: string
+          access_token: string
+          chave: string
+          refresh_token: string
+        }[]
+      }
+      fn_bling_desconectar: {
+        Args: { p_entidade: string; p_motivo: string }
+        Returns: undefined
+      }
+      fn_bling_gravar_tokens: {
+        Args: {
+          p_access_token: string
+          p_entidade: string
+          p_escopo: string
+          p_expira_seg: number
+          p_refresh_token: string
+          p_usuario?: string
+        }
+        Returns: undefined
+      }
+      fn_bling_iniciar: {
+        Args: { p_entidade: string; p_usuario: string; p_voltar_para: string }
+        Returns: {
+          chave: string
+          state: string
+        }[]
+      }
+      fn_bling_situacao: {
+        Args: never
+        Returns: {
+          conectado: boolean
+          conectado_em: string
+          entidade_id: string
+          refresh_expira_em: string
+          renovado_em: string
+          ultimo_erro: string
+        }[]
+      }
       fn_brl: { Args: { v: number }; Returns: string }
       fn_cancelar_transferencia: {
         Args: { p_motivo: string; p_transferencia: string }
@@ -3765,9 +3823,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       forma_pagamento: [

@@ -420,3 +420,11 @@ enabled = true
 # declarative_schema_path = "./schemas"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# Integração Bling (9031). As duas validam o usuário no próprio código: o retorno
+# do OAuth chega do Bling sem JWT, e bling-notas usa a mesma validação por coerência.
+[functions.bling-autorizacao]
+verify_jwt = false
+
+[functions.bling-notas]
+verify_jwt = false

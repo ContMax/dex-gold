@@ -82,6 +82,13 @@ Vite 8 · React 19 · TypeScript · Tailwind **3** · shadcn/ui · Supabase (Pos
 Sem linter, sem Vitest, sem Edge Functions, sem exportação — tudo isso nasce na base e chega
 aqui pelo merge. **Não adicionar nenhum deles aqui.**
 
+**Exceção (29/09/2026): Edge Functions do Bling.** `supabase/functions/bling-autorizacao` e
+`bling-notas` vivem aqui porque só Dex Gold e L'Femme usam Bling — decisão do usuário. Um
+aplicativo **privado** por conta Bling; Client ID/Secret nos secrets `BLING_<chave>_CLIENT_ID` /
+`_CLIENT_SECRET` (chave = `integracao.bling_conexao.chave`: `DEXGOLD`, `LFEMME`); tokens no schema
+`integracao` (`9031`), que a API não expõe. Aplicativo só com escopo de **leitura** de notas.
+Deploy: `npx supabase functions deploy bling-autorizacao bling-notas --project-ref rjkbqfchdisrxtuqojfh`.
+
 ## Comandos
 
 ```bash
