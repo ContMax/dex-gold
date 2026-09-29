@@ -3563,6 +3563,10 @@ export type Database = {
         Returns: number
       }
       fn_avaliar_compra: { Args: { p_compra_id: string }; Returns: number }
+      fn_baixar_pelo_extrato: {
+        Args: { p_extrato: string; p_lancamentos: string[] }
+        Returns: number
+      }
       fn_bling_consumir_estado: {
         Args: { p_state: string }
         Returns: {
@@ -3623,11 +3627,25 @@ export type Database = {
         Args: { p_conta: string; p_tolerancia_dias?: number }
         Returns: number
       }
+      fn_conciliar_extrato: {
+        Args: { p_baixas: string[]; p_extrato: string }
+        Returns: number
+      }
       fn_cotacao: {
         Args: { p_data: string; p_metal: Database["public"]["Enums"]["metal"] }
         Returns: number
       }
       fn_exigir_operador: { Args: never; Returns: undefined }
+      fn_extrato_para_conciliar: {
+        Args: { p_extrato: string }
+        Returns: {
+          conta_id: string
+          data: string
+          entidade_id: string
+          natureza: Database["public"]["Enums"]["natureza_lancamento"]
+          valor: number
+        }[]
+      }
       fn_importar_venda_nfe: {
         Args: {
           p_cliente: Json
@@ -3696,6 +3714,17 @@ export type Database = {
         }[]
       }
       fn_promover_admins_iniciais: { Args: never; Returns: number }
+      fn_sugestoes_extrato: {
+        Args: { p_conta: string }
+        Returns: {
+          candidatos: number
+          confianca: string
+          descricao: string
+          extrato_item_id: string
+          ids: string[]
+          tipo: string
+        }[]
+      }
       fn_transferir: {
         Args: {
           p_conta_destino: string
