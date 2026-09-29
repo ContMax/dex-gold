@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
+import { usePeriodo } from "@/hooks/usePeriodo";
+import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { brl, cpf, data as fmtData, num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,11 +14,20 @@ type Compra = Views<"vw_compra">;
 
 export default function Compras() {
   const { entidadeId } = useEntidade();
+  const { de, ate, frase } = usePeriodo();
   const compras = useQuery({
-    queryKey: ["compras", entidadeId],
+    queryKey: ["compras", entidadeId, de, ate],
     enabled: !!entidadeId,
-    queryFn: () => fetchAll<Compra>((f, t) => supabase.from("vw_compra").select("*").eq("entidade_id", entidadeId).order("data", { ascending: false }).order("id").range(f, t)),
+    queryFn: () => fetchAll<Compra>((f, t) => {
+      let q = supabase.from("vw_compra").select("*").eq("entidade_id", entidadeId);
+      if (de && ate) q = q.gte("data", de).lte("data", ate);
+      return q.order("data", { ascending: false }).order("id").range(f, t);
+    }),
   });
+  // Totais do período sem as canceladas: é o que de fato foi comprado.
+  const validas = (compras.data ?? []).filter((c) => c.situacao !== "cancelada");
+  const totalValor = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
+  const totalPeso = validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0);
 
   return (
     <div className="space-y-4">
@@ -26,6 +37,15 @@ export default function Compras() {
           <Button variant="outline" asChild><Link to="/compras/importar">Importar NF-e</Link></Button>
           <Button asChild><Link to="/compras/nova">Nova compra</Link></Button>
         </div>
+      </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <FiltroPeriodo />
+        {compras.isSuccess && (
+          <div className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
+            <b className="text-foreground">{validas.length}</b> {validas.length === 1 ? "compra" : "compras"} · <b className="text-foreground">{brl(totalValor)}</b>
+            {totalPeso > 0 && <> · {num(totalPeso, 1)} g</>}
+          </div>
+        )}
       </div>
       <div className="rounded-md border bg-background">
         <Table>
@@ -44,7 +64,7 @@ export default function Compras() {
           <TableBody>
             {compras.isLoading && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
             {!compras.isLoading && (compras.data ?? []).length === 0 && (
-              <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">Nenhuma compra nesta empresa.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">Nenhuma compra desta empresa {frase}.</TableCell></TableRow>
             )}
             {(compras.data ?? []).map((c) => (
               <TableRow key={c.id}>

@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
+import { usePeriodo } from "@/hooks/usePeriodo";
+import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { invalidarFinanceiro } from "@/lib/queryClient";
 import { brl, data as fmtData, documento } from "@/lib/format";
 import { rotuloForma } from "@/lib/venda";
@@ -22,11 +24,18 @@ export default function Vendas() {
   const [cancelando, setCancelando] = useState<Venda | null>(null);
   const [motivo, setMotivo] = useState("");
 
+  const { de, ate, frase } = usePeriodo();
   const vendas = useQuery({
-    queryKey: ["vendas", entidadeId],
+    queryKey: ["vendas", entidadeId, de, ate],
     enabled: !!entidadeId,
-    queryFn: () => fetchAll<Venda>((f, t) => supabase.from("vw_venda_balcao").select("*").eq("entidade_id", entidadeId).order("data", { ascending: false }).order("id").range(f, t)),
+    queryFn: () => fetchAll<Venda>((f, t) => {
+      let q = supabase.from("vw_venda_balcao").select("*").eq("entidade_id", entidadeId);
+      if (de && ate) q = q.gte("data", de).lte("data", ate);
+      return q.order("data", { ascending: false }).order("id").range(f, t);
+    }),
   });
+  const validas = (vendas.data ?? []).filter((v) => v.situacao !== "cancelada");
+  const totalVendas = validas.reduce((s, v) => s + (v.total ?? 0), 0);
 
   // Cancelar é mudança de situação com motivo; o trigger cancela o título e tira
   // a baixa automática. Se houver conciliação ou baixa manual, a recusa dele vai
@@ -59,6 +68,14 @@ export default function Vendas() {
       <p className="text-sm text-muted-foreground">
         Venda da loja ao cliente — peça, item ou serviço. Cada venda confirmada vira um título a receber: à vista já nasce quitado, a prazo fica em aberto até o vencimento.
       </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <FiltroPeriodo />
+        {vendas.isSuccess && (
+          <div className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
+            <b className="text-foreground">{validas.length}</b> {validas.length === 1 ? "venda" : "vendas"} · <b className="text-foreground">{brl(totalVendas)}</b>
+          </div>
+        )}
+      </div>
       <div className="rounded-md border bg-background">
         <Table>
           <TableHeader>
@@ -77,7 +94,7 @@ export default function Vendas() {
           <TableBody>
             {vendas.isLoading && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
             {!vendas.isLoading && (vendas.data ?? []).length === 0 && (
-              <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Nenhuma venda registrada.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Nenhuma venda desta empresa {frase}.</TableCell></TableRow>
             )}
             {(vendas.data ?? []).map((v) => (
               <TableRow key={v.id}>
