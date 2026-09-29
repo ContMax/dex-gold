@@ -1,0 +1,19 @@
+# SPA na Hostinger: o portal só tem o index.html; /cadastros, /compras etc. são
+# rotas do React. Sem isto, abrir uma rota direto (F5, link, volta do Bling)
+# dá 404 do Apache. Arquivo e pasta que existem são servidos como estão.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /index.html [L]
+</IfModule>
+
+# O index.html nunca fica em cache: é ele que aponta para os assets do build novo
+# (que têm hash no nome). Sem isto, um deploy novo pode demorar a aparecer.
+<IfModule mod_headers.c>
+  <FilesMatch "^index\.html$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>
