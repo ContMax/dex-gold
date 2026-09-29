@@ -1,7 +1,7 @@
 // Check mínimo do leitor de NF-e: node --experimental-strip-types scripts/check-nfe.ts
 // Dados sintéticos: CNPJ, CPF e nomes fictícios. Nota real de cliente não entra no repo.
 import assert from "node:assert/strict";
-import { formaRecebimentoDoTPag, lerXmlNfe, parseDanfe, parseNfeXml, pesoEmGramas, validarChave } from "../src/lib/nfe.ts";
+import { formaRecebimentoDoTPag, lerXmlNfe, rotuloTPag, parseDanfe, parseNfeXml, pesoEmGramas, validarChave } from "../src/lib/nfe.ts";
 
 const CHAVE = "43260811222333000181550010000001231123456781";
 
@@ -72,6 +72,21 @@ assert.deepEqual(venda.parcelas, [{ vencimento: "2026-10-15", valor: 1875 }, { v
 assert.equal(formaRecebimentoDoTPag(venda.tPags), "boleto");
 assert.equal(formaRecebimentoDoTPag(["99"]), "outro");
 assert.deepEqual(venda.avisos, []); // item em UN não é aviso na venda
+
+assert.equal(rotuloTPag("99"), "99 – Outros");
+assert.equal(rotuloTPag("17"), "17 – PIX");
+
+// Complementar de valor (acerto da refinaria): item simbólico em KG, com valor
+const compl = lerXmlNfe(`<nfeProc><NFe><infNFe Id="NFe${CHAVE}" versao="4.00">
+<ide><nNF>78</nNF><dhEmi>2026-09-14T09:00:00-03:00</dhEmi><tpNF>1</tpNF><finNFe>2</finNFe></ide>
+<emit><CNPJ>11222333000181</CNPJ></emit><dest><CNPJ>99888777000166</CNPJ><xNome>Refinaria Teste</xNome></dest>
+<det nItem="1"><prod><xProd>JOIAS DIVERSAS</xProd><uCom>KG</uCom><qCom>0.0001</qCom><vUnCom>55772200.00</vUnCom><vProd>5577.22</vProd></prod></det>
+<total><ICMSTot><vProd>5577.22</vProd><vNF>5577.22</vNF></ICMSTot></total>
+<pag><detPag><tPag>99</tPag><vPag>5577.22</vPag></detPag></pag>
+</infNFe></NFe></nfeProc>`);
+assert.equal(compl.finalidade, "2");
+assert.equal(compl.itens[0].valorTotal, 5577.22);
+assert.deepEqual(compl.tPags, ["99"]);
 
 assert.throws(() => parseNfeXml("<html></html>"), /infNFe/);
 

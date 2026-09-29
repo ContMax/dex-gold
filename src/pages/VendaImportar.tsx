@@ -5,12 +5,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEntidade } from "@/hooks/useEntidade";
 import { invalidarFinanceiro, queryClient } from "@/lib/queryClient";
 import { mensagemErro } from "@/lib/erros";
-import { formaRecebimentoDoTPag, lerXmlNfe, type NotaLida } from "@/lib/nfe";
+import { addDays, format, parseISO } from "date-fns";
+import { formaRecebimentoDoTPag, lerXmlNfe, rotuloTPag, type NotaLida } from "@/lib/nfe";
+import { ehRefinaria, PRAZO_REFINARIA_DIAS, REFINARIAS } from "@/client/refinaria";
 import { FORMAS_RECEBIMENTO, type FormaRecebimento } from "@/lib/venda";
 import { brl, cnpj as fmtCnpj, data as fmtData, documento as fmtDocumento } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BuscarNoBling, type NotaBaixada } from "@/client/BuscarNoBling";
@@ -29,6 +32,8 @@ type Linha = {
   nota: NotaLida | null;
   erroLeitura: string | null;
   forma: FormaRecebimento;
+  aPrazo: boolean;
+  vencimento: string | null; // aaaa-mm-dd, só a prazo
   marcada: boolean;
   resultado: Resultado | null;
 };
@@ -86,17 +91,33 @@ export default function VendaImportar() {
       const outra = entidades.find((e) => e.documento === n.emitCnpj);
       return { pronta: false, rotulo: "Outra empresa", detalhe: outra ? `Emitida por ${outra.nome}: troque a empresa no seletor.` : `Emitente ${fmtCnpj(n.emitCnpj)} não é esta empresa.` };
     }
-    if (n.finalidade && n.finalidade !== "1") return { pronta: false, rotulo: "Não é venda", detalhe: `Nota ${FINALIDADE[n.finalidade] ?? `de finalidade ${n.finalidade}`}.` };
+    // Complementar de valor (o acerto da refinaria depois do teor) é receita; a só de imposto não.
+    if (n.finalidade === "2" && !n.itens.some((i) => i.valorTotal > 0)) {
+      return { pronta: false, rotulo: "Não é venda", detalhe: "Nota complementar só de imposto: sem valor de produto." };
+    }
+    if (n.finalidade && n.finalidade !== "1" && n.finalidade !== "2") return { pronta: false, rotulo: "Não é venda", detalhe: `Nota ${FINALIDADE[n.finalidade] ?? `de finalidade ${n.finalidade}`}.` };
     if (!m.itens.length) return { pronta: false, rotulo: "Sem itens" };
     if (!n.valor || n.valor <= 0) return { pronta: false, rotulo: "Sem valor" };
     if (!n.dataEmissao) return { pronta: false, rotulo: "Sem data de emissão" };
+    if (l.aPrazo && (!l.vencimento || l.vencimento < n.dataEmissao)) return { pronta: false, rotulo: "Vencimento antes da emissão", detalhe: "Ajuste a data em Condição." };
     if (Math.abs(m.total - n.valor) > 0.01) return { pronta: false, rotulo: "Valor não fecha", detalhe: `Itens − desconto + acréscimos dão ${brl(m.total)}; a nota diz ${brl(n.valor)}.` };
     return { pronta: true, rotulo: "Pronta" };
   }
 
-  const novaLinha = (id: string, arquivo: string, nota: NotaLida | null, erroLeitura: string | null): Linha => ({
-    id, arquivo, nota, erroLeitura, forma: nota ? formaRecebimentoDoTPag(nota.tPags) : "pix", marcada: true, resultado: null,
-  });
+  function novaLinha(id: string, arquivo: string, nota: NotaLida | null, erroLeitura: string | null): Linha {
+    const base = { id, arquivo, nota, erroLeitura, marcada: true, resultado: null };
+    if (!nota) return { ...base, forma: "pix", aPrazo: false, vencimento: null };
+    const m = mapear(nota);
+    let forma: FormaRecebimento = formaRecebimentoDoTPag(nota.tPags);
+    let { aPrazo, vencimento } = m;
+    // Refinaria: a nota não diz como nem quando ela paga; o padrão é TED em 30 dias.
+    if (ehRefinaria(nota.destDocumento) && !aPrazo && nota.dataEmissao) {
+      aPrazo = true;
+      vencimento = format(addDays(parseISO(nota.dataEmissao), PRAZO_REFINARIA_DIAS), "yyyy-MM-dd");
+      if (forma === "outro") forma = "ted";
+    }
+    return { ...base, forma, aPrazo, vencimento };
+  }
 
   async function chavesJaImportadas(chaves: string[]) {
     if (!chaves.length) return new Set<string>();
@@ -161,8 +182,9 @@ export default function VendaImportar() {
         ? { documento: n.destDocumento, nome: n.destNome, cep: e.cep, logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf }
         : null,
       p_venda: {
-        data: n.dataEmissao, forma_recebimento: l.forma, a_prazo: m.aPrazo, vencimento: m.vencimento,
-        desconto: n.desconto, nf_saida: n.numero, nf_saida_chave: n.chave, observacao: `Importada da NF-e nº ${n.numero}`,
+        data: n.dataEmissao, forma_recebimento: l.forma, a_prazo: l.aPrazo, vencimento: l.aPrazo ? l.vencimento : null,
+        desconto: n.desconto, nf_saida: n.numero, nf_saida_chave: n.chave,
+        observacao: `Importada da NF-e ${n.finalidade === "2" ? "complementar " : ""}nº ${n.numero}`,
       },
       p_itens: m.itens,
     });
@@ -265,7 +287,12 @@ export default function VendaImportar() {
                 {avaliadas.map(({ l, m, s }) => {
                   const n = l.nota;
                   const r = l.resultado;
-                  const avisos = [...(n?.avisos ?? []), ...(m?.avisos ?? [])];
+                  const avisos = [
+                    ...(n?.finalidade === "2" && s.pronta ? ["Nota complementar de valor."] : []),
+                    ...(n && ehRefinaria(n.destDocumento) ? [`Refinaria (${REFINARIAS[n.destDocumento!]}): padrão TED a prazo em ${PRAZO_REFINARIA_DIAS} dias.`] : []),
+                    ...(n?.avisos ?? []),
+                    ...(m?.avisos ?? []),
+                  ];
                   return (
                     <TableRow key={l.id} className={cn(!s.pronta && !r && "text-muted-foreground")}>
                       <TableCell>
@@ -286,8 +313,25 @@ export default function VendaImportar() {
                           {m?.itens.length ? `${m.itens.length} · ${m.itens.map((i) => i.descricao).join(" · ")}` : "—"}
                         </div>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-xs">
-                        {m ? (m.aPrazo ? `A prazo · ${fmtData(m.vencimento)}` : "À vista") : "—"}
+                      <TableCell className="text-xs">
+                        {n ? (
+                          <div className="flex flex-col gap-1">
+                            <Select value={l.aPrazo ? "prazo" : "vista"} disabled={!!r || importando}
+                              onValueChange={(v) => mudar(l.id, v === "prazo"
+                                ? { aPrazo: true, vencimento: l.vencimento ?? (n.dataEmissao ? format(addDays(parseISO(n.dataEmissao), PRAZO_REFINARIA_DIAS), "yyyy-MM-dd") : null) }
+                                : { aPrazo: false })}>
+                              <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="vista">À vista</SelectItem>
+                                <SelectItem value="prazo">A prazo</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {l.aPrazo && (
+                              <Input type="date" aria-label="Vencimento" className="h-8 w-36" value={l.vencimento ?? ""} min={n.dataEmissao ?? undefined}
+                                disabled={!!r || importando} onChange={(e) => mudar(l.id, { vencimento: e.target.value || null })} />
+                            )}
+                          </div>
+                        ) : "—"}
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{n?.valor != null ? brl(n.valor) : "—"}</TableCell>
                       <TableCell>
@@ -295,6 +339,11 @@ export default function VendaImportar() {
                           <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
                           <SelectContent>{FORMAS_RECEBIMENTO.map((f) => <SelectItem key={f.valor} value={f.valor}>{f.rotulo}</SelectItem>)}</SelectContent>
                         </Select>
+                        {n && (
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {n.tPags.length ? `Nota: ${n.tPags.map(rotuloTPag).join(", ")}` : "Nota sem meio de pagamento"}
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell className="min-w-56 text-xs">
                         {r ? (

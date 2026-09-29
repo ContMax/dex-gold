@@ -98,6 +98,16 @@ export function formaRecebimentoDoTPag(codigos: string[]): FormaRecebimentoNota 
   return "outro";
 }
 
+const TPAG: Record<string, string> = {
+  "01": "Dinheiro", "02": "Cheque", "03": "Cartão de crédito", "04": "Cartão de débito", "05": "Crédito loja",
+  "10": "Vale-alimentação", "11": "Vale-refeição", "12": "Vale-presente", "13": "Vale-combustível",
+  "15": "Boleto", "16": "Depósito", "17": "PIX", "18": "Transferência", "19": "Fidelidade",
+  "90": "Sem pagamento", "99": "Outros",
+};
+
+/** "99 – Outros": o meio de pagamento como a nota o declara (leiaute da NF-e). */
+export const rotuloTPag = (codigo: string) => `${codigo} – ${TPAG[codigo] ?? "Desconhecido"}`;
+
 const arred2 = (n: number) => Math.round(n * 100) / 100;
 const num = (v: string | null) => (v == null || v === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
 
