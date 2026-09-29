@@ -103,10 +103,21 @@ saídas + contas abertas = saldo no fim, com o fim nunca depois de hoje, pela me
 datados pela compra que os gerou. A própria migration confere que a ponte fecha e que "tudo"
 bate com a `vw_saldo_conta`.
 
+**Baixar pelo extrato — conciliação N:1 (`9034`).** Revisita o "1-para-1": a validação de
+29/09/2026 no banco (agosto, Dex Gold) mostrou que a refinaria paga várias notas numa TED só
+(nenhuma das 37 entradas fechava com um título; 4 fecham com uma combinação única, 71% do
+valor) e que as saídas das compras já têm baixa, mas empatam no valor. Uma linha do extrato
+agora concilia com várias baixas — a baixa segue conciliando uma vez só — e a soma tem de
+fechar com a linha, conferida no commit por um constraint trigger adiado.
+`fn_sugestoes_extrato(conta)` propõe o que cada linha é (baixa já lançada, ranqueada por nome
+no extrato e data; ou 1 a 3 títulos em aberto que somam o valor), com "certa" ou "provável";
+`fn_baixar_pelo_extrato` e `fn_conciliar_extrato` gravam o que a operadora aceitou, numa
+transação. Nada é baixado sem clique.
+
 **Guardas que evitam saldo errado:**
 
 - Baixa não pode exceder o saldo do lançamento (duplo clique na tela de quitação).
-- Conciliação é 1-para-1, e confere conta, valor e sinal antes de aceitar.
+- Conciliação confere conta e sinal por baixa, e a soma das baixas com a linha do extrato (N:1 desde a `9034`).
 - FITID único por conta: o OFX pode ser reimportado todo dia sem medo.
 - Conciliação automática só casa o inequívoco — mesma conta, mesmo valor, data
   dentro da tolerância e **um único** candidato dos dois lados. Com dois
