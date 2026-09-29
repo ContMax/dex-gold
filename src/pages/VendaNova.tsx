@@ -39,8 +39,6 @@ export default function VendaNova() {
   const [aPrazo, setAPrazo] = useState(false);
   const [vencimento, setVencimento] = useState("");
   const [contaId, setContaId] = useState("");
-  const [nf, setNf] = useState("");
-  const [nfChave, setNfChave] = useState("");
   const [observacao, setObservacao] = useState("");
 
   // Estado do fluxo rascunho → confirmada. Se a confirmação falhar, o rascunho
@@ -72,8 +70,7 @@ export default function VendaNova() {
 
   const itensOk = itens.length > 0 && itens.every(itemValido);
   const prazoOk = !aPrazo || (!!vencimento && vencimento >= data);
-  const chaveOk = nfChave === "" || nfChave.length === 44;
-  const valido = !!entidadeId && itensOk && total > 0 && descontoNum >= 0 && prazoOk && chaveOk && !!data;
+  const valido = !!entidadeId && itensOk && total > 0 && descontoNum >= 0 && prazoOk && !!data;
 
   const salvar = useMutation({
     mutationFn: async () => {
@@ -88,8 +85,6 @@ export default function VendaNova() {
           vencimento: aPrazo ? vencimento : null,
           conta_id: aPrazo ? null : contaEfetiva || null,
           desconto: descontoNum,
-          nf_saida: nf || null,
-          nf_saida_chave: nfChave || null,
           observacao: observacao.trim() || null,
           criado_por: userId,
         }).select("id").single();
@@ -206,12 +201,6 @@ export default function VendaNova() {
                 {contas.data && contas.data.length === 0 && <p className="text-xs text-amber-700">Sem conta ativa: o título nasce em aberto para baixar depois.</p>}
               </div>
             )}
-            <div className="space-y-1"><Label>NF de saída</Label><Input value={nf} onChange={(e) => setNf(e.target.value.replace(/\D/g, ""))} placeholder="opcional" disabled={travado} /></div>
-            <div className="space-y-1">
-              <Label>Chave da NF</Label>
-              <Input value={nfChave} onChange={(e) => setNfChave(e.target.value.replace(/\D/g, "").slice(0, 44))} placeholder="44 dígitos" disabled={travado} />
-              {!chaveOk && <p className="text-xs text-rose-700">{nfChave.length}/44 dígitos.</p>}
-            </div>
             <div className="col-span-4 space-y-1"><Label>Observação</Label><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} disabled={travado} /></div>
           </CardContent>
         </Card>

@@ -269,6 +269,12 @@ function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | n
               <SelectTrigger><SelectValue placeholder="Conta" /></SelectTrigger>
               <SelectContent>{(contas.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.nome} · {c.banco}</SelectItem>)}</SelectContent>
             </Select>
+            {contas.data && contas.data.length === 0 && (
+              <p className="text-xs text-amber-700">
+                Nenhuma conta bancária ativa nesta empresa — sem ela não há de onde baixar.{" "}
+                <Link to="/cadastros" className="underline">Cadastre em Cadastros › Contas</Link>.
+              </p>
+            )}
           </div>
           <div className="space-y-1"><Label>Data</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
           <div className="space-y-1"><Label>Valor</Label><Input type="number" step="0.01" min="0.01" value={valor} onChange={(e) => setValor(e.target.value)} /></div>
