@@ -14,12 +14,20 @@ const dataOfx = (v: string | null) => (v && v.length >= 8 ? `${v.slice(0, 4)}-${
 
 export function parseOfx(texto: string): OfxExtrato {
   const transacoes: OfxTransacao[] = [];
+  // O Itaú monta o FITID com data + valor: dois pagamentos iguais no mesmo dia
+  // saem com o mesmo FITID, e o índice (conta_id, fitid) descartaria o segundo.
+  // A repetição ganha sufixo pela ordem no arquivo (#2, #3), o que mantém a
+  // reimportação do mesmo arquivo sem duplicar.
+  const vistos = new Map<string, number>();
   for (const m of texto.matchAll(/<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi)) {
     const b = m[1];
-    const fitid = tag(b, "FITID");
+    const fitidOriginal = tag(b, "FITID");
     const data = dataOfx(tag(b, "DTPOSTED"));
     const valor = Number((tag(b, "TRNAMT") ?? "").replace(",", "."));
-    if (!fitid || !data || Number.isNaN(valor)) continue;
+    if (!fitidOriginal || !data || Number.isNaN(valor)) continue;
+    const ocorrencia = (vistos.get(fitidOriginal) ?? 0) + 1;
+    vistos.set(fitidOriginal, ocorrencia);
+    const fitid = ocorrencia === 1 ? fitidOriginal : `${fitidOriginal}#${ocorrencia}`;
     transacoes.push({ fitid, data, valor, descricao: tag(b, "NAME"), memo: tag(b, "MEMO") });
   }
   return { periodoIni: dataOfx(tag(texto, "DTSTART")), periodoFim: dataOfx(tag(texto, "DTEND")), transacoes };
