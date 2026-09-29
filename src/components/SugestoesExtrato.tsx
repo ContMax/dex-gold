@@ -33,10 +33,13 @@ async function aceitar(extratoId: string, tipo: string, ids: string[]) {
   if (error) throw new Error(mensagemErro(error));
 }
 
-export function SugestoesExtrato({ contaId, entidadeId, extrato, baixas, onMudou, onIgnorar }: {
+// `extrato` já vem cortado pelo período da tela; `totalPendentes` (a conta inteira) é o
+// que decide quando refazer as sugestões — trocar o período só filtra o que se vê.
+export function SugestoesExtrato({ contaId, entidadeId, extrato, totalPendentes, baixas, onMudou, onIgnorar }: {
   contaId: string;
   entidadeId: string;
   extrato: Extrato[];
+  totalPendentes: number;
   baixas: Baixa[];
   onMudou: () => void;
   onIgnorar: (e: Extrato) => void;
@@ -48,7 +51,7 @@ export function SugestoesExtrato({ contaId, entidadeId, extrato, baixas, onMudou
   const [escolher, setEscolher] = useState<Extrato | null>(null);
 
   const sugestoes = useQuery({
-    queryKey: ["conciliacao", "sugestoes", contaId, extrato.length, baixas.length],
+    queryKey: ["conciliacao", "sugestoes", contaId, totalPendentes, baixas.length],
     enabled: !!contaId,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("fn_sugestoes_extrato", { p_conta: contaId });
