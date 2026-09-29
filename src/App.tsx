@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import { queryClient } from "@/lib/queryClient";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { EntidadeProvider } from "@/hooks/useEntidade";
+import { PeriodoProvider } from "@/hooks/usePeriodo";
 import Layout from "@/components/Layout";
 import Login from "@/pages/Login";
 import Painel from "@/pages/Painel";
@@ -25,7 +26,9 @@ function Protegido() {
   if (!session) return <Login />;
   return (
     <EntidadeProvider>
-      <Layout />
+      <PeriodoProvider>
+        <Layout />
+      </PeriodoProvider>
     </EntidadeProvider>
   );
 }

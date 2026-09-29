@@ -4,6 +4,9 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { toast } from "sonner";
 import { supabase, type Tables } from "@/integrations/supabase/client";
 import { useEntidade } from "@/hooks/useEntidade";
+import { usePeriodo } from "@/hooks/usePeriodo";
+import { fetchAll } from "@/lib/fetchAll";
+import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { useAuth } from "@/hooks/useAuth";
 import { invalidarFinanceiro } from "@/lib/queryClient";
 import { brl, data as fmtData, num } from "@/lib/format";
@@ -28,6 +31,7 @@ function Kpi({ titulo, valor, sub, destaque }: { titulo: string; valor: string; 
 export default function Painel() {
   const { entidadeId } = useEntidade();
   const { userId } = useAuth();
+  const { de, ate, rotulo } = usePeriodo();
   const [alerta, setAlerta] = useState<Tables<"alerta"> | null>(null);
   const [tratativa, setTratativa] = useState("");
 
@@ -38,6 +42,31 @@ export default function Painel() {
       const { data, error } = await supabase.from("vw_painel_financeiro").select("*").eq("entidade_id", entidadeId).maybeSingle();
       if (error) throw error;
       return data;
+    },
+  });
+
+  // O que aconteceu no período escolhido. Canceladas não contam; transferência e
+  // aporte/retirada de sócio (categoria não operacional) não são recebimento nem pagamento.
+  const movimento = useQuery({
+    queryKey: ["painel", "periodo", entidadeId, de, ate],
+    enabled: !!entidadeId,
+    queryFn: async () => {
+      const noPeriodo = <Q extends { gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q }>(q: Q) => (de && ate ? q.gte("data", de).lte("data", ate) : q);
+      const [compras, vendas, fluxo] = await Promise.all([
+        fetchAll((f, t) => noPeriodo(supabase.from("vw_compra").select("id, valor_pago, peso_bruto_g").eq("entidade_id", entidadeId).neq("situacao", "cancelada")).order("id").range(f, t)),
+        fetchAll((f, t) => noPeriodo(supabase.from("vw_venda_balcao").select("id, total").eq("entidade_id", entidadeId).neq("situacao", "cancelada")).order("id").range(f, t)),
+        fetchAll((f, t) => noPeriodo(supabase.from("vw_fluxo_caixa").select("data, natureza, valor").eq("entidade_id", entidadeId).eq("tipo", "realizado").or("operacional.is.null,operacional.eq.true")).order("data").order("natureza").range(f, t)),
+      ]);
+      const soma = <T,>(xs: T[], f: (x: T) => number | null | undefined) => xs.reduce((a, x) => a + (f(x) ?? 0), 0);
+      return {
+        compras: compras.length,
+        comprasValor: soma(compras, (c) => c.valor_pago),
+        comprasPeso: soma(compras, (c) => c.peso_bruto_g),
+        vendas: vendas.length,
+        vendasValor: soma(vendas, (v) => v.total),
+        recebido: soma(fluxo.filter((x) => x.natureza === "receber"), (x) => x.valor),
+        pago: -soma(fluxo.filter((x) => x.natureza === "pagar"), (x) => x.valor),
+      };
     },
   });
 
@@ -97,13 +126,34 @@ export default function Painel() {
   });
 
   const p = painel.data;
+  const m = movimento.data;
   const c = capital.data;
   const serie = (projecao.data ?? []).map((d) => ({ dia: fmtData(d.data).slice(0, 5), saldo: d.saldo_projetado }));
 
   return (
     <div className="space-y-6">
-      <h1 className="titulo-pagina">Painel — {p?.entidade_nome ?? "…"}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="titulo-pagina">Painel — {p?.entidade_nome ?? "…"}</h1>
+        <FiltroPeriodo />
+      </div>
 
+      <section className="space-y-3" aria-labelledby="painel-periodo">
+        <h2 id="painel-periodo" className="text-lg font-semibold">No período · {rotulo}</h2>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <Kpi titulo="Compras" valor={m ? brl(m.comprasValor) : "…"}
+            sub={m ? `${num(m.compras, 0)} ${m.compras === 1 ? "compra" : "compras"}${m.comprasPeso > 0 ? ` · ${num(m.comprasPeso, 1)} g` : ""}` : undefined} />
+          <Kpi titulo="Vendas" valor={m ? brl(m.vendasValor) : "…"} sub={m ? `${num(m.vendas, 0)} ${m.vendas === 1 ? "venda" : "vendas"}` : undefined} />
+          <Kpi titulo="Recebido" valor={m ? brl(m.recebido) : "…"} sub="baixas a receber no período" />
+          <Kpi titulo="Pago" valor={m ? brl(m.pago) : "…"} sub="baixas a pagar no período" />
+        </div>
+        {movimento.isError && <p className="text-sm text-destructive">{(movimento.error as Error).message}</p>}
+      </section>
+
+      <section className="space-y-3" aria-labelledby="painel-hoje">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2 id="painel-hoje" className="text-lg font-semibold">Hoje</h2>
+          <span className="text-xs text-muted-foreground">Situação atual: não muda com o período.</span>
+        </div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Kpi titulo="Saldo de hoje" valor={brl(p?.saldo_hoje)} sub="saldo inicial + baixas, todas as contas" />
         <Kpi titulo="A pagar em aberto" valor={brl(p?.a_pagar_aberto)} sub={`vence em 7 dias: ${brl(p?.a_pagar_7_dias)}`} />
@@ -113,6 +163,7 @@ export default function Painel() {
         <Kpi titulo="Alertas de bloqueio" valor={num(p?.alertas_bloqueio, 0)} destaque={(p?.alertas_bloqueio ?? 0) > 0} />
         <Kpi titulo="Alertas de aviso" valor={num(p?.alertas_aviso, 0)} />
       </div>
+      </section>
 
       <Card>
         <CardHeader>
