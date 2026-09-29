@@ -52,3 +52,4 @@ sido mexido.
 
 Regra prática: **se um patch sobreviveu a três merges, ele provavelmente devia ser uma costura
 na base.** Nesse caso, abra a discussão no repo base em vez de reaplicá-lo pela quarta vez.
+| `src/lib/ofx.ts` e `scripts/check-ofx.ts` | FITID repetido no mesmo arquivo ganha sufixo `#2`, `#3` pela ordem. O Itaú monta o FITID com data + valor, e o índice `(conta_id, fitid)` descartava em silêncio o segundo pagamento igual no mesmo dia — no extrato de agosto/2026 da Dex Gold, 5 de 144 movimentos (R$ 97.580 a menos). **Corrigir também na base.** | 2026-09-29 | Sim, até a base receber a correção |
