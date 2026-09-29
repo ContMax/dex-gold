@@ -7,7 +7,8 @@ import { useEntidade } from "@/hooks/useEntidade";
 import { useAuth } from "@/hooks/useAuth";
 import { invalidarFinanceiro } from "@/lib/queryClient";
 import { mensagemErro } from "@/lib/erros";
-import { lerNotaFiscal, type NotaLida } from "@/lib/nfe";
+import { lerNotaFiscal, lerXmlNfe, type NotaLida } from "@/lib/nfe";
+import { BuscarNoBling, type NotaBaixada } from "@/client/BuscarNoBling";
 import { brl, cnpj as fmtCnpj, cpf as fmtCpf, data as fmtData, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,10 @@ export default function CompraImportar() {
     return { pronta: true, rotulo: "Pronta" };
   }
 
+  const novaLinha = (id: string, arquivo: string, nota: NotaLida | null, erroLeitura: string | null): Linha => ({
+    id, arquivo, nota, erroLeitura, forma: nota?.formaPagamento ?? "pix", marcada: true, resultado: null, justificativa: "",
+  });
+
   async function adicionarArquivos(lista: FileList | File[]) {
     const arquivos = Array.from(lista).filter((f) => /\.(xml|pdf)$/i.test(f.name));
     if (!arquivos.length) {
@@ -78,39 +83,60 @@ export default function CompraImportar() {
       return;
     }
     setLendo(true);
-    try {
-      const novas: Linha[] = [];
-      for (const [i, f] of arquivos.entries()) {
-        let nota: NotaLida | null = null;
-        let erroLeitura: string | null = null;
-        try {
-          nota = await lerNotaFiscal(f);
-        } catch (e) {
-          erroLeitura = e instanceof Error ? e.message : String(e);
-        }
-        novas.push({
-          id: `${Date.now()}-${i}-${f.name}`, arquivo: f.name, nota, erroLeitura,
-          forma: nota?.formaPagamento ?? "pix", marcada: true, resultado: null, justificativa: "",
-        });
+    const novas: Linha[] = [];
+    for (const [i, f] of arquivos.entries()) {
+      try {
+        novas.push(novaLinha(`${Date.now()}-${i}-${f.name}`, f.name, await lerNotaFiscal(f), null));
+      } catch (e) {
+        novas.push(novaLinha(`${Date.now()}-${i}-${f.name}`, f.name, null, e instanceof Error ? e.message : String(e)));
       }
-      const todas = [...linhas.filter((l) => !l.resultado), ...novas];
+    }
+    await adicionarLinhas(novas);
+    setLendo(false);
+  }
 
-      // Uma consulta para as chaves e outra para os CPFs do lote inteiro.
-      const chaves = todas.map((l) => l.nota?.chave).filter((c): c is string => !!c);
-      const cpfs = todas.map((l) => l.nota?.destDocumento).filter((c): c is string => c?.length === 11);
+  // Do Bling já vem o XML: mesmo leitor do arquivo, mesma fila.
+  async function adicionarDoBling(docs: NotaBaixada[]) {
+    const novas = docs.map((d) => {
+      const rotulo = `Bling nº ${d.numero}`;
+      if (!d.xml) return novaLinha(`bling-${d.chave}`, rotulo, null, d.erro ?? "Sem XML.");
+      try {
+        return novaLinha(`bling-${d.chave}`, rotulo, lerXmlNfe(d.xml), null);
+      } catch (e) {
+        return novaLinha(`bling-${d.chave}`, rotulo, null, (e as Error).message);
+      }
+    });
+    await adicionarLinhas(novas);
+  }
+
+  async function chavesJaImportadas(chaves: string[]) {
+    if (!chaves.length) return new Set<string>();
+    const { data, error } = await supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", chaves).neq("situacao", "cancelada");
+    if (error) throw new Error(mensagemErro(error));
+    return new Set((data ?? []).map((c) => c.nf_entrada_chave!));
+  }
+
+  async function adicionarLinhas(novas: Linha[]) {
+    try {
+      // Uma consulta para as chaves e outra para os CPFs das notas novas; o que já
+      // estava na lista já foi consultado. Mescla por função: a busca no Bling pode
+      // terminar depois de arquivos soltos no meio dela.
+      const chaves = novas.map((l) => l.nota?.chave).filter((c): c is string => !!c);
+      const cpfs = novas.map((l) => l.nota?.destDocumento).filter((c): c is string => c?.length === 11);
       const [rc, rp] = await Promise.all([
         chaves.length ? supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", chaves).neq("situacao", "cancelada") : Promise.resolve({ data: [], error: null }),
         cpfs.length ? supabase.from("pessoa").select("id, cpf").in("cpf", cpfs) : Promise.resolve({ data: [], error: null }),
       ]);
       if (rc.error) throw rc.error;
       if (rp.error) throw rp.error;
-      setChavesExistentes(new Set((rc.data ?? []).map((c) => c.nf_entrada_chave!)));
-      setCpfsExistentes(new Map((rp.data ?? []).map((p) => [p.cpf, p.id])));
-      setLinhas(todas);
+      setChavesExistentes((prev) => new Set([...prev, ...(rc.data ?? []).map((c) => c.nf_entrada_chave!)]));
+      setCpfsExistentes((prev) => new Map([...prev, ...(rp.data ?? []).map((p) => [p.cpf, p.id] as const)]));
+      setLinhas((ls) => {
+        const ids = new Set(ls.map((l) => l.id));
+        return [...ls.filter((l) => !l.resultado), ...novas.filter((n) => !ids.has(n.id))];
+      });
     } catch (e) {
       toast.error(mensagemErro(e));
-    } finally {
-      setLendo(false);
     }
   }
 
@@ -210,8 +236,14 @@ export default function CompraImportar() {
         <h1 className="titulo-pagina">Importar NF-e de compra</h1>
         <Button variant="outline" asChild><Link to="/compras">Voltar para Compras</Link></Button>
       </div>
+      <Card>
+        <CardContent className="pt-6">
+          <BuscarNoBling tipo={0} entidadeId={entidadeId} disabled={importando} jaImportadas={chavesJaImportadas} onDocumentos={adicionarDoBling} />
+        </CardContent>
+      </Card>
+
       <p className="text-sm text-muted-foreground">
-        Envie a nota de entrada emitida no Bling — o XML ou o PDF da DANFE, uma ou várias de uma vez. Cada nota vira uma compra
+        Busque as notas de entrada direto no Bling ou envie o XML ou o PDF da DANFE, uma ou várias de uma vez. Cada nota vira uma compra
         confirmada de {entidade?.nome ?? "…"}, com o cliente cadastrado pelo CPF e o título a pagar gerado. A nota não informa
         teor nem forma de pagamento: a forma vem como PIX e pode ser trocada antes de importar.
       </p>
