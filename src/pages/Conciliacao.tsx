@@ -5,6 +5,8 @@ import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { lerOfx } from "@/lib/ofx";
 import { useEntidade } from "@/hooks/useEntidade";
+import { usePeriodo } from "@/hooks/usePeriodo";
+import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { useAuth } from "@/hooks/useAuth";
 import { useContas } from "@/hooks/useCadastros";
 import { invalidarFinanceiro } from "@/lib/queryClient";
@@ -22,6 +24,7 @@ type Baixa = Views<"vw_baixa_pendente">;
 
 export default function Conciliacao() {
   const { entidadeId } = useEntidade();
+  const { de, ate, frase, setPeriodo } = usePeriodo();
   const { userId } = useAuth();
   const contas = useContas(entidadeId);
   const [contaSel, setContaSel] = useState("");
@@ -123,6 +126,15 @@ export default function Conciliacao() {
 
   const s = saldo.data;
 
+  // O período corta o que se vê (extrato pela data do banco, baixa pela data dela).
+  // O que ficou de fora não some: o aviso abaixo conta e leva até lá.
+  const noPeriodo = (d: string | null | undefined) => !!d && (!de || d >= de) && (!ate || d <= ate);
+  const extratoTodo = extrato.data ?? [];
+  const extratoVisivel = extratoTodo.filter((e) => noPeriodo(e.data));
+  const baixasVisiveis = (baixas.data ?? []).filter((b) => noPeriodo(b.data));
+  const fora = extratoTodo.filter((e) => !noPeriodo(e.data));
+  const foraDatas = fora.map((e) => e.data!).sort();
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -138,8 +150,22 @@ export default function Conciliacao() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <FiltroPeriodo />
+        {fora.length > 0 && (
+          <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <span>
+              <b className="tabular-nums">{fora.length}</b> {fora.length === 1 ? "linha pendente fica" : "linhas pendentes ficam"} fora do período
+              {" "}({fmtData(foraDatas[0])} a {fmtData(foraDatas[foraDatas.length - 1])}).
+            </span>
+            <Button size="sm" variant="outline" className="h-7 border-amber-300 bg-white" onClick={() => setPeriodo({ tipo: "tudo" })}>Ver todo o período</Button>
+          </div>
+        )}
+      </div>
+
       <Card>
         <CardContent className="grid grid-cols-2 gap-6 p-4 md:grid-cols-5">
+          <p className="col-span-2 -mb-3 text-xs text-muted-foreground md:col-span-5">Posição da conta hoje — não muda com o período.</p>
           <div><div className="text-xs text-muted-foreground">Saldo do sistema</div><div className="text-xl font-semibold">{brl(s?.saldo_sistema)}</div></div>
           <div><div className="text-xs text-muted-foreground">Saldo do banco (extrato)</div><div className="text-xl font-semibold">{brl(s?.saldo_extrato)}</div></div>
           <div>
@@ -151,8 +177,8 @@ export default function Conciliacao() {
         </CardContent>
       </Card>
 
-      {contaId && (extrato.data?.length ?? 0) > 0 && (
-        <SugestoesExtrato contaId={contaId} entidadeId={entidadeId} extrato={extrato.data ?? []} baixas={baixas.data ?? []}
+      {contaId && extratoVisivel.length > 0 && (
+        <SugestoesExtrato contaId={contaId} entidadeId={entidadeId} extrato={extratoVisivel} totalPendentes={extratoTodo.length} baixas={baixas.data ?? []}
           onMudou={limpar} onIgnorar={setIgnorar} />
       )}
 
@@ -162,8 +188,8 @@ export default function Conciliacao() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Coluna titulo={`Extrato pendente (${extrato.data?.length ?? 0})`}>
-          {(extrato.data ?? []).map((e) => (
+        <Coluna titulo={`Extrato pendente ${frase} (${extratoVisivel.length})`}>
+          {extratoVisivel.map((e) => (
             <Linha key={e.extrato_item_id} ativo={extSel === e.extrato_item_id} onClick={() => setExtSel(extSel === e.extrato_item_id ? null : e.extrato_item_id)}>
               <span className="w-20 text-muted-foreground">{fmtData(e.data)}</span>
               <span className="min-w-0 flex-1 truncate">{e.descricao} <span className="text-muted-foreground">{e.memo}</span></span>
@@ -172,8 +198,8 @@ export default function Conciliacao() {
             </Linha>
           ))}
         </Coluna>
-        <Coluna titulo={`Baixas sem extrato (${baixas.data?.length ?? 0})`}>
-          {(baixas.data ?? []).map((b) => (
+        <Coluna titulo={`Baixas sem extrato ${frase} (${baixasVisiveis.length})`}>
+          {baixasVisiveis.map((b) => (
             <Linha key={b.baixa_id} ativo={bxSel === b.baixa_id} onClick={() => setBxSel(bxSel === b.baixa_id ? null : b.baixa_id)}>
               <span className="w-20 text-muted-foreground">{fmtData(b.data)}</span>
               <span className="min-w-0 flex-1 truncate">{b.descricao}</span>
