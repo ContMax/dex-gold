@@ -75,7 +75,7 @@ export default function CompraNova() {
       setNovaPessoa(null);
       setBusca("");
       queryClient.invalidateQueries({ queryKey: ["pessoas"] });
-      toast.success("Vendedor cadastrado.");
+      toast.success("Cliente cadastrado.");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -167,10 +167,10 @@ export default function CompraNova() {
         <h1 className="titulo-pagina">Nova compra</h1>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Vendedor (pessoa física)</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Cliente (pessoa física)</CardTitle></CardHeader>
           <CardContent>
             <BuscaCadastro
-              label="vendedor"
+              label="cliente"
               placeholder="Buscar por nome ou CPF"
               itens={(pessoas.data ?? []).map((p) => ({ id: p.id, titulo: p.nome, detalhe: fmtCpf(p.cpf) }))}
               carregando={pessoas.isFetching}
@@ -189,7 +189,7 @@ export default function CompraNova() {
             então cancelar a compra perdia o cadastro. */}
         <Dialog open={!!novaPessoa} onOpenChange={(o) => !o && setNovaPessoa(null)}>
           <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
-            <DialogHeader><DialogTitle>Cadastrar vendedor</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Cadastrar cliente</DialogTitle></DialogHeader>
             <div className="grid grid-cols-6 gap-3">
               <div className="col-span-2"><Label>CPF (só dígitos)</Label>
                 <Input value={np.cpf ?? ""} inputMode="numeric" onChange={(e) => setNovaPessoa({ ...np, cpf: e.target.value.replace(/\D/g, "").slice(0, 11) })} />
@@ -211,7 +211,7 @@ export default function CompraNova() {
             <DialogFooter>
               <Button variant="ghost" onClick={() => setNovaPessoa(null)}>Cancelar</Button>
               <Button disabled={(np.cpf ?? "").length !== 11 || !np.nome?.trim() || criarPessoa.isPending} onClick={() => criarPessoa.mutate()}>
-                Salvar vendedor
+                Salvar cliente
               </Button>
             </DialogFooter>
           </DialogContent>

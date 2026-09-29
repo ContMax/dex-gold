@@ -11,7 +11,8 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:test": "bash scripts/smoke.sh",
-    "check:ofx": "node --experimental-strip-types scripts/check-ofx.ts"
+    "check:ofx": "node --experimental-strip-types scripts/check-ofx.ts",
+    "check:nfe": "node --experimental-strip-types scripts/check-nfe.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",
@@ -25,6 +26,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.39.0",
+    "pdfjs-dist": "^6.3.289",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.3",

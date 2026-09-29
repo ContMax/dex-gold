@@ -1,0 +1,151 @@
+// Peças comuns às Edge Functions do Bling: cliente admin do Supabase, quem está
+// chamando, credenciais do aplicativo de cada empresa e o token de acesso válido.
+//
+// Cada empresa tem o próprio aplicativo privado no Bling. O Client ID/Secret vêm
+// dos secrets BLING_<chave>_CLIENT_ID / BLING_<chave>_CLIENT_SECRET, onde <chave>
+// é integracao.bling_conexao.chave (migration 9031). Os tokens só passam pelas
+// funções fn_bling_*, que só a service_role executa.
+
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.114.0";
+
+export const BLING_API = "https://api.bling.com.br/Api/v3";
+export const BLING_AUTORIZAR = "https://www.bling.com.br/Api/v3/oauth/authorize";
+
+// Renova com folga: um token que vence no meio da busca de notas quebra a busca.
+const FOLGA_MS = 5 * 60 * 1000;
+
+export const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+
+export const json = (corpo: unknown, status = 200) =>
+  new Response(JSON.stringify(corpo), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+export const erro = (mensagem: string, status = 400) => json({ erro: mensagem }, status);
+
+export function supabaseAdmin(): SupabaseClient {
+  const segredos = Deno.env.get("SUPABASE_SECRET_KEYS");
+  const chave = segredos ? JSON.parse(segredos).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  return createClient(Deno.env.get("SUPABASE_URL")!, chave, { auth: { persistSession: false } });
+}
+
+export type Papel = "admin" | "supervisor" | "operador";
+
+// O verify_jwt da plataforma está desligado (o retorno do OAuth chega sem JWT),
+// então quem chama é validado aqui: sessão válida + usuário ativo no `usuario`.
+export async function usuarioDaRequisicao(req: Request, db: SupabaseClient) {
+  const jwt = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
+  if (!jwt) return null;
+  const { data, error } = await db.auth.getUser(jwt);
+  if (error || !data.user) return null;
+  const { data: u } = await db.from("usuario").select("id, papel, ativo").eq("id", data.user.id).maybeSingle();
+  if (!u?.ativo) return null;
+  return { id: u.id as string, papel: u.papel as Papel };
+}
+
+export function credenciaisDoApp(chave: string) {
+  const id = Deno.env.get(`BLING_${chave}_CLIENT_ID`);
+  const secret = Deno.env.get(`BLING_${chave}_CLIENT_SECRET`);
+  if (!id || !secret) throw new Error(`Aplicativo Bling ${chave} sem Client ID/Secret nos secrets do Supabase.`);
+  return { id, secret };
+}
+
+type RespostaToken = { access_token: string; refresh_token?: string; expires_in?: number; scope?: string };
+
+// POST /oauth/token — troca de código (autorização) ou renovação. `enable-jwt: 1`
+// pede o token no formato JWT, que o Bling vai exigir; o token opaco está sendo
+// descontinuado.
+export async function pedirToken(chave: string, corpo: Record<string, string>): Promise<RespostaToken> {
+  const { id, secret } = credenciaisDoApp(chave);
+  const r = await fetch(`${BLING_API}/oauth/token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${btoa(`${id}:${secret}`)}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+      "enable-jwt": "1",
+    },
+    body: new URLSearchParams(corpo),
+  });
+  const dados = await r.json().catch(() => ({}));
+  if (!r.ok || !dados.access_token) {
+    const motivo = dados?.error?.description ?? dados?.error_description ?? dados?.error?.message ?? dados?.error ?? r.statusText;
+    throw new ErroToken(String(motivo), r.status);
+  }
+  return dados as RespostaToken;
+}
+
+export class ErroToken extends Error {
+  constructor(mensagem: string, readonly status: number) {
+    super(mensagem);
+  }
+}
+
+export class NaoConectado extends Error {}
+
+// Token de acesso válido para a empresa, renovando se preciso.
+export async function tokenValido(db: SupabaseClient, entidadeId: string): Promise<string> {
+  const ler = async () => {
+    const { data, error } = await db.rpc("fn_bling_credenciais", { p_entidade: entidadeId }).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data as { chave: string; access_token: string | null; refresh_token: string | null; access_expira_em: string | null } | null;
+  };
+
+  const c = await ler();
+  if (!c) throw new NaoConectado("Esta empresa não tem aplicativo Bling configurado.");
+  if (!c.refresh_token) throw new NaoConectado("Bling não conectado para esta empresa. Um administrador precisa autorizar.");
+  if (c.access_token && c.access_expira_em && new Date(c.access_expira_em).getTime() - Date.now() > FOLGA_MS) {
+    return c.access_token;
+  }
+
+  try {
+    const t = await pedirToken(c.chave, { grant_type: "refresh_token", refresh_token: c.refresh_token });
+    const { error } = await db.rpc("fn_bling_gravar_tokens", {
+      p_entidade: entidadeId,
+      p_access_token: t.access_token,
+      p_refresh_token: t.refresh_token ?? null,
+      p_expira_seg: t.expires_in ?? null,
+      p_escopo: t.scope ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return t.access_token;
+  } catch (e) {
+    if (!(e instanceof ErroToken) || e.status >= 500) throw e;
+    // Duas chamadas ao mesmo tempo: a outra pode ter renovado primeiro, e o Bling
+    // já invalidou o refresh que usamos. Se há token novo gravado, é ele.
+    const depois = await ler();
+    if (depois?.access_token && depois.access_token !== c.access_token) return depois.access_token;
+    await db.rpc("fn_bling_desconectar", { p_entidade: entidadeId, p_motivo: `Renovação recusada pelo Bling: ${e.message}` });
+    throw new NaoConectado("O Bling recusou a renovação do acesso. Um administrador precisa autorizar de novo.");
+  }
+}
+
+// O Bling limita a 3 requisições por segundo por aplicativo.
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let ultimaChamada = 0;
+
+export async function blingGet(token: string, caminho: string, params?: Record<string, string | number | undefined>) {
+  const url = new URL(BLING_API + caminho);
+  for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
+
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    const falta = ultimaChamada + 350 - Date.now();
+    if (falta > 0) await espera(falta);
+    ultimaChamada = Date.now();
+
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "enable-jwt": "1" } });
+    if (r.status === 429) {
+      await espera(1000 * (tentativa + 1));
+      continue;
+    }
+    const dados = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const motivo = dados?.error?.description ?? dados?.error?.message ?? r.statusText;
+      throw new Error(`Bling ${r.status} em ${caminho}: ${motivo}`);
+    }
+    return dados;
+  }
+  throw new Error(`Bling recusou por excesso de requisições em ${caminho}. Tente de novo em instantes.`);
+}
