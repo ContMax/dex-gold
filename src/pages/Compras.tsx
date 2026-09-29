@@ -8,8 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 
-// peso_bruto_g e nf_entrada_chave vêm da 9030; sai daqui quando o types.ts for regenerado.
-type Compra = Views<"vw_compra"> & { peso_bruto_g?: number | null; nf_entrada_chave?: string | null };
+type Compra = Views<"vw_compra">;
 
 export default function Compras() {
   const { entidadeId } = useEntidade();

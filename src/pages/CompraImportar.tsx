@@ -166,13 +166,12 @@ export default function CompraImportar() {
         pessoas.set(n.destDocumento!, p.id);
       }
 
-      // peso_bruto_g vem da 9030; o objeto fica fora do literal até o types.ts ser regenerado.
-      const compra: TablesInsert<"compra"> & { peso_bruto_g: number | null } = {
+      const compra: TablesInsert<"compra"> = {
         entidade_id: entidadeId, pessoa_id: pessoaId, data: n.dataEmissao!, valor_pago: n.valor!,
         forma_pagamento: l.forma, nf_entrada: n.numero, nf_entrada_chave: n.chave,
         peso_bruto_g: n.pesoG, descricao_joias: n.descricao, situacao: "rascunho", criado_por: userId,
       };
-      const { data: c, error } = await supabase.from("compra").insert(compra as TablesInsert<"compra">).select("id").single();
+      const { data: c, error } = await supabase.from("compra").insert(compra).select("id").single();
       if (error) throw error;
       compraId = c.id;
 
