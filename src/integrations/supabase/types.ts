@@ -727,6 +727,7 @@ export type Database = {
           nf_entrada: string | null
           nf_entrada_chave: string | null
           override_motivo: string | null
+          peso_bruto_g: number | null
           pessoa_id: string
           situacao: Database["public"]["Enums"]["situacao_compra"]
           updated_at: string
@@ -747,6 +748,7 @@ export type Database = {
           nf_entrada?: string | null
           nf_entrada_chave?: string | null
           override_motivo?: string | null
+          peso_bruto_g?: number | null
           pessoa_id: string
           situacao?: Database["public"]["Enums"]["situacao_compra"]
           updated_at?: string
@@ -767,6 +769,7 @@ export type Database = {
           nf_entrada?: string | null
           nf_entrada_chave?: string | null
           override_motivo?: string | null
+          peso_bruto_g?: number | null
           pessoa_id?: string
           situacao?: Database["public"]["Enums"]["situacao_compra"]
           updated_at?: string
@@ -2893,7 +2896,9 @@ export type Database = {
           leva_id: string | null
           lote_id: string | null
           nf_entrada: string | null
+          nf_entrada_chave: string | null
           numero_controle: number | null
+          peso_bruto_g: number | null
           pessoa_id: string | null
           pessoa_nome: string | null
           situacao: Database["public"]["Enums"]["situacao_compra"] | null
