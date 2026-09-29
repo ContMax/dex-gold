@@ -52,3 +52,6 @@ sido mexido.
 
 Regra prática: **se um patch sobreviveu a três merges, ele provavelmente devia ser uma costura
 na base.** Nesse caso, abra a discussão no repo base em vez de reaplicá-lo pela quarta vez.
+| `src/pages/VendaNova.tsx` e `src/pages/Vendas.tsx` | Sem **NF de saída** e **chave da NF**: saíram do formulário de venda e a coluna NF saiu da lista. As colunas `nf_saida`/`nf_saida_chave` (`9016`) continuam no banco, nulas. | 2026-09-29 | Sim |
+| `src/pages/Compras.tsx` (2) e `src/pages/CompraNova.tsx` (3) | "Vendedor" volta a ser **"Cliente"** — coluna da lista, card, busca e cadastro rápido. Desfaz a troca de 24/09/2026. | 2026-09-29 | Sim |
+| `src/pages/Lancamentos.tsx` (3) | Diálogo de baixa avisa quando a empresa não tem conta bancária ativa (antes o botão só ficava desabilitado, sem motivo), com link para Cadastros. | 2026-09-29 | Sim |

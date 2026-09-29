@@ -29,7 +29,7 @@ export default function Compras() {
           <TableHeader>
             <TableRow>
               <TableHead>Data</TableHead>
-              <TableHead>Vendedor</TableHead>
+              <TableHead>Cliente</TableHead>
               <TableHead>Forma</TableHead>
               <TableHead className="text-right">Valor</TableHead>
               <TableHead>Leva</TableHead>

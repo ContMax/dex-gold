@@ -67,15 +67,14 @@ export default function Vendas() {
               <TableHead className="text-right">Total</TableHead>
               <TableHead>Recebimento</TableHead>
               <TableHead>Título</TableHead>
-              <TableHead>NF</TableHead>
               <TableHead>Situação</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {vendas.isLoading && <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
+            {vendas.isLoading && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
             {!vendas.isLoading && (vendas.data ?? []).length === 0 && (
-              <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground">Nenhuma venda registrada.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Nenhuma venda registrada.</TableCell></TableRow>
             )}
             {(vendas.data ?? []).map((v) => (
               <TableRow key={v.id}>
@@ -96,7 +95,6 @@ export default function Vendas() {
                   <div className="text-muted-foreground">{v.a_prazo ? `a prazo · vence ${fmtData(v.vencimento)}` : "à vista"}</div>
                 </TableCell>
                 <TableCell>{v.titulo_situacao ? <SituacaoBadge situacao={v.titulo_situacao} /> : <span className="text-muted-foreground">—</span>}</TableCell>
-                <TableCell className="font-mono text-xs">{v.nf_saida ?? "—"}</TableCell>
                 <TableCell><SituacaoBadge situacao={v.situacao} /></TableCell>
                 <TableCell className="text-right">
                   {v.situacao !== "cancelada" && (
