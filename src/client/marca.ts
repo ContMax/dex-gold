@@ -72,5 +72,46 @@ const marcasPorCnpj: Record<string, MarcaEmpresa> = {
   },
 };
 
+/**
+ * As lojas do grupo atendidas pelo BPO, na ordem em que aparecem lado a lado no
+ * login. Cada uma leva a logo completa sobre o próprio fundo; `rotulo` é o nome em
+ * caixa alta sob a logo, na cor de destaque do cabeçalho daquela loja.
+ *
+ * As logos do login são recortes dos originais em `public/client/`, cortados rente
+ * ao desenho: com a mesma altura na tela, as duas pesam igual. O da VO é PNG sem
+ * perda (o grafite precisa bater exato com o painel). O da L'Femme é só o traço
+ * branco com fundo transparente, tirado do PNG original de 945 KB: o rosa desse
+ * PNG varia de pixel a pixel e desenharia um quadrado sobre o painel.
+ */
+export type LojaDoGrupo = {
+  nome: string;
+  logo: string;
+  largura: number;
+  altura: number;
+  fundo: string;
+  rotulo: string;
+};
+
+const lfemme = marcasPorCnpj["54589103000168"];
+
+export const lojasDoGrupo: LojaDoGrupo[] = [
+  {
+    nome: marcaPadrao.nome,
+    logo: "/client/logo-VOJoias-recorte.png",
+    largura: 610,
+    altura: 550,
+    fundo: marcaPadrao.tema.fundo,
+    rotulo: marcaPadrao.tema.destaque,
+  },
+  {
+    nome: lfemme.nome,
+    logo: "/client/logo-LFemme.webp",
+    largura: 726,
+    altura: 504,
+    fundo: lfemme.tema.fundo,
+    rotulo: lfemme.tema.destaque,
+  },
+];
+
 export const marcaDaEmpresa = (documento: string | null | undefined): MarcaEmpresa =>
   marcasPorCnpj[(documento ?? "").replace(/\D/g, "")] ?? marcaPadrao;
