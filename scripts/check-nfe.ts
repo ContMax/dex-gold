@@ -1,7 +1,7 @@
 // Check mínimo do leitor de NF-e: node --experimental-strip-types scripts/check-nfe.ts
 // Dados sintéticos: CNPJ, CPF e nomes fictícios. Nota real de cliente não entra no repo.
 import assert from "node:assert/strict";
-import { parseDanfe, parseNfeXml, pesoEmGramas, validarChave } from "../src/lib/nfe.ts";
+import { formaRecebimentoDoTPag, lerXmlNfe, parseDanfe, parseNfeXml, pesoEmGramas, validarChave } from "../src/lib/nfe.ts";
 
 const CHAVE = "43260811222333000181550010000001231123456781";
 
@@ -46,6 +46,32 @@ assert.deepEqual(x.avisos, []);
 const saida = parseNfeXml(xml.replace("<tpNF>0</tpNF>", "<tpNF>1</tpNF>").replace(/<protNFe>[\s\S]*<\/protNFe>/, ""));
 assert.equal(saida.tipo, "saida");
 assert.equal(saida.chave, CHAVE);
+
+// Venda (saída): itens em UN, desconto, frete, parcelas e forma de recebimento
+const venda = lerXmlNfe(`<nfeProc><NFe><infNFe Id="NFe${CHAVE}" versao="4.00">
+<ide><nNF>77</nNF><serie>1</serie><dhEmi>2026-09-15T10:00:00-03:00</dhEmi><tpNF>1</tpNF><finNFe>1</finNFe></ide>
+<emit><CNPJ>11222333000181</CNPJ></emit>
+<dest><CNPJ>99888777000166</CNPJ><xNome>Loja Cliente Ltda</xNome></dest>
+<det nItem="1"><prod><xProd>ANEL OURO 18K</xProd><uCom>UN</uCom><qCom>2.0000</qCom><vUnCom>1500.0000000000</vUnCom><vProd>3000.00</vProd></prod></det>
+<det nItem="2"><prod><xProd>CORRENTE</xProd><uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>800.00</vUnCom><vProd>800.00</vProd></prod></det>
+<total><ICMSTot><vProd>3800.00</vProd><vDesc>100.00</vDesc><vFrete>50.00</vFrete><vSeg>0.00</vSeg><vOutro>0.00</vOutro><vNF>3750.00</vNF></ICMSTot></total>
+<cobr><dup><nDup>001</nDup><dVenc>2026-10-15</dVenc><vDup>1875.00</vDup></dup><dup><nDup>002</nDup><dVenc>2026-11-15</dVenc><vDup>1875.00</vDup></dup></cobr>
+<pag><detPag><tPag>15</tPag><vPag>3750.00</vPag></detPag></pag>
+</infNFe></NFe></nfeProc>`);
+assert.equal(venda.tipo, "saida");
+assert.equal(venda.finalidade, "1");
+assert.equal(venda.destDocumento, "99888777000166");
+assert.deepEqual(venda.itens, [
+  { descricao: "ANEL OURO 18K", quantidade: 2, unidade: "UN", valorUnitario: 1500, valorTotal: 3000 },
+  { descricao: "CORRENTE", quantidade: 1, unidade: "UN", valorUnitario: 800, valorTotal: 800 },
+]);
+assert.equal(venda.desconto, 100);
+assert.equal(venda.acrescimos, 50);
+assert.equal(venda.valor, 3750);
+assert.deepEqual(venda.parcelas, [{ vencimento: "2026-10-15", valor: 1875 }, { vencimento: "2026-11-15", valor: 1875 }]);
+assert.equal(formaRecebimentoDoTPag(venda.tPags), "boleto");
+assert.equal(formaRecebimentoDoTPag(["99"]), "outro");
+assert.deepEqual(venda.avisos, []); // item em UN não é aviso na venda
 
 assert.throws(() => parseNfeXml("<html></html>"), /infNFe/);
 

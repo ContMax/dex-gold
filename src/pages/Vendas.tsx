@@ -51,7 +51,10 @@ export default function Vendas() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="titulo-pagina">Vendas</h1>
-        <Button asChild><Link to="/vendas/nova">Nova venda</Link></Button>
+        <div className="flex gap-2">
+          <Button variant="outline" asChild><Link to="/vendas/importar">Importar NF-e</Link></Button>
+          <Button asChild><Link to="/vendas/nova">Nova venda</Link></Button>
+        </div>
       </div>
       <p className="text-sm text-muted-foreground">
         Venda da loja ao cliente — peça, item ou serviço. Cada venda confirmada vira um título a receber: à vista já nasce quitado, a prazo fica em aberto até o vencimento.

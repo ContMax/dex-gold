@@ -11,6 +11,9 @@
 
 export type FormaNota = "pix" | "ted" | "dinheiro" | "pix_dinheiro" | "ted_dinheiro";
 
+export type ItemNota = { descricao: string; quantidade: number; unidade: string | null; valorUnitario: number; valorTotal: number };
+export type ParcelaNota = { vencimento: string; valor: number };
+
 export type NotaLida = {
   origem: "xml" | "pdf";
   chave: string | null;
@@ -26,6 +29,13 @@ export type NotaLida = {
   pesoG: number | null;
   descricao: string | null;
   formaPagamento: FormaNota | null;
+  // Para a venda (NF-e de saída). O PDF da DANFE não os traz com segurança: vêm vazios.
+  itens: ItemNota[];
+  desconto: number; // ICMSTot/vDesc
+  acrescimos: number; // frete + seguro + outras despesas + ST + IPI
+  finalidade: string | null; // finNFe: 1 normal, 2 complementar, 3 ajuste, 4 devolução
+  parcelas: ParcelaNota[]; // cobr/dup
+  tPags: string[]; // códigos de meio de pagamento, crus
   avisos: string[];
 };
 
@@ -77,6 +87,20 @@ function formaDoTPag(codigos: string[]): FormaNota | null {
   return null;
 }
 
+export type FormaRecebimentoNota = "pix" | "ted" | "dinheiro" | "cartao_debito" | "cartao_credito" | "boleto" | "outro";
+
+/** tPag → forma de recebimento da venda (FORMAS_RECEBIMENTO em src/lib/venda.ts). Vale o primeiro meio da nota. */
+export function formaRecebimentoDoTPag(codigos: string[]): FormaRecebimentoNota {
+  const mapa: Record<string, FormaRecebimentoNota> = {
+    "17": "pix", "18": "ted", "01": "dinheiro", "03": "cartao_credito", "04": "cartao_debito", "15": "boleto",
+  };
+  for (const c of codigos) if (mapa[c]) return mapa[c];
+  return "outro";
+}
+
+const arred2 = (n: number) => Math.round(n * 100) / 100;
+const num = (v: string | null) => (v == null || v === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
+
 // --- XML --------------------------------------------------------------
 
 const ENTIDADES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -113,6 +137,7 @@ export function parseNfeXml(texto: string): NotaLida {
 
   let pesoG: number | null = 0;
   const descricoes: string[] = [];
+  const itens: ItemNota[] = [];
   for (const det of blocos(inf, "det")) {
     const prod = bloco(det, "prod");
     const xProd = tag(prod, "xProd");
@@ -120,13 +145,27 @@ export function parseNfeXml(texto: string): NotaLida {
     const g = pesoEmGramas(tag(prod, "uCom"), Number(tag(prod, "qCom") ?? "NaN"));
     if (g == null || Number.isNaN(g)) pesoG = null;
     else if (pesoG != null) pesoG = arred3(pesoG + g);
+    itens.push({
+      descricao: xProd ?? "Item sem descrição",
+      quantidade: num(tag(prod, "qCom")),
+      unidade: tag(prod, "uCom"),
+      valorUnitario: num(tag(prod, "vUnCom")),
+      valorTotal: num(tag(prod, "vProd")),
+    });
   }
+  const entrada = tpNF === "0";
   if (!descricoes.length) avisos.push("A nota não tem itens.");
-  if (pesoG == null) avisos.push("Unidade do item não é de peso (KG ou g): peso não lido.");
+  // Peso só importa na compra de ouro (entrada); na venda o item é unidade.
+  if (pesoG == null && entrada) avisos.push("Unidade do item não é de peso (KG ou g): peso não lido.");
   if (pesoG === 0) pesoG = null;
 
-  const vNF = tag(bloco(inf, "ICMSTot"), "vNF");
+  const tot = bloco(inf, "ICMSTot");
+  const vNF = tag(tot, "vNF");
   const tPags = blocos(bloco(inf, "pag") ?? "", "tPag").map((v) => v.trim());
+  const acrescimos = arred2(["vFrete", "vSeg", "vOutro", "vST", "vIPI"].reduce((a, t) => a + num(tag(tot, t)), 0));
+  const parcelas = blocos(bloco(inf, "cobr") ?? "", "dup")
+    .map((d) => ({ vencimento: tag(d, "dVenc") ?? "", valor: num(tag(d, "vDup")) }))
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.vencimento));
 
   return {
     origem: "xml",
@@ -151,8 +190,21 @@ export function parseNfeXml(texto: string): NotaLida {
     pesoG,
     descricao: descricoes.join(" · ") || null,
     formaPagamento: formaDoTPag(tPags),
+    itens,
+    desconto: num(tag(tot, "vDesc")),
+    acrescimos,
+    finalidade: tag(ide, "finNFe"),
+    parcelas,
+    tPags,
     avisos,
   };
+}
+
+/** XML de NF-e em texto (arquivo ou Bling): lê e confere o dígito verificador da chave. */
+export function lerXmlNfe(texto: string): NotaLida {
+  const nota = parseNfeXml(texto);
+  if (nota.chave && !validarChave(nota.chave)) nota.avisos.push("Dígito verificador da chave não confere.");
+  return nota;
 }
 
 // --- PDF da DANFE -----------------------------------------------------
@@ -247,6 +299,12 @@ export function parseDanfe(celulas: string[]): NotaLida {
     pesoG,
     descricao: descricoes.join(" · ") || null,
     formaPagamento: null,
+    itens: [],
+    desconto: 0,
+    acrescimos: 0,
+    finalidade: null,
+    parcelas: [],
+    tPags: [],
     avisos,
   };
 }
@@ -275,9 +333,10 @@ async function celulasDoPdf(arquivo: File): Promise<string[]> {
 
 export async function lerNotaFiscal(arquivo: File): Promise<NotaLida> {
   const nome = arquivo.name.toLowerCase();
-  const nota = nome.endsWith(".pdf") || arquivo.type === "application/pdf"
-    ? parseDanfe(await celulasDoPdf(arquivo))
-    : parseNfeXml(new TextDecoder("utf-8").decode(await arquivo.arrayBuffer()));
+  if (!(nome.endsWith(".pdf") || arquivo.type === "application/pdf")) {
+    return lerXmlNfe(new TextDecoder("utf-8").decode(await arquivo.arrayBuffer()));
+  }
+  const nota = parseDanfe(await celulasDoPdf(arquivo));
   if (nota.chave && !validarChave(nota.chave)) nota.avisos.push("Dígito verificador da chave não confere.");
   return nota;
 }

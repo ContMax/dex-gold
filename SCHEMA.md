@@ -85,6 +85,15 @@ Confirmada, só NF e observação mudam. Cancelar exige motivo e cancela o títu
 essas se desfazem antes. A `9017` exercita tudo isso dentro de um bloco que se
 desfaz sozinho.
 
+**Venda importada da NF-e de saída (`9032`).** A nota emitida no Bling (buscada pela
+integração ou enviada em XML) vira `venda_balcao` confirmada — inclusive a nota para a
+refinaria, decidido em 29/09/2026, já que o ciclo do ouro está fora do escopo. A chave de
+acesso é única enquanto a venda não é cancelada (`venda_balcao_nf_chave_uk`, espelho da
+`compra_nf_chave_uk` da `9030`). `fn_importar_venda_nfe` faz tudo numa transação — acha ou
+cadastra o cliente pelo CPF/CNPJ, cria a venda, os itens e confirma — para não sobrar
+rascunho que o operador não pode apagar; é `security definer` porque cadastro de cliente é
+de admin pela policy da `9013`, com a guarda `fn_exigir_operador()`.
+
 **Guardas que evitam saldo errado:**
 
 - Baixa não pode exceder o saldo do lançamento (duplo clique na tela de quitação).
