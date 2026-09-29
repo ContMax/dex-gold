@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { marca } from "@/client/marca";
+import { marca, lojasDoGrupo } from "@/client/marca";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +14,10 @@ function traduzirErro(msg: string): string {
   if (/rate limit|too many/i.test(msg)) return "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.";
   return msg;
 }
+
+// "VO Joias e L'Femme" — o login fala das lojas que o BPO atende, não só da primeira.
+const nomesDasLojas = lojasDoGrupo.map((l) => l.nome).join(" e ");
+const nomesDasLojasComArtigo = lojasDoGrupo.map((l) => `da ${l.nome}`).join(" e ");
 
 function PoweredBy({ className }: { className?: string }) {
   return (
@@ -44,19 +48,36 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-[#FAFAF9] lg:grid lg:grid-cols-[1.2fr_1fr]">
-      {/* Painel da marca do cliente. O fundo é a cor exata da logo, para ela não virar uma "caixa". */}
-      <section className="flex flex-col items-center justify-center bg-grafite px-6 py-8 text-white lg:py-16">
-        {/* O PNG sai do exportador com a última linha e coluna brancas: o contêiner corta a borda. */}
-        <div className="h-28 w-28 overflow-hidden lg:h-72 lg:w-72">
-          <img src={marca.logoCliente} alt={marca.nome} width={782} height={782} className="h-full w-full scale-[1.02]" />
-        </div>
-        <div className="text-center">
-          <h1 className="hidden font-marca text-5xl font-medium tracking-wide lg:block">{marca.produto}</h1>
-          <div aria-hidden className="mx-auto my-5 hidden h-px w-16 bg-ouro lg:block" />
-          <p className="font-apoio text-[11px] uppercase tracking-[0.3em] text-ouro lg:text-xs">
-            {marca.servico} · {marca.nome}
-          </p>
-        </div>
+      {/*
+        As lojas do grupo lado a lado, cada uma sobre a cor exata do fundo da própria logo
+        (nada de "caixa" em volta). O medalhão na costura diz que é um portal só para as duas.
+      */}
+      <section className="relative grid grid-cols-2">
+        <h1 className="sr-only">{marca.produto} — {nomesDasLojas}</h1>
+        {lojasDoGrupo.map((loja) => (
+          <div
+            key={loja.nome}
+            style={{ backgroundColor: loja.fundo }}
+            className="flex min-w-0 flex-col items-center justify-center gap-3 px-6 py-8 lg:gap-6 lg:px-12 lg:py-16"
+          >
+            <img
+              src={loja.logo}
+              alt={loja.nome}
+              width={loja.largura}
+              height={loja.altura}
+              className="h-16 w-auto max-w-full object-contain sm:h-24 lg:h-36 xl:h-44 2xl:h-52"
+            />
+            <p aria-hidden style={{ color: loja.rotulo }} className="font-apoio text-[10px] uppercase tracking-[0.3em] lg:text-xs">
+              {loja.nome}
+            </p>
+          </div>
+        ))}
+        <span
+          aria-hidden
+          className="absolute left-1/2 top-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#FAFAF9] font-marca text-2xl italic leading-none text-grafite shadow-[0_2px_8px_-2px_rgb(0_0_0/0.25)] lg:size-14 lg:text-4xl"
+        >
+          &amp;
+        </span>
       </section>
 
       <main className="flex min-h-[calc(100vh-13rem)] flex-col px-6 py-10 lg:min-h-screen lg:px-16">
@@ -64,7 +85,7 @@ export default function Login() {
           <form onSubmit={handleEntrar} className="w-full max-w-sm space-y-6" noValidate>
             <div className="space-y-1">
               <h2 className="font-marca text-4xl font-semibold text-grafite">Entrar</h2>
-              <p className="text-sm text-muted-foreground">Acesse o {marca.produto.toLowerCase()} da {marca.nome}.</p>
+              <p className="text-sm text-muted-foreground">{marca.servico} {nomesDasLojasComArtigo}.</p>
             </div>
 
             <div className="space-y-4">

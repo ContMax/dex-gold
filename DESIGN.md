@@ -261,8 +261,12 @@ Ritmo em passos de 4px: 8px entre controles irmãos, 12px dentro de grupos, 16px
 24px entre seções e dentro de cartões. Densidade alta nas tabelas (linha com 8px verticais,
 célula com 12px laterais).
 
-O login é a exceção de composição: duas colunas em `lg` (1.2fr grafite / 1fr papel), empilhado
-em telas estreitas com a marca encolhida no topo.
+O login é a exceção de composição: duas colunas em `lg` (1.2fr marca / 1fr papel), empilhado
+em telas estreitas com a marca encolhida no topo. O painel da marca é um **díptico das lojas
+atendidas** (`lojasDoGrupo` em `src/client/marca.ts`): VO Joias sobre grafite, L'Femme sobre o
+rosa, lado a lado em qualquer largura, cada logo na mesma altura e sobre a cor exata do próprio
+fundo. Um medalhão papel com "&" em Cormorant itálico fica na costura — é ele que diz "um
+portal, duas lojas". A logo da L'Femme no login é só o traço branco, com fundo transparente.
 
 Impressão é um alvo real: relatórios saem por impressão/PDF. Cabeçalho e rodapé somem
 (`print:hidden`), o fundo vira branco e o conteúdo ocupa a largura toda.
