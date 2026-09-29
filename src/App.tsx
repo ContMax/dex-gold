@@ -11,6 +11,7 @@ import Lancamentos from "@/pages/Lancamentos";
 import Conciliacao from "@/pages/Conciliacao";
 import Compras from "@/pages/Compras";
 import CompraNova from "@/pages/CompraNova";
+import CompraImportar from "@/pages/CompraImportar";
 import Vendas from "@/pages/Vendas";
 import VendaNova from "@/pages/VendaNova";
 import Cadastros from "@/pages/Cadastros";
@@ -40,6 +41,7 @@ export default function App() {
               <Route path="/conciliacao" element={<Conciliacao />} />
               <Route path="/compras" element={<Compras />} />
               <Route path="/compras/nova" element={<CompraNova />} />
+              <Route path="/compras/importar" element={<CompraImportar />} />
               <Route path="/vendas" element={<Vendas />} />
               <Route path="/vendas/nova" element={<VendaNova />} />
               <Route path="/transferencias" element={<Transferencias />} />
