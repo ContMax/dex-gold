@@ -18,6 +18,7 @@ const rotas = [
   { to: "/vendas", label: "Vendas" },
   { to: "/relatorios", label: "Relatórios" },
   { to: "/cadastros", label: "Cadastros" },
+  { to: "/integracoes", label: "Integrações" },
 ];
 
 export default function Layout() {

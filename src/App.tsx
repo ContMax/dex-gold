@@ -15,6 +15,7 @@ import CompraImportar from "@/pages/CompraImportar";
 import Vendas from "@/pages/Vendas";
 import VendaNova from "@/pages/VendaNova";
 import Cadastros from "@/pages/Cadastros";
+import Integracoes from "@/client/Integracoes";
 import Relatorios from "@/pages/Relatorios";
 import Transferencias from "@/pages/Transferencias";
 
@@ -47,6 +48,7 @@ export default function App() {
               <Route path="/transferencias" element={<Transferencias />} />
               <Route path="/relatorios" element={<Relatorios />} />
               <Route path="/cadastros" element={<Cadastros />} />
+              <Route path="/integracoes" element={<Integracoes />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
