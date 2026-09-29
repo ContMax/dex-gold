@@ -29,7 +29,8 @@ const estados: Record<Estado, { label: string; cls: string }> = {
 type Teste = { notas: number; em: Date } | { erro: string; em: Date };
 
 export default function IntegracoesBling() {
-  const { entidades } = useEntidade();
+  const { entidades, entidadeId } = useEntidade();
+  const selecionada = entidades.find((e) => e.id === entidadeId);
   const [params, setParams] = useSearchParams();
   const [testes, setTestes] = useState<Record<string, Teste>>({});
   const [testando, setTestando] = useState<string | null>(null);
@@ -42,7 +43,9 @@ export default function IntegracoesBling() {
       return data;
     },
   });
-  const ids = (situacao.data ?? []).map((s) => s.entidade_id!);
+  // Uma entidade de cada vez: só a conexão da empresa escolhida no seletor do topo.
+  const linhas = (situacao.data ?? []).filter((s) => s.entidade_id === entidadeId);
+  const ids = linhas.map((s) => s.entidade_id!);
 
   const config = useQuery({
     queryKey: ["bling-configuracao", ids],
@@ -80,7 +83,6 @@ export default function IntegracoesBling() {
     }
   }
 
-  const linhas = situacao.data ?? [];
   const cfg = config.data;
 
   return (
@@ -123,7 +125,11 @@ export default function IntegracoesBling() {
         )}
         {situacao.isError && <p className="px-4 py-6 text-sm text-destructive">{(situacao.error as Error).message}</p>}
         {situacao.isSuccess && linhas.length === 0 && (
-          <p className="px-4 py-6 text-sm text-muted-foreground">Nenhuma empresa tem aplicativo Bling configurado.</p>
+          <p className="px-4 py-6 text-sm text-muted-foreground">
+            {selecionada?.tipo === "pf"
+              ? "Sócio pessoa física não tem conta no Bling: a integração fica na empresa. Escolha a empresa no seletor do topo."
+              : `${selecionada?.nome ?? "Esta empresa"} ainda não tem aplicativo Bling configurado.`}
+          </p>
         )}
 
         <ul className="divide-y">
