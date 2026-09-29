@@ -1,5 +1,6 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase, type Tables } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
@@ -10,6 +11,7 @@ import { mensagemErro } from "@/lib/erros";
 import { CamposEndereco } from "@/components/CamposEndereco";
 import { ConfirmarExclusao } from "@/components/ConfirmarExclusao";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import IntegracoesBling from "@/client/Integracoes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -645,16 +647,20 @@ function Parametros() {
 }
 
 export default function Cadastros() {
+  // A aba vai na URL (?aba=): o retorno do Bling cai direto em Integrações.
+  const [params, setParams] = useSearchParams();
+  const aba = params.get("aba") ?? "entidades";
   return (
     <div className="space-y-4">
       <h1 className="titulo-pagina">Cadastros</h1>
-      <Tabs defaultValue="entidades">
+      <Tabs value={aba} onValueChange={(v) => setParams({ aba: v }, { replace: true })}>
         <TabsList>
           <TabsTrigger value="entidades">Empresas e sócios</TabsTrigger>
           <TabsTrigger value="contas">Contas</TabsTrigger>
           <TabsTrigger value="categorias">Categorias</TabsTrigger><TabsTrigger value="fornecedores">Fornecedores</TabsTrigger><TabsTrigger value="clientes">Clientes</TabsTrigger>
           <TabsTrigger value="cotacao">Cotação do ouro</TabsTrigger>
           <TabsTrigger value="parametros">Parâmetros</TabsTrigger>
+          <TabsTrigger value="integracoes">Integrações</TabsTrigger>
         </TabsList>
         <div className="mt-3 rounded-md border bg-background p-4">
           <TabsContent value="entidades"><Entidades /></TabsContent>
@@ -668,6 +674,7 @@ export default function Cadastros() {
           </TabsContent>
           <TabsContent value="cotacao"><Cotacao /></TabsContent>
           <TabsContent value="parametros"><Parametros /></TabsContent>
+          <TabsContent value="integracoes"><IntegracoesBling /></TabsContent>
         </div>
       </Tabs>
     </div>

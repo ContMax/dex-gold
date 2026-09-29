@@ -2,6 +2,9 @@
 //
 //   POST { entidade_id }   (JWT de um admin)
 //     → abre um `state` de 15 min e devolve { url } do Bling para o navegador ir.
+//   POST { acao: "configuracao", entidades: [...] }   (JWT de qualquer operador)
+//     → por empresa, se o aplicativo tem Client ID/Secret nos secrets; e se a
+//       origem do portal está em APP_ORIGENS. Só booleanos.
 //   GET  ?code=…&state=…   (o Bling redireciona o navegador para cá)
 //     → consome o `state`, troca o código por tokens, grava e devolve o navegador
 //       para a tela de Integrações do portal.
@@ -18,8 +21,10 @@ import { BLING_AUTORIZAR, cors, credenciaisDoApp, erro, json, pedirToken, supaba
 const origensPermitidas = () =>
   (Deno.env.get("APP_ORIGENS") ?? "http://localhost:8080").split(",").map((o) => o.trim()).filter(Boolean);
 
+// A conexão mora na aba Integrações de Cadastros.
 function voltar(para: string, params: Record<string, string>) {
-  const url = new URL("/integracoes", para);
+  const url = new URL("/cadastros", para);
+  url.searchParams.set("aba", "integracoes");
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   return new Response(null, { status: 302, headers: { Location: url.toString() } });
 }
@@ -35,12 +40,26 @@ Deno.serve(async (req) => {
   if (req.method === "POST") {
     const usuario = await usuarioDaRequisicao(req, db);
     if (!usuario) return erro("Sessão inválida.", 401);
-    if (usuario.papel !== "admin") return erro("Só administrador conecta o Bling.", 403);
 
     const origem = req.headers.get("Origin") ?? "";
-    if (!origensPermitidas().includes(origem)) return erro(`Origem não autorizada: ${origem || "(vazia)"}.`, 403);
+    const { acao, entidade_id, entidades } = await req.json().catch(() => ({}));
 
-    const { entidade_id } = await req.json().catch(() => ({}));
+    // Diagnóstico para a tela: por empresa, se o aplicativo dela tem Client ID/Secret
+    // nos secrets, e se esta origem pode receber o retorno. Só booleanos — nunca o valor.
+    if (acao === "configuracao") {
+      const apps: Record<string, boolean> = {};
+      for (const id of Array.isArray(entidades) ? entidades.slice(0, 20).map(String) : []) {
+        const { data } = await db.rpc("fn_bling_credenciais", { p_entidade: id }).maybeSingle();
+        const chave = (data as { chave?: string } | null)?.chave;
+        apps[id] = !!chave && !!Deno.env.get(`BLING_${chave}_CLIENT_ID`) && !!Deno.env.get(`BLING_${chave}_CLIENT_SECRET`);
+      }
+      return json({ apps, origemPermitida: origensPermitidas().includes(origem), admin: usuario.papel === "admin" });
+    }
+
+    if (usuario.papel !== "admin") return erro("Só administrador conecta o Bling.", 403);
+    if (!origensPermitidas().includes(origem)) {
+      return erro(`Este endereço do portal (${origem || "desconhecido"}) não está em APP_ORIGENS nos secrets do Supabase.`, 403);
+    }
     if (!entidade_id) return erro("Informe a empresa.");
 
     const { data, error } = await db

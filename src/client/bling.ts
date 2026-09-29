@@ -33,6 +33,12 @@ async function chamar<T>(funcao: string, corpo: Record<string, unknown>): Promis
   return data as T;
 }
 
+export type ConfiguracaoBling = { apps: Record<string, boolean>; origemPermitida: boolean; admin: boolean };
+
+// O que falta configurar, sem expor valor nenhum: secrets de cada aplicativo e APP_ORIGENS.
+export const configuracao = (entidades: string[]) =>
+  chamar<ConfiguracaoBling>("bling-autorizacao", { acao: "configuracao", entidades });
+
 // Devolve a URL do Bling para onde o navegador vai autorizar. Só admin.
 export const urlDeAutorizacao = (entidadeId: string) =>
   chamar<{ url: string }>("bling-autorizacao", { entidade_id: entidadeId }).then((r) => r.url);
