@@ -3645,6 +3645,36 @@ export type Database = {
           nf_de: number
         }[]
       }
+      fn_painel_periodo: {
+        Args: { p_ate?: string; p_de?: string; p_entidade: string }
+        Returns: {
+          alertas_aviso: number
+          alertas_bloqueio: number
+          caixa_data_fim: string
+          caixa_data_inicio: string
+          compras_peso_g: number
+          compras_qtd: number
+          compras_valor: number
+          contas_abertas: number
+          entradas: number
+          extrato_a_conciliar: number
+          pagar_a_vencer: number
+          pagar_previsto: number
+          pagar_quitado: number
+          pagar_titulos: number
+          pagar_vencido: number
+          receber_a_vencer: number
+          receber_previsto: number
+          receber_quitado: number
+          receber_titulos: number
+          receber_vencido: number
+          saidas: number
+          saldo_fim: number
+          saldo_inicio: number
+          vendas_qtd: number
+          vendas_valor: number
+        }[]
+      }
       fn_papel_atual: {
         Args: never
         Returns: Database["public"]["Enums"]["papel_usuario"]

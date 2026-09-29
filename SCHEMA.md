@@ -94,6 +94,15 @@ cadastra o cliente pelo CPF/CNPJ, cria a venda, os itens e confirma — para nã
 rascunho que o operador não pode apagar; é `security definer` porque cadastro de cliente é
 de admin pela policy da `9013`, com a guarda `fn_exigir_operador()`.
 
+**Painel por período (`9033`).** `fn_painel_periodo(entidade, de, ate)` devolve numa chamada o
+Painel inteiro do período escolhido (nulos = tudo): compras e vendas com data no período;
+títulos operacionais com **vencimento** no período — previsto, quitado, a vencer e vencido
+(saldo com vencimento antes de hoje); o caixa como ponte — saldo no início + entradas −
+saídas + contas abertas = saldo no fim, com o fim nunca depois de hoje, pela mesma conta da
+`vw_saldo_conta` numa data; extrato do período sem conciliação; alertas abertos do período,
+datados pela compra que os gerou. A própria migration confere que a ponte fecha e que "tudo"
+bate com a `vw_saldo_conta`.
+
 **Guardas que evitam saldo errado:**
 
 - Baixa não pode exceder o saldo do lançamento (duplo clique na tela de quitação).
