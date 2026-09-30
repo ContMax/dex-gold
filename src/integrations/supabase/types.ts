@@ -715,6 +715,7 @@ export type Database = {
         Row: {
           atendimento_id: string | null
           cancelada_motivo: string | null
+          cliente_id: string | null
           competencia: string | null
           created_at: string
           criado_por: string | null
@@ -728,7 +729,7 @@ export type Database = {
           nf_entrada_chave: string | null
           override_motivo: string | null
           peso_bruto_g: number | null
-          pessoa_id: string
+          pessoa_id: string | null
           situacao: Database["public"]["Enums"]["situacao_compra"]
           updated_at: string
           valor_pago: number
@@ -736,6 +737,7 @@ export type Database = {
         Insert: {
           atendimento_id?: string | null
           cancelada_motivo?: string | null
+          cliente_id?: string | null
           competencia?: string | null
           created_at?: string
           criado_por?: string | null
@@ -749,7 +751,7 @@ export type Database = {
           nf_entrada_chave?: string | null
           override_motivo?: string | null
           peso_bruto_g?: number | null
-          pessoa_id: string
+          pessoa_id?: string | null
           situacao?: Database["public"]["Enums"]["situacao_compra"]
           updated_at?: string
           valor_pago: number
@@ -757,6 +759,7 @@ export type Database = {
         Update: {
           atendimento_id?: string | null
           cancelada_motivo?: string | null
+          cliente_id?: string | null
           competencia?: string | null
           created_at?: string
           criado_por?: string | null
@@ -770,7 +773,7 @@ export type Database = {
           nf_entrada_chave?: string | null
           override_motivo?: string | null
           peso_bruto_g?: number | null
-          pessoa_id?: string
+          pessoa_id?: string | null
           situacao?: Database["public"]["Enums"]["situacao_compra"]
           updated_at?: string
           valor_pago?: number
@@ -781,6 +784,13 @@ export type Database = {
             columns: ["atendimento_id"]
             isOneToOne: false
             referencedRelation: "atendimento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
             referencedColumns: ["id"]
           },
           {
@@ -2877,6 +2887,7 @@ export type Database = {
       }
       vw_compra: {
         Row: {
+          cliente_id: string | null
           competencia: string | null
           composicao: string | null
           cpf: string | null
@@ -2913,6 +2924,13 @@ export type Database = {
             columns: ["venda_id"]
             isOneToOne: false
             referencedRelation: "venda"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
             referencedColumns: ["id"]
           },
           {
@@ -3646,6 +3664,7 @@ export type Database = {
           valor: number
         }[]
       }
+      fn_garantir_cliente: { Args: { p_cliente: Json }; Returns: string }
       fn_importar_venda_nfe: {
         Args: {
           p_cliente: Json
