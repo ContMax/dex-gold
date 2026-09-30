@@ -122,6 +122,14 @@ As regras de `fn_avaliar_compra` são de PF (teto de isenção por CPF, CPFs no 
 e não se aplicam à compra de CNPJ. O título a pagar vai para a categoria **2.6 Compra PJ**, ao lado
 da 2.1 Compra PF. `fn_garantir_cliente` acha ou cadastra o cliente pelo documento na importação.
 
+**Login de consulta (`9036`/`9037`).** O papel `consulta` lê tudo e não escreve nada. Toda
+policy de SELECT passou de `pode_operar()` para `pode_consultar()` (usuário ativo com qualquer
+papel); a escrita ficou onde estava — `pode_operar()`, `pode_supervisionar()`, `is_admin()` e
+`fn_exigir_operador()` —, então o consulta é recusado pelo banco em qualquer insert, update,
+delete ou RPC que escreve. `fn_painel_diario` dá vendas, entradas e saídas por dia (por mês
+acima de 62 dias) para o gráfico do Início; `fn_cadastrar_usuario(email, nome, papel)` liga um
+login de Authentication a um papel, pelo SQL Editor ou por admin.
+
 **Guardas que evitam saldo errado:**
 
 - Baixa não pode exceder o saldo do lançamento (duplo clique na tela de quitação).

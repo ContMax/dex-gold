@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
+import { useAuth } from "@/hooks/useAuth";
 import { usePeriodo } from "@/hooks/usePeriodo";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { invalidarFinanceiro } from "@/lib/queryClient";
@@ -21,6 +22,7 @@ type Venda = Views<"vw_venda_balcao">;
 
 export default function Vendas() {
   const { entidadeId } = useEntidade();
+  const { somenteLeitura } = useAuth();
   const [cancelando, setCancelando] = useState<Venda | null>(null);
   const [motivo, setMotivo] = useState("");
 
@@ -60,10 +62,12 @@ export default function Vendas() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="titulo-pagina">Vendas</h1>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild><Link to="/vendas/importar">Importar NF-e</Link></Button>
-          <Button asChild><Link to="/vendas/nova">Nova venda</Link></Button>
-        </div>
+        {!somenteLeitura && (
+          <div className="flex gap-2">
+            <Button variant="outline" asChild><Link to="/vendas/importar">Importar NF-e</Link></Button>
+            <Button asChild><Link to="/vendas/nova">Nova venda</Link></Button>
+          </div>
+        )}
       </div>
       <p className="text-sm text-muted-foreground">
         Venda da loja ao cliente — peça, item ou serviço. Cada venda confirmada vira um título a receber: à vista já nasce quitado, a prazo fica em aberto até o vencimento.
@@ -117,7 +121,7 @@ export default function Vendas() {
                 <TableCell>{v.titulo_situacao ? <SituacaoBadge situacao={v.titulo_situacao} /> : <span className="text-muted-foreground">—</span>}</TableCell>
                 <TableCell><SituacaoBadge situacao={v.situacao} /></TableCell>
                 <TableCell className="text-right">
-                  {v.situacao !== "cancelada" && (
+                  {!somenteLeitura && v.situacao !== "cancelada" && (
                     <Button variant="ghost" size="sm" onClick={() => { setCancelando(v); setMotivo(""); }}>Cancelar</Button>
                   )}
                 </TableCell>

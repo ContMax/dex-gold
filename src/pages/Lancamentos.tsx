@@ -45,7 +45,7 @@ const FAIXAS: { key: string; label: string; de: (h: Date) => string | null; ate:
 
 export default function Lancamentos() {
   const { entidadeId } = useEntidade();
-  const { userId } = useAuth();
+  const { userId, somenteLeitura } = useAuth();
   const [natureza, setNatureza] = useState<Natureza>("pagar");
   const [situacao, setSituacao] = useState("abertos");
   const [vencDe, setVencDe] = useState("");
@@ -103,8 +103,12 @@ export default function Lancamentos() {
       <div className="flex items-center justify-between">
         <h1 className="titulo-pagina">Contas a pagar e a receber</h1>
         <div className="flex items-center gap-3">
-          <Button variant="outline" asChild><Link to="/transferencias">Transferências</Link></Button>
-          <Button onClick={() => setEditar("")} disabled={!entidadeId}>Novo lançamento</Button>
+          {!somenteLeitura && (
+            <>
+              <Button variant="outline" asChild><Link to="/transferencias">Transferências</Link></Button>
+              <Button onClick={() => setEditar("")} disabled={!entidadeId}>Novo lançamento</Button>
+            </>
+          )}
           <Tabs value={natureza} onValueChange={(v) => { setNatureza(v as Natureza); setFaixa(null); }}>
             <TabsList>
               <TabsTrigger value="pagar">A pagar</TabsTrigger>
@@ -196,14 +200,14 @@ export default function Lancamentos() {
                 <TableCell className="text-right">{l.dias_atraso ? `${l.dias_atraso} d` : ""}</TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">
-                    {!l.cancelado && (l.saldo ?? 0) > 0 && (
+                    {!somenteLeitura && !l.cancelado && (l.saldo ?? 0) > 0 && (
                       <Button size="sm" variant="outline" onClick={() => setBaixar(l)}>Baixar</Button>
                     )}
                     {/* Automático se altera na origem; as regras estão no trigger da 9023. */}
-                    {!l.automatico && !l.cancelado && (
+                    {!somenteLeitura && !l.automatico && !l.cancelado && (
                       <Button size="sm" variant="ghost" onClick={() => setEditar(l.id!)}>Editar</Button>
                     )}
-                    {!l.automatico && !l.cancelado && (l.valor_baixado ?? 0) === 0 && (
+                    {!somenteLeitura && !l.automatico && !l.cancelado && (l.valor_baixado ?? 0) === 0 && (
                       <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setCancelar(l)}>Cancelar</Button>
                     )}
                   </div>

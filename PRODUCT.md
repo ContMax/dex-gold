@@ -12,7 +12,10 @@ web
   portal pelo cliente: lança contas a pagar e a receber, registra compras de ouro no balcão,
   dá baixa, importa extrato OFX e concilia. Trabalho repetitivo e de volume, feito todo dia.
 - **Dono da VO Joias (consulta).** Entra para ver a situação da empresa — saldo, painel,
-  DRE, resultado mensal e fluxo de caixa. Não é quem digita os lançamentos.
+  DRE, resultado mensal e fluxo de caixa. Não é quem digita os lançamentos. Desde 30/09/2026
+  tem login próprio, **consulta** (só leitura, no banco): abre no **Início**, feito para o
+  celular — quanto vendeu, quanto entrou, a receber e vencido, compras, saldo e o dia a dia —
+  e navega entre as empresas e PFs, com Vendas, Pagar / Receber e Relatórios só para ver.
 
 ## Product Purpose
 

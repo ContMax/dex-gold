@@ -10,18 +10,22 @@ import { empresaDaMarca, rotuloEntidade, rotuloEntidadeCompleto } from "@/lib/en
 import { cn } from "@/lib/utils";
 import { marca, marcaDaEmpresa } from "@/client/marca";
 
-const rotas = [
-  { to: "/", label: "Painel" },
-  { to: "/lancamentos", label: "Pagar / Receber" },
-  { to: "/conciliacao", label: "Conciliação" },
-  { to: "/compras", label: "Compras" },
-  { to: "/vendas", label: "Vendas" },
-  { to: "/relatorios", label: "Relatórios" },
-  { to: "/cadastros", label: "Cadastros" },
+// `leitura`: também aparece para o login de consulta (9037), que só vê e não escreve.
+const todasRotas = [
+  { to: "/", label: "Painel", leitura: true },
+  { to: "/lancamentos", label: "Pagar / Receber", leitura: true },
+  { to: "/conciliacao", label: "Conciliação", leitura: false },
+  { to: "/compras", label: "Compras", leitura: false },
+  { to: "/vendas", label: "Vendas", leitura: true },
+  { to: "/relatorios", label: "Relatórios", leitura: true },
+  { to: "/cadastros", label: "Cadastros", leitura: false },
 ];
 
 export default function Layout() {
-  const { session } = useAuth();
+  const { session, somenteLeitura } = useAuth();
+  const rotas = somenteLeitura
+    ? todasRotas.filter((r) => r.leitura).map((r) => (r.to === "/" ? { ...r, label: "Início" } : r))
+    : todasRotas;
   const { entidades, entidadeId, setEntidadeId } = useEntidade();
   const { pathname } = useLocation();
   const navRef = useRef<HTMLElement>(null);
