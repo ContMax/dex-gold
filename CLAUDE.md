@@ -213,6 +213,22 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 
 ---
 
+## Logins e papéis (30/09/2026)
+
+Dois tipos de login, com o banco garantindo a diferença (não só a tela):
+
+- **admin / supervisor / operador** — o portal inteiro, como sempre.
+- **consulta** (`9036`/`9037`) — o dono: vê todas as empresas e PFs, com o **Início**
+  (`src/client/InicioDono.tsx`), Vendas, Pagar / Receber e Relatórios, tudo só leitura. Toda
+  policy de leitura usa `pode_consultar()`; toda escrita continua em `pode_operar()` e nas
+  guardas — o consulta é recusado pelo banco mesmo que a tela falhe.
+
+**Criar um login (fluxo pelo Supabase):**
+1. **Authentication → Users → Add user → Create new user** (e-mail, senha, *Auto Confirm User*).
+2. **SQL Editor:** `select fn_cadastrar_usuario('email@dominio', 'Nome', 'consulta');`
+   — ou `'admin'`, `'supervisor'`, `'operador'`. Rodar de novo com outro papel troca o papel.
+3. **Desativar** (sem apagar histórico): `update usuario set ativo = false where id = (select id from auth.users where email = '...');`
+
 ## Pendências deste repo
 
 - ~~Terceiro administrador~~ — **resolvido em 10/09/2026.** `usuario` tem 3 linhas, todas

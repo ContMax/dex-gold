@@ -3637,6 +3637,14 @@ export type Database = {
         }[]
       }
       fn_brl: { Args: { v: number }; Returns: string }
+      fn_cadastrar_usuario: {
+        Args: {
+          p_email: string
+          p_nome: string
+          p_papel: Database["public"]["Enums"]["papel_usuario"]
+        }
+        Returns: string
+      }
       fn_cancelar_transferencia: {
         Args: { p_motivo: string; p_transferencia: string }
         Returns: undefined
@@ -3680,6 +3688,15 @@ export type Database = {
           faltando: number
           nf_ate: number
           nf_de: number
+        }[]
+      }
+      fn_painel_diario: {
+        Args: { p_ate?: string; p_de?: string; p_entidade: string }
+        Returns: {
+          dia: string
+          entradas: number
+          saidas: number
+          vendas: number
         }[]
       }
       fn_painel_periodo: {
@@ -3757,6 +3774,7 @@ export type Database = {
       fn_verificar_levas_sem_apuracao: { Args: never; Returns: number }
       immutable_unaccent: { Args: { "": string }; Returns: string }
       is_admin: { Args: never; Returns: boolean }
+      pode_consultar: { Args: never; Returns: boolean }
       pode_operar: { Args: never; Returns: boolean }
       pode_supervisionar: { Args: never; Returns: boolean }
       show_limit: { Args: never; Returns: number }
@@ -3772,7 +3790,7 @@ export type Database = {
         | "ted_dinheiro"
       metal: "ouro" | "prata" | "platina"
       natureza_lancamento: "pagar" | "receber"
-      papel_usuario: "admin" | "supervisor" | "operador"
+      papel_usuario: "admin" | "supervisor" | "operador" | "consulta"
       severidade: "aviso" | "bloqueio"
       situacao_atendimento:
         | "recebido"
@@ -3926,7 +3944,7 @@ export const Constants = {
       ],
       metal: ["ouro", "prata", "platina"],
       natureza_lancamento: ["pagar", "receber"],
-      papel_usuario: ["admin", "supervisor", "operador"],
+      papel_usuario: ["admin", "supervisor", "operador", "consulta"],
       severidade: ["aviso", "bloqueio"],
       situacao_atendimento: [
         "recebido",
