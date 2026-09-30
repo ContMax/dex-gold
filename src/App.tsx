@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
@@ -19,6 +20,19 @@ import VendaImportar from "@/pages/VendaImportar";
 import Cadastros from "@/pages/Cadastros";
 import Relatorios from "@/pages/Relatorios";
 import Transferencias from "@/pages/Transferencias";
+import InicioDono from "@/client/InicioDono";
+
+// Login de consulta (9037): só as telas de leitura. O resto volta para o Início —
+// e, mesmo que alguém chegue lá, o banco recusa qualquer escrita dele.
+function SoOperador({ children }: { children: ReactNode }) {
+  const { somenteLeitura } = useAuth();
+  return somenteLeitura ? <Navigate to="/" replace /> : <>{children}</>;
+}
+
+function Inicio() {
+  const { somenteLeitura } = useAuth();
+  return somenteLeitura ? <InicioDono /> : <Painel />;
+}
 
 function Protegido() {
   const { session, loading } = useAuth();
@@ -40,18 +54,18 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route element={<Protegido />}>
-              <Route path="/" element={<Painel />} />
+              <Route path="/" element={<Inicio />} />
               <Route path="/lancamentos" element={<Lancamentos />} />
-              <Route path="/conciliacao" element={<Conciliacao />} />
-              <Route path="/compras" element={<Compras />} />
-              <Route path="/compras/nova" element={<CompraNova />} />
-              <Route path="/compras/importar" element={<CompraImportar />} />
+              <Route path="/conciliacao" element={<SoOperador><Conciliacao /></SoOperador>} />
+              <Route path="/compras" element={<SoOperador><Compras /></SoOperador>} />
+              <Route path="/compras/nova" element={<SoOperador><CompraNova /></SoOperador>} />
+              <Route path="/compras/importar" element={<SoOperador><CompraImportar /></SoOperador>} />
               <Route path="/vendas" element={<Vendas />} />
-              <Route path="/vendas/nova" element={<VendaNova />} />
-              <Route path="/vendas/importar" element={<VendaImportar />} />
-              <Route path="/transferencias" element={<Transferencias />} />
+              <Route path="/vendas/nova" element={<SoOperador><VendaNova /></SoOperador>} />
+              <Route path="/vendas/importar" element={<SoOperador><VendaImportar /></SoOperador>} />
+              <Route path="/transferencias" element={<SoOperador><Transferencias /></SoOperador>} />
               <Route path="/relatorios" element={<Relatorios />} />
-              <Route path="/cadastros" element={<Cadastros />} />
+              <Route path="/cadastros" element={<SoOperador><Cadastros /></SoOperador>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
