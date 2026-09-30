@@ -9,7 +9,7 @@ import { invalidarFinanceiro } from "@/lib/queryClient";
 import { mensagemErro } from "@/lib/erros";
 import { lerNotaFiscal, lerXmlNfe, type NotaLida } from "@/lib/nfe";
 import { BuscarNoBling, type NotaBaixada } from "@/client/BuscarNoBling";
-import { brl, cnpj as fmtCnpj, cpf as fmtCpf, data as fmtData, num } from "@/lib/format";
+import { brl, cnpj as fmtCnpj, data as fmtData, documento as fmtDocumento, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,6 +50,8 @@ export default function CompraImportar() {
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [chavesExistentes, setChavesExistentes] = useState<Set<string>>(new Set());
   const [cpfsExistentes, setCpfsExistentes] = useState<Map<string, string>>(new Map());
+  // Quem vende pode ser empresa (9035): o CNPJ vai para Clientes, sem as regras de PF.
+  const [cnpjsExistentes, setCnpjsExistentes] = useState<Set<string>>(new Set());
   const [lendo, setLendo] = useState(false);
   const [importando, setImportando] = useState(false);
   const [arrastando, setArrastando] = useState(false);
@@ -65,7 +67,7 @@ export default function CompraImportar() {
       const outra = entidades.find((e) => e.documento === n.emitCnpj);
       return { pronta: false, rotulo: "Outra empresa", detalhe: outra ? `Emitida por ${outra.nome}: troque a empresa no seletor.` : `Emitente ${fmtCnpj(n.emitCnpj)} não é esta empresa.` };
     }
-    if (!n.destDocumento || n.destDocumento.length !== 11) return { pronta: false, rotulo: "Destinatário não é CPF", detalhe: "Só compra de pessoa física." };
+    if (!n.destDocumento || ![11, 14].includes(n.destDocumento.length)) return { pronta: false, rotulo: "Destinatário sem CPF ou CNPJ" };
     if (!n.destNome) return { pronta: false, rotulo: "Sem nome do cliente" };
     if (!n.valor || n.valor <= 0) return { pronta: false, rotulo: "Sem valor" };
     if (!n.dataEmissao) return { pronta: false, rotulo: "Sem data de emissão" };
@@ -123,12 +125,16 @@ export default function CompraImportar() {
       // terminar depois de arquivos soltos no meio dela.
       const chaves = novas.map((l) => l.nota?.chave).filter((c): c is string => !!c);
       const cpfs = novas.map((l) => l.nota?.destDocumento).filter((c): c is string => c?.length === 11);
-      const [rc, rp] = await Promise.all([
+      const cnpjs = novas.map((l) => l.nota?.destDocumento).filter((c): c is string => c?.length === 14);
+      const [rc, rp, rj] = await Promise.all([
         chaves.length ? supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", chaves).neq("situacao", "cancelada") : Promise.resolve({ data: [], error: null }),
         cpfs.length ? supabase.from("pessoa").select("id, cpf").in("cpf", cpfs) : Promise.resolve({ data: [], error: null }),
+        cnpjs.length ? supabase.from("cliente").select("documento").in("documento", cnpjs) : Promise.resolve({ data: [], error: null }),
       ]);
       if (rc.error) throw rc.error;
       if (rp.error) throw rp.error;
+      if (rj.error) throw rj.error;
+      setCnpjsExistentes((prev) => new Set([...prev, ...(rj.data ?? []).map((c) => c.documento!)]));
       setChavesExistentes((prev) => new Set([...prev, ...(rc.data ?? []).map((c) => c.nf_entrada_chave!)]));
       setCpfsExistentes((prev) => new Map([...prev, ...(rp.data ?? []).map((p) => [p.cpf, p.id] as const)]));
       setLinhas((ls) => {
@@ -153,9 +159,21 @@ export default function CompraImportar() {
     const n = l.nota!;
     let compraId: string | null = null;
     try {
-      let pessoaId = pessoas.get(n.destDocumento!);
-      if (!pessoaId) {
-        const e = n.endereco;
+      const e = n.endereco;
+      const pj = n.destDocumento!.length === 14;
+      let pessoaId: string | null = null;
+      let clienteId: string | null = null;
+      if (pj) {
+        // Empresa: acha ou cadastra em Clientes pelo CNPJ (fn_garantir_cliente, 9035).
+        const { data, error } = await supabase.rpc("fn_garantir_cliente", {
+          p_cliente: { documento: n.destDocumento, nome: n.destNome, cep: e.cep, logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf },
+        });
+        if (error) throw error;
+        clienteId = data;
+      } else {
+        pessoaId = pessoas.get(n.destDocumento!) ?? null;
+      }
+      if (!pj && !pessoaId) {
         const { data: p, error } = await supabase.from("pessoa").insert({
           cpf: n.destDocumento!, nome: n.destNome!.trim(),
           logradouro: e.logradouro, numero: e.numero, complemento: e.complemento,
@@ -167,7 +185,7 @@ export default function CompraImportar() {
       }
 
       const compra: TablesInsert<"compra"> = {
-        entidade_id: entidadeId, pessoa_id: pessoaId, data: n.dataEmissao!, valor_pago: n.valor!,
+        entidade_id: entidadeId, pessoa_id: pessoaId, cliente_id: clienteId, data: n.dataEmissao!, valor_pago: n.valor!,
         forma_pagamento: l.forma, nf_entrada: n.numero, nf_entrada_chave: n.chave,
         peso_bruto_g: n.pesoG, descricao_joias: n.descricao, situacao: "rascunho", criado_por: userId,
       };
@@ -243,7 +261,7 @@ export default function CompraImportar() {
 
       <p className="text-sm text-muted-foreground">
         Busque as notas de entrada direto no Bling ou envie o XML ou o PDF da DANFE, uma ou várias de uma vez. Cada nota vira uma compra
-        confirmada de {entidade?.nome ?? "…"}, com o cliente cadastrado pelo CPF e o título a pagar gerado. A nota não informa
+        confirmada de {entidade?.nome ?? "…"}, com o cliente cadastrado pelo CPF (pessoa física) ou pelo CNPJ (empresa, em Clientes) e o título a pagar gerado. A nota não informa
         teor nem forma de pagamento: a forma vem como PIX e pode ser trocada antes de importar.
       </p>
 
@@ -312,8 +330,9 @@ export default function CompraImportar() {
                       <TableCell>
                         <div>{n?.destNome ?? "—"}</div>
                         <div className="text-xs text-muted-foreground">
-                          {n?.destDocumento?.length === 11 ? fmtCpf(n.destDocumento) : n?.destDocumento ?? ""}
-                          {s.pronta && !r && n?.destDocumento && !cpfsExistentes.has(n.destDocumento) && " · cliente novo"}
+                          {n?.destDocumento ? fmtDocumento(n.destDocumento) : ""}
+                          {n?.destDocumento?.length === 14 && " · empresa"}
+                          {s.pronta && !r && n?.destDocumento && !cpfsExistentes.has(n.destDocumento) && !cnpjsExistentes.has(n.destDocumento) && " · cliente novo"}
                         </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-right tabular-nums">{n?.pesoG != null ? `${num(n.pesoG, 1)} g` : "—"}</TableCell>

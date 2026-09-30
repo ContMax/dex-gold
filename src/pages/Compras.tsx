@@ -5,7 +5,7 @@ import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
 import { usePeriodo } from "@/hooks/usePeriodo";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
-import { brl, cpf, data as fmtData, num } from "@/lib/format";
+import { brl, data as fmtData, documento, num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
@@ -71,7 +71,7 @@ export default function Compras() {
                 <TableCell>{fmtData(c.data)}</TableCell>
                 <TableCell>
                   <div>{c.pessoa_nome}</div>
-                  <div className="text-xs text-muted-foreground">{cpf(c.cpf)}</div>
+                  <div className="text-xs text-muted-foreground">{documento(c.cpf)}</div>
                 </TableCell>
                 <TableCell className="text-xs">{c.forma_pagamento?.replace("_", " + ").toUpperCase()}</TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{c.peso_bruto_g != null ? `${num(c.peso_bruto_g, 1)} g` : "—"}</TableCell>

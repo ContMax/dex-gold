@@ -114,6 +114,14 @@ no extrato e data; ou 1 a 3 títulos em aberto que somam o valor), com "certa" o
 `fn_baixar_pelo_extrato` e `fn_conciliar_extrato` gravam o que a operadora aceitou, numa
 transação. Nada é baixado sem clique.
 
+**Compra de empresa (`9035`).** A compra nasceu para o ouro comprado de pessoa física, mas a
+L'Femme também compra de empresas (NF-e de entrada com destinatário CNPJ). Quem vende continua
+sendo o "cliente" da compra: PF em `pessoa` (como sempre), PJ em `cliente` (que já aceita CNPJ).
+`compra.cliente_id` entrou e `pessoa_id` deixou de ser obrigatório — exatamente um dos dois.
+As regras de `fn_avaliar_compra` são de PF (teto de isenção por CPF, CPFs no mesmo dia e endereço)
+e não se aplicam à compra de CNPJ. O título a pagar vai para a categoria **2.6 Compra PJ**, ao lado
+da 2.1 Compra PF. `fn_garantir_cliente` acha ou cadastra o cliente pelo documento na importação.
+
 **Guardas que evitam saldo errado:**
 
 - Baixa não pode exceder o saldo do lançamento (duplo clique na tela de quitação).
