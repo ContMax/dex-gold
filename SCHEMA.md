@@ -127,8 +127,16 @@ policy de SELECT passou de `pode_operar()` para `pode_consultar()` (usuário ati
 papel); a escrita ficou onde estava — `pode_operar()`, `pode_supervisionar()`, `is_admin()` e
 `fn_exigir_operador()` —, então o consulta é recusado pelo banco em qualquer insert, update,
 delete ou RPC que escreve. `fn_painel_diario` dá vendas, entradas e saídas por dia (por mês
-acima de 62 dias) para o gráfico do Início; `fn_cadastrar_usuario(email, nome, papel)` liga um
+acima de 62 dias) para o gráfico do Dashboard do operador; `fn_cadastrar_usuario(email, nome, papel)` liga um
 login de Authentication a um papel, pelo SQL Editor ou por admin.
+
+**Login automático e dois papéis (`9038`/`9039`, 01/10/2026).** O trigger
+`trg_usuario_de_login` em `auth.users` cria a linha em `usuario` para todo login novo, como
+`operador` ativo — antes o app abria vazio até alguém rodar `fn_cadastrar_usuario`. O portal
+passou a ter só `admin` (escreve) e `operador` (só lê, o antigo consulta): `pode_operar()` e
+`pode_supervisionar()` viraram só admin, e a constraint `usuario_papel_valido` barra
+`supervisor` e `consulta`, que ficam no enum. Liberar uma escrita ao operador é trocar a policy
+ou a guarda daquela escrita para `fn_papel_atual() in ('admin', 'operador')`, uma a uma.
 
 **Guardas que evitam saldo errado:**
 
@@ -240,9 +248,14 @@ tolerância em vez de ser exata.
 
 | Papel | Pode |
 |---|---|
-| `operador` | Lançar compras, pessoas, atendimentos, levas, lançamentos, baixas, conciliação. Tratar alertas. |
-| `supervisor` | Tudo do operador, mais apuração, importações, contraparte e exclusões. |
-| `admin` | Tudo, mais entidades, parâmetros, teores, plano de contas, contas bancárias e usuários. |
+Desde `9039` (01/10/2026) só dois:
+
+| Papel | Pode |
+|---|---|
+| `operador` | Ler tudo. Nenhuma escrita — liberadas uma a uma, quando decidido. |
+| `admin` | Tudo: lançamentos, compras, baixas, conciliação, importações, apuração, exclusões, cadastros estruturais e usuários. |
+
+`supervisor` e `consulta` ficam no enum, barrados pela constraint `usuario_papel_valido`.
 
 RLS ligado em todas as tabelas, sem nenhuma policy `using (true)`: toda leitura
 passa por `pode_operar()`, que exige usuário cadastrado e ativo.

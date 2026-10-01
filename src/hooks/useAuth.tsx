@@ -5,7 +5,8 @@ import type { Enums } from "@/integrations/supabase/types";
 
 export type Papel = Enums<"papel_usuario">;
 
-// `somenteLeitura`: o login de consulta (9036/9037) — vê tudo, não escreve nada.
+// `somenteLeitura`: todo login que não é admin — o operador (9039, antes o consulta
+// de 9036/9037) vê tudo e não escreve nada.
 // A tela esconde o que ele não pode fazer; quem garante é o banco (RLS e as guardas).
 type Auth = {
   session: Session | null;
@@ -53,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, loading]);
 
   return (
-    <Ctx.Provider value={{ session, loading: loading || !papelLido, userId, papel, somenteLeitura: papel === "consulta" }}>
+    <Ctx.Provider value={{ session, loading: loading || !papelLido, userId, papel, somenteLeitura: papel !== "admin" }}>
       {children}
     </Ctx.Provider>
   );
