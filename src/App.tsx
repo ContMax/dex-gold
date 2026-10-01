@@ -20,18 +20,18 @@ import VendaImportar from "@/pages/VendaImportar";
 import Cadastros from "@/pages/Cadastros";
 import Relatorios from "@/pages/Relatorios";
 import Transferencias from "@/pages/Transferencias";
-import InicioDono from "@/client/InicioDono";
+import Dashboard from "@/client/Dashboard";
 
-// Login de consulta (9037): só as telas de leitura. O resto volta para o Início —
+// Login operador (só leitura, 9039): só o Dashboard. Qualquer outra tela volta para ele —
 // e, mesmo que alguém chegue lá, o banco recusa qualquer escrita dele.
-function SoOperador({ children }: { children: ReactNode }) {
+function SoAdmin({ children }: { children: ReactNode }) {
   const { somenteLeitura } = useAuth();
   return somenteLeitura ? <Navigate to="/" replace /> : <>{children}</>;
 }
 
 function Inicio() {
   const { somenteLeitura } = useAuth();
-  return somenteLeitura ? <InicioDono /> : <Painel />;
+  return somenteLeitura ? <Dashboard /> : <Painel />;
 }
 
 function Protegido() {
@@ -55,17 +55,17 @@ export default function App() {
           <Routes>
             <Route element={<Protegido />}>
               <Route path="/" element={<Inicio />} />
-              <Route path="/lancamentos" element={<Lancamentos />} />
-              <Route path="/conciliacao" element={<SoOperador><Conciliacao /></SoOperador>} />
-              <Route path="/compras" element={<SoOperador><Compras /></SoOperador>} />
-              <Route path="/compras/nova" element={<SoOperador><CompraNova /></SoOperador>} />
-              <Route path="/compras/importar" element={<SoOperador><CompraImportar /></SoOperador>} />
-              <Route path="/vendas" element={<Vendas />} />
-              <Route path="/vendas/nova" element={<SoOperador><VendaNova /></SoOperador>} />
-              <Route path="/vendas/importar" element={<SoOperador><VendaImportar /></SoOperador>} />
-              <Route path="/transferencias" element={<SoOperador><Transferencias /></SoOperador>} />
-              <Route path="/relatorios" element={<Relatorios />} />
-              <Route path="/cadastros" element={<SoOperador><Cadastros /></SoOperador>} />
+              <Route path="/lancamentos" element={<SoAdmin><Lancamentos /></SoAdmin>} />
+              <Route path="/conciliacao" element={<SoAdmin><Conciliacao /></SoAdmin>} />
+              <Route path="/compras" element={<SoAdmin><Compras /></SoAdmin>} />
+              <Route path="/compras/nova" element={<SoAdmin><CompraNova /></SoAdmin>} />
+              <Route path="/compras/importar" element={<SoAdmin><CompraImportar /></SoAdmin>} />
+              <Route path="/vendas" element={<SoAdmin><Vendas /></SoAdmin>} />
+              <Route path="/vendas/nova" element={<SoAdmin><VendaNova /></SoAdmin>} />
+              <Route path="/vendas/importar" element={<SoAdmin><VendaImportar /></SoAdmin>} />
+              <Route path="/transferencias" element={<SoAdmin><Transferencias /></SoAdmin>} />
+              <Route path="/relatorios" element={<SoAdmin><Relatorios /></SoAdmin>} />
+              <Route path="/cadastros" element={<SoAdmin><Cadastros /></SoAdmin>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
