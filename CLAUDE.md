@@ -213,21 +213,29 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 
 ---
 
-## Logins e papéis (30/09/2026)
+## Logins e papéis (01/10/2026)
 
-Dois tipos de login, com o banco garantindo a diferença (não só a tela):
+Só **dois papéis**, com o banco garantindo a diferença (não só a tela) — `9039`:
 
-- **admin / supervisor / operador** — o portal inteiro, como sempre.
-- **consulta** (`9036`/`9037`) — o dono: vê todas as empresas e PFs, com o **Início**
-  (`src/client/InicioDono.tsx`), Vendas, Pagar / Receber e Relatórios, tudo só leitura. Toda
-  policy de leitura usa `pode_consultar()`; toda escrita continua em `pode_operar()` e nas
-  guardas — o consulta é recusado pelo banco mesmo que a tela falhe.
+- **admin** — o portal inteiro.
+- **operador** — só leitura (o antigo `consulta` de `9036`/`9037`): vê todas as empresas e
+  PFs, numa página só: o **Dashboard** (`src/client/Dashboard.tsx`). Pagar / Receber, Vendas
+  e Relatórios saem do menu dele e voltam para `/`.
+  Leitura em `pode_consultar()`; `pode_operar()` e `pode_supervisionar()` agora são **só
+  admin**, então o operador é recusado pelo banco em toda escrita. No front,
+  `somenteLeitura = papel !== 'admin'`.
+- `supervisor` e `consulta` continuam no enum, mas a constraint `usuario_papel_valido` não
+  deixa usá-los.
+- **Liberar uma função ao operador:** trocar a policy/guarda **daquela escrita** para
+  `fn_papel_atual() in ('admin', 'operador')` e mostrar o botão na tela. Nunca devolver o
+  operador a `pode_operar()` — abriria toda escrita de uma vez.
 
 **Criar um login (fluxo pelo Supabase):**
 1. **Authentication → Users → Add user → Create new user** (e-mail, senha, *Auto Confirm User*).
-2. **SQL Editor:** `select fn_cadastrar_usuario('email@dominio', 'Nome', 'consulta');`
-   — ou `'admin'`, `'supervisor'`, `'operador'`. Rodar de novo com outro papel troca o papel.
-3. **Desativar** (sem apagar histórico): `update usuario set ativo = false where id = (select id from auth.users where email = '...');`
+   O trigger `trg_usuario_de_login` (`9038`) cria a linha em `usuario` sozinho, como
+   **operador** ativo.
+2. Se for admin: **Table Editor → usuario**, trocar `papel` para `admin`.
+3. **Desativar** (sem apagar histórico): `ativo = false` na mesma tabela.
 
 ## Pendências deste repo
 

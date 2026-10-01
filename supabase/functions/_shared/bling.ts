@@ -31,7 +31,7 @@ export function supabaseAdmin(): SupabaseClient {
   return createClient(Deno.env.get("SUPABASE_URL")!, chave, { auth: { persistSession: false } });
 }
 
-export type Papel = "admin" | "supervisor" | "operador";
+export type Papel = "admin" | "operador"; // 9039: só dois papéis
 
 // O verify_jwt da plataforma está desligado (o retorno do OAuth chega sem JWT),
 // então quem chama é validado aqui: sessão válida + usuário ativo no `usuario`.
