@@ -3790,7 +3790,7 @@ export type Database = {
         | "ted_dinheiro"
       metal: "ouro" | "prata" | "platina"
       natureza_lancamento: "pagar" | "receber"
-      papel_usuario: "admin" | "supervisor" | "operador" | "consulta"
+      papel_usuario: "admin" | "operador"
       severidade: "aviso" | "bloqueio"
       situacao_atendimento:
         | "recebido"
@@ -3944,7 +3944,7 @@ export const Constants = {
       ],
       metal: ["ouro", "prata", "platina"],
       natureza_lancamento: ["pagar", "receber"],
-      papel_usuario: ["admin", "supervisor", "operador", "consulta"],
+      papel_usuario: ["admin", "operador"],
       severidade: ["aviso", "bloqueio"],
       situacao_atendimento: [
         "recebido",

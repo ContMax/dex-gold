@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase, type Tables } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
+import { fetchAll } from "@/lib/fetchAll";
 import { brl, data as fmtData, documento as fmtDocumento, hoje, num, telefone as fmtTelefone } from "@/lib/format";
 import { NATUREZAS_JURIDICAS, REGIMES, rotuloNaturezaJuridica, rotuloRegime } from "@/lib/entidade";
 import { CONTRIBUINTE } from "@/lib/fornecedor";
@@ -23,6 +24,12 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 
 function useLista<T>(key: string, fn: () => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
   return useQuery({ queryKey: [key], queryFn: async () => { const { data, error } = await fn(); if (error) throw new Error(error.message); return data ?? []; } });
+}
+
+// Cadastro que cresce sozinho (cliente vem da importação de NF) passa de 1000
+// linhas: lista por fetchAll, com id de desempate para a paginação não pular ninguém.
+function useListaToda<T>(key: string, tabela: "cliente" | "fornecedor") {
+  return useQuery({ queryKey: [key], queryFn: () => fetchAll<T>((de, ate) => supabase.from(tabela).select("*").order("nome").order("id").range(de, ate) as never) });
 }
 
 function useSalvar(key: string, fn: (v: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>, onOk: () => void) {
@@ -328,7 +335,7 @@ function Cotacao() {
 
 // ---------------------------------------------------------------- fornecedores
 export function Fornecedores() {
-  const lista = useLista<Tables<"fornecedor">>("cad_fornecedores", () => supabase.from("fornecedor").select("*").order("nome"));
+  const lista = useListaToda<Tables<"fornecedor">>("cad_fornecedores", "fornecedor");
   const [edit, setEdit] = useState<Partial<Tables<"fornecedor">> | null>(null);
   const salvar = useSalvar("cad_fornecedores", (v) => (v.id ? supabase.from("fornecedor").update(v as never).eq("id", v.id as string) : supabase.from("fornecedor").insert(v as never)), () => setEdit(null));
   const [excluir, setExcluir] = useState<Tables<"fornecedor"> | null>(null);
@@ -515,7 +522,7 @@ function ContatosFornecedor({ fornecedorId }: { fornecedorId: string }) {
 // balcão — cadastros separados de propósito: pessoa tem CPF obrigatório e a
 // regra do teto de isenção, e cliente PJ não caberia lá.
 function Clientes() {
-  const lista = useLista<Tables<"cliente">>("cad_clientes", () => supabase.from("cliente").select("*").order("nome"));
+  const lista = useListaToda<Tables<"cliente">>("cad_clientes", "cliente");
   const [edit, setEdit] = useState<Partial<Tables<"cliente">> | null>(null);
   const [excluir, setExcluir] = useState<Tables<"cliente"> | null>(null);
   const salvar = useSalvar("cad_clientes", (v) => (v.id ? supabase.from("cliente").update(v as never).eq("id", v.id as string) : supabase.from("cliente").insert(v as never)), () => setEdit(null));

@@ -14,7 +14,8 @@ export async function fetchAll<T>(build: (from: number, to: number) => Page<T>):
     linhas.push(...lote);
     if (lote.length < PAGE) break;
     from += PAGE;
-    if (from > 50_000) break; // trava de segurança
+    // Trava de segurança: falha alto em vez de devolver lista cortada sem aviso.
+    if (from > 50_000) throw new Error("Consulta passou de 50.000 linhas. Filtre por período ou entidade.");
   }
   return linhas;
 }

@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEntidade } from "@/hooks/useEntidade";
 import { invalidarFinanceiro, queryClient } from "@/lib/queryClient";
 import { mensagemErro } from "@/lib/erros";
+import { emLotes } from "@/lib/emLotes";
 import { addDays, format, parseISO } from "date-fns";
 import { formaRecebimentoDoTPag, lerXmlNfe, rotuloTPag, type NotaLida } from "@/lib/nfe";
 import { ehRefinaria, PRAZO_REFINARIA_DIAS, REFINARIAS } from "@/client/refinaria";
@@ -121,9 +122,9 @@ export default function VendaImportar() {
 
   async function chavesJaImportadas(chaves: string[]) {
     if (!chaves.length) return new Set<string>();
-    const { data, error } = await supabase.from("venda_balcao").select("nf_saida_chave").in("nf_saida_chave", chaves).neq("situacao", "cancelada");
-    if (error) throw new Error(mensagemErro(error));
-    return new Set((data ?? []).map((v) => v.nf_saida_chave!));
+    const data = await emLotes(chaves, (lote) => supabase.from("venda_balcao").select("nf_saida_chave").in("nf_saida_chave", lote).neq("situacao", "cancelada"))
+      .catch((e) => { throw new Error(mensagemErro(e)); });
+    return new Set(data.map((v) => v.nf_saida_chave!));
   }
 
   async function adicionarLinhas(novas: Linha[]) {

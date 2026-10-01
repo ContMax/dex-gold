@@ -134,8 +134,8 @@ login de Authentication a um papel, pelo SQL Editor ou por admin.
 `trg_usuario_de_login` em `auth.users` cria a linha em `usuario` para todo login novo, como
 `operador` ativo — antes o app abria vazio até alguém rodar `fn_cadastrar_usuario`. O portal
 passou a ter só `admin` (escreve) e `operador` (só lê, o antigo consulta): `pode_operar()` e
-`pode_supervisionar()` viraram só admin, e a constraint `usuario_papel_valido` barra
-`supervisor` e `consulta`, que ficam no enum. Liberar uma escrita ao operador é trocar a policy
+`pode_supervisionar()` viraram só admin. Na `9041` o enum `papel_usuario` foi recriado só com
+`admin` e `operador`: `supervisor` e `consulta` deixaram de existir. Liberar uma escrita ao operador é trocar a policy
 ou a guarda daquela escrita para `fn_papel_atual() in ('admin', 'operador')`, uma a uma.
 
 **Guardas que evitam saldo errado:**
@@ -236,6 +236,17 @@ em `apuracao_historico`. É a defesa possível contra uma planilha que a contrap
 pode editar sem aviso — mas é remendo. O certo é pedir a eles um documento de
 apuração por leva.
 
+**Histórico financeiro não sai em cascata** (`9040`, 01/10/2026). Apagar um
+`lancamento` com baixa, uma `baixa` ou `extrato_item` conciliado, uma `compra` com
+apuração ou alerta, uma `apuracao` com histórico, ou uma `leva` com alerta é
+**recusado pelo banco** (`on delete restrict`). Antes era `cascade`: um delete no
+Table Editor levava pagamentos, conciliações e alertas junto, em silêncio. Para
+apagar de verdade, apaga-se o filho primeiro, de propósito. Itens sem valor
+próprio (`compra_item`, `venda_balcao_item`, contatos, `documento`, `venda_nota`,
+`atendimento_midia`) continuam em cascata. Na mesma migration, `fn_apuracao_historico`
+virou `security definer`: sem isso o trigger batia no RLS de `apuracao_historico`
+(que não tem policy de INSERT) e corrigir uma apuração dava erro.
+
 **Pureza é snapshot.** `compra_item.pureza_declarada` guarda a pureza no momento
 do lançamento. Se a tabela `teor` mudar amanhã, o histórico não se reescreve.
 
@@ -246,8 +257,6 @@ tolerância em vez de ser exata.
 
 ## Papéis
 
-| Papel | Pode |
-|---|---|
 Desde `9039` (01/10/2026) só dois:
 
 | Papel | Pode |
@@ -255,10 +264,10 @@ Desde `9039` (01/10/2026) só dois:
 | `operador` | Ler tudo. Nenhuma escrita — liberadas uma a uma, quando decidido. |
 | `admin` | Tudo: lançamentos, compras, baixas, conciliação, importações, apuração, exclusões, cadastros estruturais e usuários. |
 
-`supervisor` e `consulta` ficam no enum, barrados pela constraint `usuario_papel_valido`.
+O enum `papel_usuario` só tem esses dois valores (`9041`). `supervisor` e `consulta` foram removidos.
 
 RLS ligado em todas as tabelas, sem nenhuma policy `using (true)`: toda leitura
-passa por `pode_operar()`, que exige usuário cadastrado e ativo.
+passa por `pode_consultar()`, que exige usuário cadastrado e ativo (`9037`).
 
 ## Próximos passos
 
