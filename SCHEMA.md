@@ -127,7 +127,7 @@ policy de SELECT passou de `pode_operar()` para `pode_consultar()` (usuário ati
 papel); a escrita ficou onde estava — `pode_operar()`, `pode_supervisionar()`, `is_admin()` e
 `fn_exigir_operador()` —, então o consulta é recusado pelo banco em qualquer insert, update,
 delete ou RPC que escreve. `fn_painel_diario` dá vendas, entradas e saídas por dia (por mês
-acima de 62 dias) para o gráfico do Início; `fn_cadastrar_usuario(email, nome, papel)` liga um
+acima de 62 dias) para o gráfico do Dashboard do operador; `fn_cadastrar_usuario(email, nome, papel)` liga um
 login de Authentication a um papel, pelo SQL Editor ou por admin.
 
 **Login automático e dois papéis (`9038`/`9039`, 01/10/2026).** O trigger
