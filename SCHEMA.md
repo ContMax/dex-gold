@@ -134,8 +134,8 @@ login de Authentication a um papel, pelo SQL Editor ou por admin.
 `trg_usuario_de_login` em `auth.users` cria a linha em `usuario` para todo login novo, como
 `operador` ativo — antes o app abria vazio até alguém rodar `fn_cadastrar_usuario`. O portal
 passou a ter só `admin` (escreve) e `operador` (só lê, o antigo consulta): `pode_operar()` e
-`pode_supervisionar()` viraram só admin, e a constraint `usuario_papel_valido` barra
-`supervisor` e `consulta`, que ficam no enum. Liberar uma escrita ao operador é trocar a policy
+`pode_supervisionar()` viraram só admin. Na `9041` o enum `papel_usuario` foi recriado só com
+`admin` e `operador`: `supervisor` e `consulta` deixaram de existir. Liberar uma escrita ao operador é trocar a policy
 ou a guarda daquela escrita para `fn_papel_atual() in ('admin', 'operador')`, uma a uma.
 
 **Guardas que evitam saldo errado:**
@@ -264,7 +264,7 @@ Desde `9039` (01/10/2026) só dois:
 | `operador` | Ler tudo. Nenhuma escrita — liberadas uma a uma, quando decidido. |
 | `admin` | Tudo: lançamentos, compras, baixas, conciliação, importações, apuração, exclusões, cadastros estruturais e usuários. |
 
-`supervisor` e `consulta` ficam no enum, barrados pela constraint `usuario_papel_valido`.
+O enum `papel_usuario` só tem esses dois valores (`9041`). `supervisor` e `consulta` foram removidos.
 
 RLS ligado em todas as tabelas, sem nenhuma policy `using (true)`: toda leitura
 passa por `pode_consultar()`, que exige usuário cadastrado e ativo (`9037`).

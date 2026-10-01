@@ -242,8 +242,8 @@ Só **dois papéis**, com o banco garantindo a diferença (não só a tela) — 
   Leitura em `pode_consultar()`; `pode_operar()` e `pode_supervisionar()` agora são **só
   admin**, então o operador é recusado pelo banco em toda escrita. No front,
   `somenteLeitura = papel !== 'admin'`.
-- `supervisor` e `consulta` continuam no enum, mas a constraint `usuario_papel_valido` não
-  deixa usá-los.
+- O tipo `papel_usuario` tem **só** `admin` e `operador` (`9041`, 01/10/2026). `supervisor` e
+  `consulta` foram removidos do enum, e não aparecem mais como opção no Table Editor.
 - **Liberar uma função ao operador:** trocar a policy/guarda **daquela escrita** para
   `fn_papel_atual() in ('admin', 'operador')` e mostrar o botão na tela. Nunca devolver o
   operador a `pode_operar()` — abriria toda escrita de uma vez.
