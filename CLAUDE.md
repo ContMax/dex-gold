@@ -219,7 +219,8 @@ Só **dois papéis**, com o banco garantindo a diferença (não só a tela) — 
 
 - **admin** — o portal inteiro.
 - **operador** — só leitura (o antigo `consulta` de `9036`/`9037`): vê todas as empresas e
-  PFs, com o **Início** (`src/client/InicioDono.tsx`), Vendas, Pagar / Receber e Relatórios.
+  PFs, numa página só: o **Dashboard** (`src/client/Dashboard.tsx`). Pagar / Receber, Vendas
+  e Relatórios saem do menu dele e voltam para `/`.
   Leitura em `pode_consultar()`; `pode_operar()` e `pode_supervisionar()` agora são **só
   admin**, então o operador é recusado pelo banco em toda escrita. No front,
   `somenteLeitura = papel !== 'admin'`.
