@@ -13,9 +13,10 @@ web
   dá baixa, importa extrato OFX e concilia. Trabalho repetitivo e de volume, feito todo dia.
 - **Dono da VO Joias (consulta).** Entra para ver a situação da empresa — saldo, painel,
   DRE, resultado mensal e fluxo de caixa. Não é quem digita os lançamentos. Desde 30/09/2026
-  tem login próprio, só leitura no banco — desde 01/10/2026 é o papel **operador**: abre no **Início**, feito para o
-  celular — quanto vendeu, quanto entrou, a receber e vencido, compras, saldo e o dia a dia —
-  e navega entre as empresas e PFs, com Vendas, Pagar / Receber e Relatórios só para ver.
+  tem login próprio, só leitura no banco — desde 01/10/2026 é o papel **operador**: vê uma página só, o
+  **Dashboard**, feito para o desktop — compra, venda e a diferença; a receber (vendido e
+  ainda sem baixa); fluxo de caixa realizado e previsto de 30 dias — e navega entre as
+  empresas e PFs pelo seletor. Vendas, Pagar / Receber e Relatórios não aparecem para ele.
 
 ## Product Purpose
 
