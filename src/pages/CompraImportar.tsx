@@ -7,6 +7,7 @@ import { useEntidade } from "@/hooks/useEntidade";
 import { useAuth } from "@/hooks/useAuth";
 import { invalidarFinanceiro } from "@/lib/queryClient";
 import { mensagemErro } from "@/lib/erros";
+import { emLotes } from "@/lib/emLotes";
 import { lerNotaFiscal, lerXmlNfe, type NotaLida } from "@/lib/nfe";
 import { BuscarNoBling, type NotaBaixada } from "@/client/BuscarNoBling";
 import { brl, cnpj as fmtCnpj, data as fmtData, documento as fmtDocumento, num } from "@/lib/format";
@@ -113,9 +114,9 @@ export default function CompraImportar() {
 
   async function chavesJaImportadas(chaves: string[]) {
     if (!chaves.length) return new Set<string>();
-    const { data, error } = await supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", chaves).neq("situacao", "cancelada");
-    if (error) throw new Error(mensagemErro(error));
-    return new Set((data ?? []).map((c) => c.nf_entrada_chave!));
+    const data = await emLotes(chaves, (lote) => supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", lote).neq("situacao", "cancelada"))
+      .catch((e) => { throw new Error(mensagemErro(e)); });
+    return new Set(data.map((c) => c.nf_entrada_chave!));
   }
 
   async function adicionarLinhas(novas: Linha[]) {
@@ -127,16 +128,13 @@ export default function CompraImportar() {
       const cpfs = novas.map((l) => l.nota?.destDocumento).filter((c): c is string => c?.length === 11);
       const cnpjs = novas.map((l) => l.nota?.destDocumento).filter((c): c is string => c?.length === 14);
       const [rc, rp, rj] = await Promise.all([
-        chaves.length ? supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", chaves).neq("situacao", "cancelada") : Promise.resolve({ data: [], error: null }),
-        cpfs.length ? supabase.from("pessoa").select("id, cpf").in("cpf", cpfs) : Promise.resolve({ data: [], error: null }),
-        cnpjs.length ? supabase.from("cliente").select("documento").in("documento", cnpjs) : Promise.resolve({ data: [], error: null }),
+        emLotes(chaves, (lote) => supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", lote).neq("situacao", "cancelada")),
+        emLotes(cpfs, (lote) => supabase.from("pessoa").select("id, cpf").in("cpf", lote)),
+        emLotes(cnpjs, (lote) => supabase.from("cliente").select("documento").in("documento", lote)),
       ]);
-      if (rc.error) throw rc.error;
-      if (rp.error) throw rp.error;
-      if (rj.error) throw rj.error;
-      setCnpjsExistentes((prev) => new Set([...prev, ...(rj.data ?? []).map((c) => c.documento!)]));
-      setChavesExistentes((prev) => new Set([...prev, ...(rc.data ?? []).map((c) => c.nf_entrada_chave!)]));
-      setCpfsExistentes((prev) => new Map([...prev, ...(rp.data ?? []).map((p) => [p.cpf, p.id] as const)]));
+      setCnpjsExistentes((prev) => new Set([...prev, ...rj.map((c) => c.documento!)]));
+      setChavesExistentes((prev) => new Set([...prev, ...rc.map((c) => c.nf_entrada_chave!)]));
+      setCpfsExistentes((prev) => new Map([...prev, ...rp.map((p) => [p.cpf, p.id] as const)]));
       setLinhas((ls) => {
         const ids = new Set(ls.map((l) => l.id));
         return [...ls.filter((l) => !l.resultado), ...novas.filter((n) => !ids.has(n.id))];

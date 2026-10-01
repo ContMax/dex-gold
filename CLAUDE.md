@@ -60,6 +60,24 @@ Consequências que valem mais que qualquer conveniência:
   próprio banco: `db push`, SQL Editor, pg_cron). `fn_projecao_caixa`, que tinha ficado fora
   da `9006` e ainda executava para `anon`, foi fechada na `9021`. **Função nova
   `security definer` deve chamar `fn_exigir_operador()` e revogar de `public`.**
+- **Auditoria de 01/10/2026** (RLS, views, RPC, limite de 1000 linhas): nada exposto, nenhuma
+  tela perdendo linha. Os avisos do advisor que **ficam de propósito**: "RLS sem policy" em
+  `integracao.*` (tokens; ninguém da API lê), "anon executa SD" em `is_admin`/`pode_*`/
+  `fn_papel_atual` (devolvem false/null sem login) e `rls_auto_enable` (event trigger, não é RPC).
+- ⚠ **Produção estava na `9037` em 01/10/2026**, com o trigger da `9038` aplicado à mão (cria
+  login como `consulta`). `9038`–`9040` sobem juntas pelo `db push` (a `9038` é idempotente).
+  **Nunca rodar trecho da `9039` no SQL Editor:** o `update ... papel = 'operador'` sem a troca
+  de `pode_operar()` da mesma migration daria escrita ao usuário de consulta. **Aconteceu em
+  01/10/2026 às 17:08:** o usuário virou `operador` com o `pode_operar()` da `9037`. Visto pela
+  auditoria antes de qualquer gravação, e fechado no mesmo dia aplicando `9038`–`9040` inteiras.
+- ⚠ **`supabase db push --linked` dá 403** (`LegacyDbConfigLoginRoleStatusError`: a conta não
+  tem privilégio no endpoint de login role). Em 01/10/2026 as `9038`–`9040` foram aplicadas
+  pelo MCP do Supabase: os arquivos inteiros numa transação, mais o `insert` das versões em
+  `supabase_migrations.schema_migrations`, para o histórico ficar igual ao do `db push`. A
+  alternativa sem MCP é `supabase db push --db-url` com a senha do banco.
+- **`9040`: histórico financeiro não sai em cascata.** Apagar lançamento com baixa, baixa ou
+  extrato conciliado, compra com apuração/alerta é recusado pelo banco (`restrict`).
+  Aplicada em produção em 01/10/2026.
 
 ---
 
@@ -238,6 +256,12 @@ Só **dois papéis**, com o banco garantindo a diferença (não só a tela) — 
 3. **Desativar** (sem apagar histórico): `ativo = false` na mesma tabela.
 
 ## Pendências deste repo
+
+- **Backup** — o plano Free não tem backup restaurável. Subir para Pro e conferir
+  Database → Backups (avaliar PITR) é o maior risco de perda de dado hoje. Também no painel:
+  ligar *Leaked password protection*; confirmar *Anonymous sign-ins* off e *Max rows* = 1000.
+- **Log de alterações** (quem mudou o quê) — desenhado em `docs/client/ideia-auditoria.md`,
+  ainda não implementado. Hoje um UPDATE em lançamento/baixa sobrescreve sem rastro.
 
 - ~~Terceiro administrador~~ — **resolvido em 10/09/2026.** `usuario` tem 3 linhas, todas
   `admin` e `ativo`. Para promover uma conta nova daqui em diante: crie no painel

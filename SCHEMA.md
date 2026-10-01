@@ -236,6 +236,17 @@ em `apuracao_historico`. É a defesa possível contra uma planilha que a contrap
 pode editar sem aviso — mas é remendo. O certo é pedir a eles um documento de
 apuração por leva.
 
+**Histórico financeiro não sai em cascata** (`9040`, 01/10/2026). Apagar um
+`lancamento` com baixa, uma `baixa` ou `extrato_item` conciliado, uma `compra` com
+apuração ou alerta, uma `apuracao` com histórico, ou uma `leva` com alerta é
+**recusado pelo banco** (`on delete restrict`). Antes era `cascade`: um delete no
+Table Editor levava pagamentos, conciliações e alertas junto, em silêncio. Para
+apagar de verdade, apaga-se o filho primeiro, de propósito. Itens sem valor
+próprio (`compra_item`, `venda_balcao_item`, contatos, `documento`, `venda_nota`,
+`atendimento_midia`) continuam em cascata. Na mesma migration, `fn_apuracao_historico`
+virou `security definer`: sem isso o trigger batia no RLS de `apuracao_historico`
+(que não tem policy de INSERT) e corrigir uma apuração dava erro.
+
 **Pureza é snapshot.** `compra_item.pureza_declarada` guarda a pureza no momento
 do lançamento. Se a tabela `teor` mudar amanhã, o histórico não se reescreve.
 
@@ -246,8 +257,6 @@ tolerância em vez de ser exata.
 
 ## Papéis
 
-| Papel | Pode |
-|---|---|
 Desde `9039` (01/10/2026) só dois:
 
 | Papel | Pode |
@@ -258,7 +267,7 @@ Desde `9039` (01/10/2026) só dois:
 `supervisor` e `consulta` ficam no enum, barrados pela constraint `usuario_papel_valido`.
 
 RLS ligado em todas as tabelas, sem nenhuma policy `using (true)`: toda leitura
-passa por `pode_operar()`, que exige usuário cadastrado e ativo.
+passa por `pode_consultar()`, que exige usuário cadastrado e ativo (`9037`).
 
 ## Próximos passos
 
