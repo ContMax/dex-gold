@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { configuracao, listarNotas, urlDeAutorizacao } from "@/client/bling";
+import { ImportacaoAutomatica } from "@/client/ImportacaoAutomatica";
 
 // Aba Integrações de Cadastros. Uma conta Bling por empresa (9031): a tela mostra a
 // situação de cada uma e manda o admin ao Bling para autorizar. Token nunca chega aqui.
@@ -95,8 +96,8 @@ export default function IntegracoesBling() {
           <div className="space-y-1">
             <h2 className="text-lg font-semibold leading-tight">Bling</h2>
             <p className="max-w-prose text-sm text-muted-foreground">
-              As notas fiscais emitidas no Bling entram no portal pela importação de compras. O portal só lê:
-              não emite, não altera e não exclui nada no Bling.
+              As notas fiscais emitidas no Bling entram sozinhas no portal: a de entrada vira compra e a de saída vira
+              venda. O portal só lê: não emite, não altera e não exclui nada no Bling.
             </p>
           </div>
         </div>
@@ -157,6 +158,7 @@ export default function IntegracoesBling() {
                         : `Conexão testada: ${teste.notas} ${teste.notas === 1 ? "nota" : "notas"} de entrada nos últimos 30 dias.`}
                     </p>
                   )}
+                  {estado === "conectado" && <div className="pt-2"><ImportacaoAutomatica entidadeId={id} /></div>}
                 </div>
 
                 <div className="flex shrink-0 flex-wrap gap-2">
