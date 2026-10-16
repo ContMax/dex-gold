@@ -105,7 +105,31 @@ aqui pelo merge. **Não adicionar nenhum deles aqui.**
 aplicativo **privado** por conta Bling; Client ID/Secret nos secrets `BLING_<chave>_CLIENT_ID` /
 `_CLIENT_SECRET` (chave = `integracao.bling_conexao.chave`: `DEXGOLD`, `LFEMME`); tokens no schema
 `integracao` (`9031`), que a API não expõe. Aplicativo só com escopo de **leitura** de notas.
-Deploy: `npx supabase functions deploy bling-autorizacao bling-notas --project-ref rjkbqfchdisrxtuqojfh`.
+Deploy: `npx supabase functions deploy bling-autorizacao bling-notas bling-webhook bling-sincronizar --project-ref rjkbqfchdisrxtuqojfh`.
+
+**Importação automática (16/10/2026, `9042`).** A NF-e emitida no Bling vira compra (entrada)
+ou venda (saída) **sem clique**:
+- `bling-webhook` recebe `invoice.created/updated` e valida a assinatura `X-Bling-Signature-256`
+  (HMAC do corpo com o Client Secret do app; a que bate diz a empresa). Ele responde 2xx na hora
+  e processa em `EdgeRuntime.waitUntil`, porque o Bling exige resposta em 5 s e **desliga o
+  webhook** depois de 3 dias falhando.
+- `bling-sincronizar` faz uma varredura de hora em hora (pg_cron `bling-sincronizar` →
+  `fn_bling_disparar_varredura`). Ela pega o que o webhook perdeu, tenta de novo pendente/erro
+  (até 5 vezes) e mantém o refresh token vivo. A autenticação é o cabeçalho `x-cron-secret` =
+  secret `BLING_CRON_SECRET`.
+- As regras de "a nota está pronta" e os padrões (compra = forma da nota ou PIX; venda = forma e
+  prazo da nota; refinaria = TED em 30 dias) moram em `supabase/functions/_shared/nfe/` e são
+  **as mesmas da tela** (`src/lib/nfe.ts` e `src/client/regrasNota.ts` reexportam). Mudou a
+  regra lá, mudou nos dois lugares.
+- Compra barrada pelo teto fica **em rascunho com alerta**, esperando justificativa em Compras
+  (`fn_importar_compra_nfe`).
+- O registro de cada nota (importada / rascunho / ignorada com motivo / erro) fica em
+  `integracao.bling_nota`. A tela o mostra em Cadastros → Integrações (`fn_bling_importacoes`).
+- **Configuração manual:** em cada app do Bling, aba *Webhooks*: servidor
+  `https://rjkbqfchdisrxtuqojfh.supabase.co/functions/v1/bling-webhook`, recurso Nota fiscal,
+  ações criado + atualizado. No Supabase: o secret `BLING_CRON_SECRET` e, no Vault,
+  `bling_sincronizar_url` e `bling_cron_secret` (ver o cabeçalho da `9042`). Sem os do Vault, a
+  varredura não dispara, e nada quebra.
 
 ## Comandos
 
