@@ -9,8 +9,9 @@ import { invalidarFinanceiro } from "@/lib/queryClient";
 import { mensagemErro } from "@/lib/erros";
 import { emLotes } from "@/lib/emLotes";
 import { lerNotaFiscal, lerXmlNfe, type NotaLida } from "@/lib/nfe";
+import { formaPadraoCompra, situacaoCompra, type Situacao } from "@/client/regrasNota";
 import { BuscarNoBling, type NotaBaixada } from "@/client/BuscarNoBling";
-import { brl, cnpj as fmtCnpj, data as fmtData, documento as fmtDocumento, num } from "@/lib/format";
+import { brl, data as fmtData, documento as fmtDocumento, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,9 +40,6 @@ type Linha = {
   justificativa: string;
 };
 
-// O que a nota é para esta empresa, antes de importar. Só "pronta" entra.
-type Situacao = { pronta: boolean; rotulo: string; detalhe?: string };
-
 export default function CompraImportar() {
   const { entidades, entidadeId } = useEntidade();
   const { userId } = useAuth();
@@ -63,20 +61,11 @@ export default function CompraImportar() {
     if (!n.chave) return { pronta: false, rotulo: "Sem chave de acesso" };
     if (todas.find((o) => o.nota?.chave === n.chave)?.id !== l.id) return { pronta: false, rotulo: "Repetida neste envio" };
     if (chavesExistentes.has(n.chave)) return { pronta: false, rotulo: "Já importada" };
-    if (n.tipo !== "entrada") return { pronta: false, rotulo: "Não é nota de entrada", detalhe: n.tipo === "saida" ? "É uma nota de saída." : "Tipo não identificado." };
-    if (n.emitCnpj !== entidade?.documento) {
-      const outra = entidades.find((e) => e.documento === n.emitCnpj);
-      return { pronta: false, rotulo: "Outra empresa", detalhe: outra ? `Emitida por ${outra.nome}: troque a empresa no seletor.` : `Emitente ${fmtCnpj(n.emitCnpj)} não é esta empresa.` };
-    }
-    if (!n.destDocumento || ![11, 14].includes(n.destDocumento.length)) return { pronta: false, rotulo: "Destinatário sem CPF ou CNPJ" };
-    if (!n.destNome) return { pronta: false, rotulo: "Sem nome do cliente" };
-    if (!n.valor || n.valor <= 0) return { pronta: false, rotulo: "Sem valor" };
-    if (!n.dataEmissao) return { pronta: false, rotulo: "Sem data de emissão" };
-    return { pronta: true, rotulo: "Pronta" };
+    return situacaoCompra(n, entidade, entidades);
   }
 
   const novaLinha = (id: string, arquivo: string, nota: NotaLida | null, erroLeitura: string | null): Linha => ({
-    id, arquivo, nota, erroLeitura, forma: nota?.formaPagamento ?? "pix", marcada: true, resultado: null, justificativa: "",
+    id, arquivo, nota, erroLeitura, forma: nota ? formaPadraoCompra(nota) : "pix", marcada: true, resultado: null, justificativa: "",
   });
 
   async function adicionarArquivos(lista: FileList | File[]) {
@@ -258,7 +247,8 @@ export default function CompraImportar() {
       </Card>
 
       <p className="text-sm text-muted-foreground">
-        Busque as notas de entrada direto no Bling ou envie o XML ou o PDF da DANFE, uma ou várias de uma vez. Cada nota vira uma compra
+        As notas de entrada emitidas no Bling já entram sozinhas, de hora em hora no máximo. Use a busca para recuperar um período, ou envie o XML
+        ou o PDF da DANFE de nota que não passou pelo Bling. Cada nota vira uma compra
         confirmada de {entidade?.nome ?? "…"}, com o cliente cadastrado pelo CPF (pessoa física) ou pelo CNPJ (empresa, em Clientes) e o título a pagar gerado. A nota não informa
         teor nem forma de pagamento: a forma vem como PIX e pode ser trocada antes de importar.
       </p>
