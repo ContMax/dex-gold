@@ -15,6 +15,8 @@ import { ResumoTeores, TeorDialog } from "@/client/TeorCompra";
 
 type Compra = Views<"vw_compra">;
 
+const composicaoBr = (v: string | null) => v?.replace(/(\d)\.(\d)/g, "$1,$2") ?? null;
+
 export default function Compras() {
   const { entidadeId } = useEntidade();
   const { de, ate, frase } = usePeriodo();
@@ -83,17 +85,18 @@ export default function Compras() {
                 <TableCell className="text-xs">{c.forma_pagamento?.replace("_", " + ").toUpperCase()}</TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{c.peso_bruto_g != null ? `${num(c.peso_bruto_g, 1)} g` : "—"}</TableCell>
                 <TableCell className="text-xs">
+                  {/* vw_compra escreve "18k 3.7 g"; na tela, vírgula decimal */}
                   {c.situacao === "cancelada" ? (
-                    <span className="text-muted-foreground">{c.composicao ?? "—"}</span>
+                    <span className="text-muted-foreground">{composicaoBr(c.composicao) ?? "—"}</span>
                   ) : somenteLeitura ? (
-                    c.composicao ?? <span className="text-muted-foreground">pendente</span>
+                    composicaoBr(c.composicao) ?? <span className="text-muted-foreground">pendente</span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setTeorDe(c)}
                       className={c.composicao ? "text-left hover:underline" : "rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
                     >
-                      {c.composicao ?? "Informar teor"}
+                      {composicaoBr(c.composicao) ?? "Informar teor"}
                     </button>
                   )}
                 </TableCell>

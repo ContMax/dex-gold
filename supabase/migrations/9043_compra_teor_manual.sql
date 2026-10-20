@@ -72,8 +72,8 @@ begin
   if v_qtd > 0 and v_compra.peso_bruto_g is not null
      and abs(v_soma - v_compra.peso_bruto_g) > 0.05 then
     raise exception 'Os teores somam % g, mas a nota tem % g.',
-      replace(to_char(v_soma, 'FM999990.0##'), '.', ','),
-      replace(to_char(v_compra.peso_bruto_g, 'FM999990.0##'), '.', ',');
+      replace(trim_scale(v_soma)::text, '.', ','),
+      replace(trim_scale(v_compra.peso_bruto_g)::text, '.', ',');
   end if;
 
   delete from compra_item where compra_id = p_compra_id;
