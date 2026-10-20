@@ -5,11 +5,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEntidade } from "@/hooks/useEntidade";
 import { invalidarFinanceiro, queryClient } from "@/lib/queryClient";
 import { mensagemErro } from "@/lib/erros";
-import { addDays, format, parseISO } from "date-fns";
-import { formaRecebimentoDoTPag, lerXmlNfe, rotuloTPag, type NotaLida } from "@/lib/nfe";
-import { ehRefinaria, PRAZO_REFINARIA_DIAS, REFINARIAS } from "@/client/refinaria";
+import { emLotes } from "@/lib/emLotes";
+import { lerXmlNfe, rotuloTPag, type NotaLida } from "@/lib/nfe";
+import {
+  argumentosVenda, condicaoPadraoVenda, ehRefinaria, mapearVenda, PRAZO_REFINARIA_DIAS, REFINARIAS, situacaoVenda, somarDias,
+  type Mapeada, type Situacao,
+} from "@/client/regrasNota";
 import { FORMAS_RECEBIMENTO, type FormaRecebimento } from "@/lib/venda";
-import { brl, cnpj as fmtCnpj, data as fmtData, documento as fmtDocumento } from "@/lib/format";
+import { brl, data as fmtData, documento as fmtDocumento } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,8 +25,6 @@ import { BuscarNoBling, type NotaBaixada } from "@/client/BuscarNoBling";
 // compras: a nota é lida, cada linha diz se está pronta, e a importação cria tudo
 // numa função só no banco — cliente pelo CPF/CNPJ, venda, itens e título a receber.
 
-type ItemVenda = { descricao: string; quantidade: number; valor_unitario: number };
-type Mapeada = { itens: ItemVenda[]; total: number; aPrazo: boolean; vencimento: string | null; avisos: string[] };
 type Resultado = { tipo: "importada" } | { tipo: "erro"; mensagem: string };
 
 type Linha = {
@@ -37,37 +38,6 @@ type Linha = {
   marcada: boolean;
   resultado: Resultado | null;
 };
-
-type Situacao = { pronta: boolean; rotulo: string; detalhe?: string };
-
-const FINALIDADE: Record<string, string> = { "2": "complementar", "3": "de ajuste", "4": "de devolução", "5": "de crédito", "6": "de débito" };
-const arred2 = (n: number) => Math.round(n * 100) / 100;
-const casas = (n: number, max: number) => Math.abs(Math.round(n * 10 ** max) - n * 10 ** max) < 1e-6;
-
-/** Itens e condição da venda a partir da nota. O total tem de fechar com o vNF. */
-function mapear(n: NotaLida): Mapeada {
-  const avisos: string[] = [];
-  const itens: ItemVenda[] = [];
-  for (const it of n.itens) {
-    if (it.valorTotal <= 0) {
-      avisos.push(`Item sem valor ignorado: ${it.descricao}.`);
-      continue;
-    }
-    // A venda guarda quantidade com 3 casas e preço com 2. Quando a nota não cabe
-    // nisso sem mudar o total do item, entra como 1 × total, com a quantidade na descrição.
-    const cabe = it.quantidade > 0 && it.valorUnitario > 0 && casas(it.quantidade, 3) && casas(it.valorUnitario, 2)
-      && arred2(it.quantidade * it.valorUnitario) === arred2(it.valorTotal);
-    itens.push(cabe
-      ? { descricao: it.descricao, quantidade: it.quantidade, valor_unitario: it.valorUnitario }
-      : { descricao: `${it.descricao} (${it.quantidade} ${it.unidade ?? "un"})`, quantidade: 1, valor_unitario: arred2(it.valorTotal) });
-  }
-  if (n.acrescimos > 0) itens.push({ descricao: "Frete e acréscimos da NF-e", quantidade: 1, valor_unitario: n.acrescimos });
-
-  const total = arred2(itens.reduce((s, i) => s + arred2(i.quantidade * i.valor_unitario), 0) - n.desconto);
-  const futuras = n.parcelas.filter((p) => n.dataEmissao && p.vencimento > n.dataEmissao).map((p) => p.vencimento).sort();
-  if (futuras.length > 1) avisos.push(`${futuras.length} parcelas na nota: a venda guarda um vencimento, o da primeira.`);
-  return { itens, total, aPrazo: futuras.length > 0, vencimento: futuras[0] ?? null, avisos };
-}
 
 export default function VendaImportar() {
   const { entidades, entidadeId } = useEntidade();
@@ -86,44 +56,20 @@ export default function VendaImportar() {
     if (!n.chave) return { pronta: false, rotulo: "Sem chave de acesso" };
     if (todas.find((o) => o.nota?.chave === n.chave)?.id !== l.id) return { pronta: false, rotulo: "Repetida neste envio" };
     if (chavesExistentes.has(n.chave)) return { pronta: false, rotulo: "Já importada" };
-    if (n.tipo !== "saida") return { pronta: false, rotulo: "Não é nota de saída", detalhe: n.tipo === "entrada" ? "Nota de entrada: importe em Compras." : "Tipo não identificado." };
-    if (n.emitCnpj !== entidade?.documento) {
-      const outra = entidades.find((e) => e.documento === n.emitCnpj);
-      return { pronta: false, rotulo: "Outra empresa", detalhe: outra ? `Emitida por ${outra.nome}: troque a empresa no seletor.` : `Emitente ${fmtCnpj(n.emitCnpj)} não é esta empresa.` };
-    }
-    // Complementar de valor (o acerto da refinaria depois do teor) é receita; a só de imposto não.
-    if (n.finalidade === "2" && !n.itens.some((i) => i.valorTotal > 0)) {
-      return { pronta: false, rotulo: "Não é venda", detalhe: "Nota complementar só de imposto: sem valor de produto." };
-    }
-    if (n.finalidade && n.finalidade !== "1" && n.finalidade !== "2") return { pronta: false, rotulo: "Não é venda", detalhe: `Nota ${FINALIDADE[n.finalidade] ?? `de finalidade ${n.finalidade}`}.` };
-    if (!m.itens.length) return { pronta: false, rotulo: "Sem itens" };
-    if (!n.valor || n.valor <= 0) return { pronta: false, rotulo: "Sem valor" };
-    if (!n.dataEmissao) return { pronta: false, rotulo: "Sem data de emissão" };
-    if (l.aPrazo && (!l.vencimento || l.vencimento < n.dataEmissao)) return { pronta: false, rotulo: "Vencimento antes da emissão", detalhe: "Ajuste a data em Condição." };
-    if (Math.abs(m.total - n.valor) > 0.01) return { pronta: false, rotulo: "Valor não fecha", detalhe: `Itens − desconto + acréscimos dão ${brl(m.total)}; a nota diz ${brl(n.valor)}.` };
-    return { pronta: true, rotulo: "Pronta" };
+    return situacaoVenda(n, m, l, entidade, entidades);
   }
 
   function novaLinha(id: string, arquivo: string, nota: NotaLida | null, erroLeitura: string | null): Linha {
     const base = { id, arquivo, nota, erroLeitura, marcada: true, resultado: null };
     if (!nota) return { ...base, forma: "pix", aPrazo: false, vencimento: null };
-    const m = mapear(nota);
-    let forma: FormaRecebimento = formaRecebimentoDoTPag(nota.tPags);
-    let { aPrazo, vencimento } = m;
-    // Refinaria: a nota não diz como nem quando ela paga; o padrão é TED em 30 dias.
-    if (ehRefinaria(nota.destDocumento) && !aPrazo && nota.dataEmissao) {
-      aPrazo = true;
-      vencimento = format(addDays(parseISO(nota.dataEmissao), PRAZO_REFINARIA_DIAS), "yyyy-MM-dd");
-      if (forma === "outro") forma = "ted";
-    }
-    return { ...base, forma, aPrazo, vencimento };
+    return { ...base, ...condicaoPadraoVenda(nota) };
   }
 
   async function chavesJaImportadas(chaves: string[]) {
     if (!chaves.length) return new Set<string>();
-    const { data, error } = await supabase.from("venda_balcao").select("nf_saida_chave").in("nf_saida_chave", chaves).neq("situacao", "cancelada");
-    if (error) throw new Error(mensagemErro(error));
-    return new Set((data ?? []).map((v) => v.nf_saida_chave!));
+    const data = await emLotes(chaves, (lote) => supabase.from("venda_balcao").select("nf_saida_chave").in("nf_saida_chave", lote).neq("situacao", "cancelada"))
+      .catch((e) => { throw new Error(mensagemErro(e)); });
+    return new Set(data.map((v) => v.nf_saida_chave!));
   }
 
   async function adicionarLinhas(novas: Linha[]) {
@@ -174,27 +120,14 @@ export default function VendaImportar() {
   const mudar = (id: string, patch: Partial<Linha>) => setLinhas((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
 
   async function importarUma(l: Linha, m: Mapeada): Promise<Resultado> {
-    const n = l.nota!;
-    const e = n.endereco;
-    const { error } = await supabase.rpc("fn_importar_venda_nfe", {
-      p_entidade: entidadeId,
-      p_cliente: n.destDocumento
-        ? { documento: n.destDocumento, nome: n.destNome, cep: e.cep, logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf }
-        : null,
-      p_venda: {
-        data: n.dataEmissao, forma_recebimento: l.forma, a_prazo: l.aPrazo, vencimento: l.aPrazo ? l.vencimento : null,
-        desconto: n.desconto, nf_saida: n.numero, nf_saida_chave: n.chave,
-        observacao: `Importada da NF-e ${n.finalidade === "2" ? "complementar " : ""}nº ${n.numero}`,
-      },
-      p_itens: m.itens,
-    });
+    const { error } = await supabase.rpc("fn_importar_venda_nfe", argumentosVenda(entidadeId, l.nota!, m, l));
     if (!error) return { tipo: "importada" };
     const jaExiste = error.code === "23505" && /venda_balcao_nf/.test(error.message);
     return { tipo: "erro", mensagem: jaExiste ? "Esta nota já foi importada." : mensagemErro(error) };
   }
 
   const avaliadas = linhas.map((l) => {
-    const m = l.nota ? mapear(l.nota) : null;
+    const m = l.nota ? mapearVenda(l.nota) : null;
     return { l, m, s: situacao(l, linhas, m) };
   });
   const prontas = avaliadas.filter(({ l, s }) => s.pronta && l.marcada && !l.resultado);
@@ -231,7 +164,8 @@ export default function VendaImportar() {
       </Card>
 
       <p className="text-sm text-muted-foreground">
-        Busque as notas de saída no Bling ou envie o XML. Cada nota vira uma venda confirmada de {entidade?.nome ?? "…"}: o cliente
+        As notas de saída emitidas no Bling já entram sozinhas, de hora em hora no máximo. Use a busca para recuperar um período, ou envie o
+        XML. Cada nota vira uma venda confirmada de {entidade?.nome ?? "…"}: o cliente
         é achado ou cadastrado pelo CPF/CNPJ, os itens vêm da nota e o título a receber é gerado — à vista já entra baixado. A forma
         de recebimento vem da nota e pode ser trocada antes de importar.
       </p>
@@ -318,7 +252,7 @@ export default function VendaImportar() {
                           <div className="flex flex-col gap-1">
                             <Select value={l.aPrazo ? "prazo" : "vista"} disabled={!!r || importando}
                               onValueChange={(v) => mudar(l.id, v === "prazo"
-                                ? { aPrazo: true, vencimento: l.vencimento ?? (n.dataEmissao ? format(addDays(parseISO(n.dataEmissao), PRAZO_REFINARIA_DIAS), "yyyy-MM-dd") : null) }
+                                ? { aPrazo: true, vencimento: l.vencimento ?? (n.dataEmissao ? somarDias(n.dataEmissao, PRAZO_REFINARIA_DIAS) : null) }
                                 : { aPrazo: false })}>
                               <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
                               <SelectContent>

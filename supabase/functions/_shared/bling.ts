@@ -149,3 +149,58 @@ export async function blingGet(token: string, caminho: string, params?: Record<s
   }
   throw new Error(`Bling recusou por excesso de requisições em ${caminho}. Tente de novo em instantes.`);
 }
+
+// --- notas fiscais ------------------------------------------------------
+
+export type NotaBling = {
+  id: number; tipo: number; situacao: number; numero: string; dataEmissao: string;
+  chaveAcesso: string | null; contato?: { nome?: string; numeroDocumento?: string };
+};
+
+// 5 Autorizada · 6 Emitida DANFE: só nota autorizada vira compra ou venda.
+export const AUTORIZADA = new Set([5, 6]);
+
+const MAX_PAGINAS = 50; // 5.000 notas por busca: muito além de um mês de operação
+
+export async function listarNotas(token: string, de: string, ate: string, tipo: 0 | 1) {
+  const notas: NotaBling[] = [];
+  for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
+    const r = await blingGet(token, "/nfe", {
+      pagina, limite: 100, tipo,
+      dataEmissaoInicial: `${de} 00:00:00`,
+      dataEmissaoFinal: `${ate} 23:59:59`,
+    });
+    const lote = (r.data ?? []) as NotaBling[];
+    notas.push(...lote);
+    if (lote.length < 100) return { notas, completa: true };
+  }
+  return { notas, completa: false };
+}
+
+export async function notaPorId(token: string, id: number): Promise<NotaBling> {
+  const r = await blingGet(token, `/nfe/${id}`);
+  if (!r.data) throw new Error(`Bling não devolveu a nota ${id}.`);
+  return r.data as NotaBling;
+}
+
+// O Bling devolve o documento comprimido em gzip e codificado em base64.
+export async function xmlDaChave(token: string, chave: string): Promise<string> {
+  const r = await blingGet(token, `/nfe/documento/${chave}`, { formato: "xml" });
+  const conteudo = r.data?.[0]?.conteudo as string | undefined;
+  if (!conteudo) throw new Error("Bling não devolveu o XML desta nota.");
+  const bytes = Uint8Array.from(atob(conteudo), (c) => c.charCodeAt(0));
+  const texto = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return await new Response(texto).text();
+}
+
+/** Comparação de segredos sem vazar, pelo tempo, onde eles diferem. */
+export function iguaisSemPressa(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let dif = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) dif |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return dif === 0;
+}
+
+/** Data de hoje em Brasília, aaaa-mm-dd: a nota é emitida no horário local. */
+export const hojeBrasil = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });

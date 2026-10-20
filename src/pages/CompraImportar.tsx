@@ -7,9 +7,11 @@ import { useEntidade } from "@/hooks/useEntidade";
 import { useAuth } from "@/hooks/useAuth";
 import { invalidarFinanceiro } from "@/lib/queryClient";
 import { mensagemErro } from "@/lib/erros";
+import { emLotes } from "@/lib/emLotes";
 import { lerNotaFiscal, lerXmlNfe, type NotaLida } from "@/lib/nfe";
+import { formaPadraoCompra, situacaoCompra, type Situacao } from "@/client/regrasNota";
 import { BuscarNoBling, type NotaBaixada } from "@/client/BuscarNoBling";
-import { brl, cnpj as fmtCnpj, data as fmtData, documento as fmtDocumento, num } from "@/lib/format";
+import { brl, data as fmtData, documento as fmtDocumento, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,9 +40,6 @@ type Linha = {
   justificativa: string;
 };
 
-// O que a nota é para esta empresa, antes de importar. Só "pronta" entra.
-type Situacao = { pronta: boolean; rotulo: string; detalhe?: string };
-
 export default function CompraImportar() {
   const { entidades, entidadeId } = useEntidade();
   const { userId } = useAuth();
@@ -62,20 +61,11 @@ export default function CompraImportar() {
     if (!n.chave) return { pronta: false, rotulo: "Sem chave de acesso" };
     if (todas.find((o) => o.nota?.chave === n.chave)?.id !== l.id) return { pronta: false, rotulo: "Repetida neste envio" };
     if (chavesExistentes.has(n.chave)) return { pronta: false, rotulo: "Já importada" };
-    if (n.tipo !== "entrada") return { pronta: false, rotulo: "Não é nota de entrada", detalhe: n.tipo === "saida" ? "É uma nota de saída." : "Tipo não identificado." };
-    if (n.emitCnpj !== entidade?.documento) {
-      const outra = entidades.find((e) => e.documento === n.emitCnpj);
-      return { pronta: false, rotulo: "Outra empresa", detalhe: outra ? `Emitida por ${outra.nome}: troque a empresa no seletor.` : `Emitente ${fmtCnpj(n.emitCnpj)} não é esta empresa.` };
-    }
-    if (!n.destDocumento || ![11, 14].includes(n.destDocumento.length)) return { pronta: false, rotulo: "Destinatário sem CPF ou CNPJ" };
-    if (!n.destNome) return { pronta: false, rotulo: "Sem nome do cliente" };
-    if (!n.valor || n.valor <= 0) return { pronta: false, rotulo: "Sem valor" };
-    if (!n.dataEmissao) return { pronta: false, rotulo: "Sem data de emissão" };
-    return { pronta: true, rotulo: "Pronta" };
+    return situacaoCompra(n, entidade, entidades);
   }
 
   const novaLinha = (id: string, arquivo: string, nota: NotaLida | null, erroLeitura: string | null): Linha => ({
-    id, arquivo, nota, erroLeitura, forma: nota?.formaPagamento ?? "pix", marcada: true, resultado: null, justificativa: "",
+    id, arquivo, nota, erroLeitura, forma: nota ? formaPadraoCompra(nota) : "pix", marcada: true, resultado: null, justificativa: "",
   });
 
   async function adicionarArquivos(lista: FileList | File[]) {
@@ -113,9 +103,9 @@ export default function CompraImportar() {
 
   async function chavesJaImportadas(chaves: string[]) {
     if (!chaves.length) return new Set<string>();
-    const { data, error } = await supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", chaves).neq("situacao", "cancelada");
-    if (error) throw new Error(mensagemErro(error));
-    return new Set((data ?? []).map((c) => c.nf_entrada_chave!));
+    const data = await emLotes(chaves, (lote) => supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", lote).neq("situacao", "cancelada"))
+      .catch((e) => { throw new Error(mensagemErro(e)); });
+    return new Set(data.map((c) => c.nf_entrada_chave!));
   }
 
   async function adicionarLinhas(novas: Linha[]) {
@@ -127,16 +117,13 @@ export default function CompraImportar() {
       const cpfs = novas.map((l) => l.nota?.destDocumento).filter((c): c is string => c?.length === 11);
       const cnpjs = novas.map((l) => l.nota?.destDocumento).filter((c): c is string => c?.length === 14);
       const [rc, rp, rj] = await Promise.all([
-        chaves.length ? supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", chaves).neq("situacao", "cancelada") : Promise.resolve({ data: [], error: null }),
-        cpfs.length ? supabase.from("pessoa").select("id, cpf").in("cpf", cpfs) : Promise.resolve({ data: [], error: null }),
-        cnpjs.length ? supabase.from("cliente").select("documento").in("documento", cnpjs) : Promise.resolve({ data: [], error: null }),
+        emLotes(chaves, (lote) => supabase.from("compra").select("nf_entrada_chave").in("nf_entrada_chave", lote).neq("situacao", "cancelada")),
+        emLotes(cpfs, (lote) => supabase.from("pessoa").select("id, cpf").in("cpf", lote)),
+        emLotes(cnpjs, (lote) => supabase.from("cliente").select("documento").in("documento", lote)),
       ]);
-      if (rc.error) throw rc.error;
-      if (rp.error) throw rp.error;
-      if (rj.error) throw rj.error;
-      setCnpjsExistentes((prev) => new Set([...prev, ...(rj.data ?? []).map((c) => c.documento!)]));
-      setChavesExistentes((prev) => new Set([...prev, ...(rc.data ?? []).map((c) => c.nf_entrada_chave!)]));
-      setCpfsExistentes((prev) => new Map([...prev, ...(rp.data ?? []).map((p) => [p.cpf, p.id] as const)]));
+      setCnpjsExistentes((prev) => new Set([...prev, ...rj.map((c) => c.documento!)]));
+      setChavesExistentes((prev) => new Set([...prev, ...rc.map((c) => c.nf_entrada_chave!)]));
+      setCpfsExistentes((prev) => new Map([...prev, ...rp.map((p) => [p.cpf, p.id] as const)]));
       setLinhas((ls) => {
         const ids = new Set(ls.map((l) => l.id));
         return [...ls.filter((l) => !l.resultado), ...novas.filter((n) => !ids.has(n.id))];
@@ -260,7 +247,8 @@ export default function CompraImportar() {
       </Card>
 
       <p className="text-sm text-muted-foreground">
-        Busque as notas de entrada direto no Bling ou envie o XML ou o PDF da DANFE, uma ou várias de uma vez. Cada nota vira uma compra
+        As notas de entrada emitidas no Bling já entram sozinhas, de hora em hora no máximo. Use a busca para recuperar um período, ou envie o XML
+        ou o PDF da DANFE de nota que não passou pelo Bling. Cada nota vira uma compra
         confirmada de {entidade?.nome ?? "…"}, com o cliente cadastrado pelo CPF (pessoa física) ou pelo CNPJ (empresa, em Clientes) e o título a pagar gerado. A nota não informa
         teor nem forma de pagamento: a forma vem como PIX e pode ser trocada antes de importar.
       </p>

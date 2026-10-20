@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase, type Views } from "@/integrations/supabase/client";
@@ -9,12 +10,18 @@ import { brl, data as fmtData, documento, num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
+import { useAuth } from "@/hooks/useAuth";
+import { ResumoTeores, TeorDialog } from "@/client/TeorCompra";
 
 type Compra = Views<"vw_compra">;
+
+const composicaoBr = (v: string | null) => v?.replace(/(\d)\.(\d)/g, "$1,$2") ?? null;
 
 export default function Compras() {
   const { entidadeId } = useEntidade();
   const { de, ate, frase } = usePeriodo();
+  const { somenteLeitura } = useAuth();
+  const [teorDe, setTeorDe] = useState<Compra | null>(null);
   const compras = useQuery({
     queryKey: ["compras", entidadeId, de, ate],
     enabled: !!entidadeId,
@@ -47,6 +54,7 @@ export default function Compras() {
           </div>
         )}
       </div>
+      <ResumoTeores entidadeId={entidadeId} de={de} ate={ate} />
       <div className="rounded-md border bg-background">
         <Table>
           <TableHeader>
@@ -55,6 +63,7 @@ export default function Compras() {
               <TableHead>Cliente</TableHead>
               <TableHead>Forma</TableHead>
               <TableHead className="text-right">Peso</TableHead>
+              <TableHead>Teor</TableHead>
               <TableHead className="text-right">Valor</TableHead>
               <TableHead>NF</TableHead>
               <TableHead>Leva</TableHead>
@@ -62,9 +71,9 @@ export default function Compras() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {compras.isLoading && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
+            {compras.isLoading && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
             {!compras.isLoading && (compras.data ?? []).length === 0 && (
-              <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">Nenhuma compra desta empresa {frase}.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Nenhuma compra desta empresa {frase}.</TableCell></TableRow>
             )}
             {(compras.data ?? []).map((c) => (
               <TableRow key={c.id}>
@@ -75,6 +84,22 @@ export default function Compras() {
                 </TableCell>
                 <TableCell className="text-xs">{c.forma_pagamento?.replace("_", " + ").toUpperCase()}</TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{c.peso_bruto_g != null ? `${num(c.peso_bruto_g, 1)} g` : "—"}</TableCell>
+                <TableCell className="text-xs">
+                  {/* vw_compra escreve "18k 3.7 g"; na tela, vírgula decimal */}
+                  {c.situacao === "cancelada" ? (
+                    <span className="text-muted-foreground">{composicaoBr(c.composicao) ?? "—"}</span>
+                  ) : somenteLeitura ? (
+                    composicaoBr(c.composicao) ?? <span className="text-muted-foreground">pendente</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setTeorDe(c)}
+                      className={c.composicao ? "text-left hover:underline" : "rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
+                    >
+                      {composicaoBr(c.composicao) ?? "Informar teor"}
+                    </button>
+                  )}
+                </TableCell>
                 <TableCell className="text-right font-medium">{brl(c.valor_pago)}</TableCell>
                 <TableCell className="font-mono text-xs">{c.nf_entrada ?? "—"}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">{c.numero_controle ? `#${c.numero_controle}` : "—"}</TableCell>
@@ -84,6 +109,7 @@ export default function Compras() {
           </TableBody>
         </Table>
       </div>
+      <TeorDialog compra={teorDe} onOpenChange={(aberto) => !aberto && setTeorDe(null)} />
     </div>
   );
 }
