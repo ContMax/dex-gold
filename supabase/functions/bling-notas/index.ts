@@ -9,41 +9,10 @@
 //     → o XML de cada nota pela chave de acesso, para o mesmo leitor de NF-e da
 //       importação por arquivo (src/lib/nfe.ts).
 
-import { blingGet, erro, json, NaoConectado, supabaseAdmin, tokenValido, cors, usuarioDaRequisicao } from "../_shared/bling.ts";
+import { erro, json, listarNotas, NaoConectado, supabaseAdmin, tokenValido, cors, usuarioDaRequisicao, xmlDaChave } from "../_shared/bling.ts";
 
-const MAX_PAGINAS = 50; // 5.000 notas por busca: muito além de um mês de operação
 const MAX_XML = 30;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
-
-type NotaBling = {
-  id: number; tipo: number; situacao: number; numero: string; dataEmissao: string;
-  chaveAcesso: string | null; contato?: { nome?: string; numeroDocumento?: string };
-};
-
-async function listar(token: string, de: string, ate: string, tipo: 0 | 1) {
-  const notas: NotaBling[] = [];
-  for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
-    const r = await blingGet(token, "/nfe", {
-      pagina, limite: 100, tipo,
-      dataEmissaoInicial: `${de} 00:00:00`,
-      dataEmissaoFinal: `${ate} 23:59:59`,
-    });
-    const lote = (r.data ?? []) as NotaBling[];
-    notas.push(...lote);
-    if (lote.length < 100) return { notas, completa: true };
-  }
-  return { notas, completa: false };
-}
-
-// O Bling devolve o documento comprimido em gzip e codificado em base64.
-async function xmlDaChave(token: string, chave: string): Promise<string> {
-  const r = await blingGet(token, `/nfe/documento/${chave}`, { formato: "xml" });
-  const conteudo = r.data?.[0]?.conteudo as string | undefined;
-  if (!conteudo) throw new Error("Bling não devolveu o XML desta nota.");
-  const bytes = Uint8Array.from(atob(conteudo), (c) => c.charCodeAt(0));
-  const texto = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return await new Response(texto).text();
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -69,7 +38,7 @@ Deno.serve(async (req) => {
       const { de, ate } = corpo;
       const tipo = corpo.tipo === 1 ? 1 : 0;
       if (!DATA.test(de ?? "") || !DATA.test(ate ?? "") || de > ate) return erro("Período inválido.");
-      const { notas, completa } = await listar(token, de, ate, tipo);
+      const { notas, completa } = await listarNotas(token, de, ate, tipo);
       return json({
         completa,
         notas: notas.map((n) => ({
