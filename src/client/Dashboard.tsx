@@ -8,6 +8,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
 import { usePeriodo } from "@/hooks/usePeriodo";
+import { ResumoTeores } from "@/client/TeorCompra";
 import { brl, data as fmtData, hoje, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
@@ -86,6 +87,11 @@ export default function Dashboard() {
 
       <div className={cn("numeros space-y-6", atualizando && "atualizando")} aria-busy={atualizando}>
         <Resultado p={p} frase={frase} />
+
+        <section aria-labelledby="dash-teor" className="space-y-3">
+          <h2 id="dash-teor" className="text-sm font-medium text-muted-foreground">Ouro comprado por teor</h2>
+          <ResumoTeores entidadeId={entidadeId} de={de} ate={ate} />
+        </section>
 
         <div className="grid gap-6 lg:grid-cols-12">
           <Fluxo p={p} pontos={serie.data} carregando={serie.isLoading} frase={frase} className="lg:col-span-8" />
