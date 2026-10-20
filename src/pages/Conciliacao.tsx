@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
-import { lerOfx } from "@/lib/ofx";
+import { lerOfx, type OfxDescartada } from "@/lib/ofx";
 import { useEntidade } from "@/hooks/useEntidade";
 import { usePeriodo } from "@/hooks/usePeriodo";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
@@ -18,6 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SugestoesExtrato } from "@/components/SugestoesExtrato";
+
+const resumoDescartadas = (linhas: OfxDescartada[]) =>
+  linhas.slice(0, 5).map((d) => `${d.data ?? "sem data"} ${d.valor ?? "sem valor"}, ${d.motivo}`).join("; ") + (linhas.length > 5 ? "; …" : "");
 
 type Extrato = Views<"vw_extrato_pendente">;
 type Baixa = Views<"vw_baixa_pendente">;
@@ -91,7 +94,11 @@ export default function Conciliacao() {
   const importar = useMutation({
     mutationFn: async (arquivo: File) => {
       const ofx = await lerOfx(arquivo);
-      if (ofx.transacoes.length === 0) throw new Error("Nenhuma transação encontrada no arquivo.");
+      if (ofx.transacoes.length === 0) {
+        throw new Error(ofx.descartadas.length
+          ? `Nenhuma transação legível: ${ofx.descartadas.length} linha(s) ignorada(s) (${resumoDescartadas(ofx.descartadas)}).`
+          : "Nenhuma transação encontrada no arquivo.");
+      }
 
       // Mesmo arquivo de novo: reaproveita a importação em vez de duplicar.
       let importacaoId: string;
@@ -117,10 +124,19 @@ export default function Conciliacao() {
         )
         .select("id");
       if (error) throw error;
-      await supabase.from("importacao_extrato").update({ linhas_novas: novas.length }).eq("id", importacaoId);
-      return { total: ofx.transacoes.length, novas: novas.length };
+      const contagem = await supabase.from("importacao_extrato").update({ linhas_novas: novas.length }).eq("id", importacaoId);
+      if (contagem.error) throw contagem.error;
+      return { total: ofx.transacoes.length, novas: novas.length, descartadas: ofx.descartadas };
     },
-    onSuccess: ({ total, novas }) => { toast.success(`${total} linha(s) no arquivo, ${novas} nova(s).`); limpar(); },
+    onSuccess: ({ total, novas, descartadas }) => {
+      if (descartadas.length) {
+        // Não pode passar batido: a linha ignorada não entrou no extrato.
+        toast.warning(`${total} linha(s) lida(s), ${novas} nova(s). ${descartadas.length} linha(s) do arquivo ignorada(s): ${resumoDescartadas(descartadas)}.`, { duration: 15000 });
+      } else {
+        toast.success(`${total} linha(s) no arquivo, ${novas} nova(s).`);
+      }
+      limpar();
+    },
     onError: erro,
   });
 

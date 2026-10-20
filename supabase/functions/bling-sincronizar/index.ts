@@ -1,0 +1,101 @@
+// bling-sincronizar — varredura das NF-e de cada empresa conectada ao Bling (9042).
+//
+// Roda de hora em hora pelo pg_cron (fn_bling_disparar_varredura) e pega o que o
+// webhook tiver perdido: lista entrada e saída desde 3 dias antes da última
+// varredura, importa as autorizadas que ainda não entraram e tenta de novo as que
+// ficaram pendentes ou com erro. De quebra, mantém o refresh token do Bling vivo
+// (ele vence em 30 dias sem uso).
+//
+// Sem JWT: só aceita quem traz o cabeçalho x-cron-secret igual ao secret
+// BLING_CRON_SECRET. O corpo pode trazer { entidade_id, de } para rodar à mão
+// uma empresa a partir de uma data (aaaa-mm-dd).
+
+import { AUTORIZADA, hojeBrasil, iguaisSemPressa, json, listarNotas, NaoConectado, supabaseAdmin, tokenValido, type NotaBling } from "../_shared/bling.ts";
+import { entidadesDoGrupo, processarNota, type Estado } from "../_shared/importarNota.ts";
+
+const VOLTA_DIAS = 3;
+// Teto por execução: o resto fica para a hora seguinte, longe do limite de tempo da função.
+const MAX_NOTAS = 60;
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
+// Erro volta pela fila de refazer (até 5 tentativas), não pela listagem.
+const RESOLVIDA = new Set(["importada", "rascunho", "ignorada", "erro"]);
+
+const diasAntes = (data: string, dias: number) => {
+  const d = new Date(`${data}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - dias);
+  return d.toISOString().slice(0, 10);
+};
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ erro: "Método não suportado." }, 405);
+  const segredo = Deno.env.get("BLING_CRON_SECRET");
+  if (!segredo || !iguaisSemPressa(req.headers.get("x-cron-secret") ?? "", segredo)) return json({ erro: "Não autorizado." }, 401);
+
+  const pedido = await req.json().catch(() => ({})) as { entidade_id?: string; de?: string };
+  if (pedido.de && !DATA.test(pedido.de)) return json({ erro: "Data inválida." }, 400);
+
+  const db = supabaseAdmin();
+  const { data: conexoes, error } = await db.rpc("fn_bling_conexoes");
+  if (error) return json({ erro: error.message }, 500);
+  const entidades = await entidadesDoGrupo(db);
+
+  const ate = hojeBrasil();
+  const relatorio: Record<string, unknown> = {};
+  let restante = MAX_NOTAS;
+
+  for (const c of conexoes as { entidade_id: string; chave: string; conectado: boolean; ultima_varredura_em: string | null }[]) {
+    if (pedido.entidade_id && c.entidade_id !== pedido.entidade_id) continue;
+    const entidade = entidades.find((e) => e.id === c.entidade_id);
+    if (!entidade || !c.conectado) {
+      relatorio[c.chave] = "não conectado";
+      continue;
+    }
+    const inicio = new Date().toISOString();
+    const contagem: Partial<Record<Estado, number>> = {};
+    const contar = (e: Estado) => (contagem[e] = (contagem[e] ?? 0) + 1);
+
+    try {
+      const token = await tokenValido(db, c.entidade_id);
+      const ctx = { db, token, entidade, entidades };
+      const de = pedido.de ?? diasAntes(c.ultima_varredura_em?.slice(0, 10) ?? ate, VOLTA_DIAS);
+
+      const [entrada, saida] = [await listarNotas(token, de, ate, 0), await listarNotas(token, de, ate, 1)];
+      const autorizadas = [...entrada.notas, ...saida.notas].filter((n) => AUTORIZADA.has(n.situacao) && n.chaveAcesso);
+
+      const { data: estados, error: ee } = await db.rpc("fn_bling_notas_estado", { p_entidade: c.entidade_id, p_ids: autorizadas.map((n) => n.id) });
+      if (ee) throw new Error(ee.message);
+      const resolvidas = new Set((estados as { bling_id: number; estado: string }[]).filter((e) => RESOLVIDA.has(e.estado)).map((e) => Number(e.bling_id)));
+      const novas: NotaBling[] = autorizadas.filter((n) => !resolvidas.has(n.id));
+
+      const { data: refazer, error: er } = await db.rpc("fn_bling_notas_a_refazer", { p_entidade: c.entidade_id });
+      if (er) throw new Error(er.message);
+      const idsNovas = new Set(novas.map((n) => n.id));
+      const outras = (refazer as { bling_id: number }[]).map((r) => Number(r.bling_id)).filter((id) => !idsNovas.has(id));
+
+      // Em ordem de emissão: o teto mensal de uma compra depende das anteriores do mesmo CPF.
+      novas.sort((a, b) => a.dataEmissao.localeCompare(b.dataEmissao) || a.id - b.id);
+      let completa = entrada.completa && saida.completa;
+      for (const n of novas) {
+        if (restante-- <= 0) { completa = false; break; }
+        contar(await processarNota(ctx, n.id, "varredura", n));
+      }
+      for (const id of outras) {
+        if (restante-- <= 0) { completa = false; break; }
+        contar(await processarNota(ctx, id, "varredura"));
+      }
+
+      // Só avança o ponto de partida quando a varredura cobriu tudo.
+      if (completa && !pedido.de) {
+        const { error: ef } = await db.rpc("fn_bling_varredura_feita", { p_entidade: c.entidade_id, p_ate: inicio });
+        if (ef) throw new Error(ef.message);
+      }
+      relatorio[c.chave] = { de, ate, completa, ...contagem };
+    } catch (e) {
+      relatorio[c.chave] = { erro: (e as Error).message, desconectado: e instanceof NaoConectado, ...contagem };
+      console.error(`bling-sincronizar ${c.chave}: ${(e as Error).message}`);
+    }
+  }
+
+  console.log(`bling-sincronizar: ${JSON.stringify(relatorio)}`);
+  return json(relatorio);
+});

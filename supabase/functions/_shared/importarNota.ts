@@ -1,0 +1,130 @@
+// Uma NF-e do Bling → compra ou venda, sem ninguém clicar (9042). O webhook e a
+// varredura chamam processarNota; as regras de "a nota está pronta?" são as da
+// tela (_shared/nfe/regras.ts), e a gravação é a das funções do banco:
+// fn_importar_compra_nfe (9042) e fn_importar_venda_nfe (9032).
+//
+// Cada passo deixa rastro em integracao.bling_nota. Nota que falha volta para a
+// fila e a varredura seguinte tenta de novo, até 5 vezes.
+
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.114.0";
+import { AUTORIZADA, notaPorId, xmlDaChave, type NotaBling } from "./bling.ts";
+import { lerXmlNfe } from "./nfe/xml.ts";
+import {
+  argumentosVenda, condicaoPadraoVenda, formaPadraoCompra, mapearVenda, situacaoCompra, situacaoVenda,
+  type EntidadeNota, type Situacao,
+} from "./nfe/regras.ts";
+
+export type Contexto = { db: SupabaseClient; token: string; entidade: EntidadeNota; entidades: EntidadeNota[] };
+export type Origem = "webhook" | "varredura";
+export type Estado = "importada" | "rascunho" | "ignorada" | "pendente" | "erro" | "repetida";
+
+type Resultado = {
+  estado: Exclude<Estado, "repetida">;
+  mensagem?: string | null;
+  tipo?: number;
+  numero?: string | null;
+  chave?: string | null;
+  compraId?: string | null;
+  vendaId?: string | null;
+};
+
+export async function entidadesDoGrupo(db: SupabaseClient): Promise<EntidadeNota[]> {
+  const { data, error } = await db.from("entidade").select("id, nome, documento");
+  if (error) throw new Error(error.message);
+  return data as EntidadeNota[];
+}
+
+const motivo = (s: Situacao) => (s.detalhe ? `${s.rotulo}: ${s.detalhe}` : s.rotulo);
+
+async function jaImportada(db: SupabaseClient, chave: string) {
+  const [c, v] = await Promise.all([
+    db.from("compra").select("id").eq("nf_entrada_chave", chave).neq("situacao", "cancelada").maybeSingle(),
+    db.from("venda_balcao").select("id").eq("nf_saida_chave", chave).neq("situacao", "cancelada").maybeSingle(),
+  ]);
+  if (c.error) throw new Error(c.error.message);
+  if (v.error) throw new Error(v.error.message);
+  return { compraId: (c.data?.id as string | undefined) ?? null, vendaId: (v.data?.id as string | undefined) ?? null };
+}
+
+// Duas chamadas com a mesma nota (webhook e varredura juntos): o índice único da
+// chave recusa a segunda. Para o automático, isso é sucesso.
+const duplicada = (e: { code?: string; message?: string } | null) =>
+  e?.code === "23505" && /nf_(entrada|saida)_chave|_nf_chave/.test(e.message ?? "");
+
+async function importar(ctx: Contexto, resumo: NotaBling): Promise<Resultado> {
+  const base = { tipo: resumo.tipo, numero: resumo.numero };
+  if (!AUTORIZADA.has(resumo.situacao)) {
+    // Ainda não autorizada (ou cancelada/denegada): espera o próximo evento ou a varredura.
+    return { ...base, estado: "pendente", mensagem: `Situação ${resumo.situacao} no Bling: entra quando a nota for autorizada.` };
+  }
+  const chave = resumo.chaveAcesso;
+  if (!chave) return { ...base, estado: "ignorada", mensagem: "Nota sem chave de acesso no Bling." };
+
+  const ja = await jaImportada(ctx.db, chave);
+  if (ja.compraId || ja.vendaId) return { ...base, chave, estado: "importada", mensagem: "Já estava importada.", ...ja };
+
+  const nota = lerXmlNfe(await xmlDaChave(ctx.token, chave));
+  const lida = { ...base, chave, numero: nota.numero ?? resumo.numero };
+
+  if (nota.tipo === "entrada") {
+    const s = situacaoCompra(nota, ctx.entidade, ctx.entidades);
+    if (!s.pronta) return { ...lida, estado: "ignorada", mensagem: motivo(s) };
+    const e = nota.endereco;
+    const { data, error } = await ctx.db.rpc("fn_importar_compra_nfe", {
+      p_entidade: ctx.entidade.id,
+      p_vendedor: { documento: nota.destDocumento, nome: nota.destNome, cep: e.cep, logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf },
+      p_compra: {
+        data: nota.dataEmissao, valor_pago: nota.valor, forma_pagamento: formaPadraoCompra(nota),
+        nf_entrada: nota.numero, nf_entrada_chave: nota.chave, peso_bruto_g: nota.pesoG, descricao_joias: nota.descricao,
+      },
+    }).maybeSingle();
+    if (duplicada(error)) return { ...lida, estado: "importada", mensagem: "Já estava importada." };
+    if (error) throw new Error(error.message);
+    const r = data as { compra_id: string; situacao: string; mensagem: string | null };
+    return { ...lida, estado: r.situacao === "confirmada" ? "importada" : "rascunho", mensagem: r.mensagem, compraId: r.compra_id };
+  }
+
+  if (nota.tipo === "saida") {
+    const m = mapearVenda(nota);
+    const c = condicaoPadraoVenda(nota, m);
+    const s = situacaoVenda(nota, m, c, ctx.entidade, ctx.entidades);
+    if (!s.pronta) return { ...lida, estado: "ignorada", mensagem: motivo(s) };
+    const { data, error } = await ctx.db.rpc("fn_importar_venda_nfe", argumentosVenda(ctx.entidade.id, nota, m, c));
+    if (duplicada(error)) return { ...lida, estado: "importada", mensagem: "Já estava importada." };
+    if (error) throw new Error(error.message);
+    return { ...lida, estado: "importada", vendaId: data as string };
+  }
+
+  return { ...lida, estado: "ignorada", mensagem: "Tipo da nota (entrada/saída) não identificado no XML." };
+}
+
+/**
+ * Processa uma nota do Bling para a empresa do contexto. `resumo` é o que a
+ * listagem já trouxe (varredura); sem ele, a nota é buscada pelo id (webhook).
+ */
+export async function processarNota(ctx: Contexto, blingId: number, origem: Origem, resumo?: NotaBling): Promise<Estado> {
+  const { data: aberta, error } = await ctx.db.rpc("fn_bling_nota_receber", { p_entidade: ctx.entidade.id, p_bling_id: blingId, p_origem: origem });
+  if (error) throw new Error(error.message);
+  if (!aberta) return "repetida";
+
+  let r: Resultado;
+  try {
+    r = await importar(ctx, resumo ?? (await notaPorId(ctx.token, blingId)));
+  } catch (e) {
+    r = { estado: "erro", mensagem: (e as Error).message };
+  }
+
+  const { error: eg } = await ctx.db.rpc("fn_bling_nota_resultado", {
+    p_entidade: ctx.entidade.id,
+    p_bling_id: blingId,
+    p_estado: r.estado,
+    p_mensagem: r.mensagem ?? null,
+    p_tipo: r.tipo ?? null,
+    p_numero: r.numero ?? null,
+    p_chave: r.chave ?? null,
+    p_compra: r.compraId ?? null,
+    p_venda: r.vendaId ?? null,
+  });
+  if (eg) console.error(`bling_nota ${blingId}: ${eg.message}`);
+  return r.estado;
+}
