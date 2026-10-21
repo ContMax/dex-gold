@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -3585,6 +3585,15 @@ export type Database = {
         Args: { p_extrato: string; p_lancamentos: string[] }
         Returns: number
       }
+      fn_bling_conexoes: {
+        Args: never
+        Returns: {
+          chave: string
+          conectado: boolean
+          entidade_id: string
+          ultima_varredura_em: string
+        }[]
+      }
       fn_bling_consumir_estado: {
         Args: { p_state: string }
         Returns: {
@@ -3607,6 +3616,7 @@ export type Database = {
         Args: { p_entidade: string; p_motivo: string }
         Returns: undefined
       }
+      fn_bling_disparar_varredura: { Args: never; Returns: number }
       fn_bling_gravar_tokens: {
         Args: {
           p_access_token: string
@@ -3618,11 +3628,58 @@ export type Database = {
         }
         Returns: undefined
       }
+      fn_bling_importacoes: {
+        Args: { p_entidade: string; p_limite?: number }
+        Returns: {
+          bling_id: number
+          compra_id: string
+          estado: string
+          mensagem: string
+          numero: string
+          origem: string
+          processada_em: string
+          recebida_em: string
+          tipo: number
+          ultima_varredura_em: string
+          venda_balcao_id: string
+        }[]
+      }
       fn_bling_iniciar: {
         Args: { p_entidade: string; p_usuario: string; p_voltar_para: string }
         Returns: {
           chave: string
           state: string
+        }[]
+      }
+      fn_bling_nota_receber: {
+        Args: { p_bling_id: number; p_entidade: string; p_origem: string }
+        Returns: boolean
+      }
+      fn_bling_nota_resultado: {
+        Args: {
+          p_bling_id: number
+          p_chave?: string
+          p_compra?: string
+          p_entidade: string
+          p_estado: string
+          p_mensagem: string
+          p_numero?: string
+          p_tipo?: number
+          p_venda?: string
+        }
+        Returns: undefined
+      }
+      fn_bling_notas_a_refazer: {
+        Args: { p_entidade: string }
+        Returns: {
+          bling_id: number
+        }[]
+      }
+      fn_bling_notas_estado: {
+        Args: { p_entidade: string; p_ids: number[] }
+        Returns: {
+          bling_id: number
+          estado: string
         }[]
       }
       fn_bling_situacao: {
@@ -3635,6 +3692,10 @@ export type Database = {
           renovado_em: string
           ultimo_erro: string
         }[]
+      }
+      fn_bling_varredura_feita: {
+        Args: { p_ate: string; p_entidade: string }
+        Returns: undefined
       }
       fn_brl: { Args: { v: number }; Returns: string }
       fn_cadastrar_usuario: {
@@ -3661,6 +3722,10 @@ export type Database = {
         Args: { p_data: string; p_metal: Database["public"]["Enums"]["metal"] }
         Returns: number
       }
+      fn_definir_teores_compra: {
+        Args: { p_compra_id: string; p_itens: Json }
+        Returns: undefined
+      }
       fn_exigir_operador: { Args: never; Returns: undefined }
       fn_extrato_para_conciliar: {
         Args: { p_extrato: string }
@@ -3673,6 +3738,14 @@ export type Database = {
         }[]
       }
       fn_garantir_cliente: { Args: { p_cliente: Json }; Returns: string }
+      fn_importar_compra_nfe: {
+        Args: { p_compra: Json; p_entidade: string; p_vendedor: Json }
+        Returns: {
+          compra_id: string
+          mensagem: string
+          situacao: string
+        }[]
+      }
       fn_importar_venda_nfe: {
         Args: {
           p_cliente: Json
@@ -3759,6 +3832,17 @@ export type Database = {
           extrato_item_id: string
           ids: string[]
           tipo: string
+        }[]
+      }
+      fn_teores_periodo: {
+        Args: { p_ate?: string; p_de?: string; p_entidade: string }
+        Returns: {
+          compras: number
+          gramas_brutas: number
+          gramas_finas: number
+          ordem: number
+          rotulo: string
+          teor_id: number
         }[]
       }
       fn_transferir: {
