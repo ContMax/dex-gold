@@ -13,6 +13,7 @@ import { CamposEndereco } from "@/components/CamposEndereco";
 import { ConfirmarExclusao } from "@/components/ConfirmarExclusao";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import IntegracoesBling from "@/client/Integracoes";
+import Usuarios from "@/client/Usuarios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -668,6 +669,7 @@ export default function Cadastros() {
           <TabsTrigger value="cotacao">Cotação do ouro</TabsTrigger>
           <TabsTrigger value="parametros">Parâmetros</TabsTrigger>
           <TabsTrigger value="integracoes">Integrações</TabsTrigger>
+          <TabsTrigger value="usuarios">Usuários</TabsTrigger>
         </TabsList>
         <div className="mt-3 rounded-md border bg-background p-4">
           <TabsContent value="entidades"><Entidades /></TabsContent>
@@ -682,6 +684,7 @@ export default function Cadastros() {
           <TabsContent value="cotacao"><Cotacao /></TabsContent>
           <TabsContent value="parametros"><Parametros /></TabsContent>
           <TabsContent value="integracoes"><IntegracoesBling /></TabsContent>
+          <TabsContent value="usuarios"><Usuarios /></TabsContent>
         </div>
       </Tabs>
     </div>

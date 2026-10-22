@@ -229,6 +229,7 @@ export default function Lancamentos() {
 
 function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | null; onClose: () => void }) {
   const contas = useContas(lanc.entidade_id ?? "");
+  const { ehAdmin } = useAuth();
   const [contaId, setContaId] = useState("");
   const [data, setData] = useState(hoje());
   const [valor, setValor] = useState(String(lanc.saldo ?? 0));
@@ -276,7 +277,9 @@ function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | n
             {contas.data && contas.data.length === 0 && (
               <p className="text-xs text-amber-700">
                 Nenhuma conta bancária ativa nesta empresa — sem ela não há de onde baixar.{" "}
-                <Link to="/cadastros" className="underline">Cadastre em Cadastros › Contas</Link>.
+                {ehAdmin
+                  ? <><Link to="/cadastros?aba=contas" className="underline">Cadastre em Cadastros › Contas</Link>.</>
+                  : "Peça a um administrador para cadastrar em Cadastros › Contas."}
               </p>
             )}
           </div>

@@ -2343,6 +2343,60 @@ export type Database = {
         }
         Relationships: []
       }
+      usuario_entidade: {
+        Row: {
+          created_at: string
+          entidade_id: string
+          usuario_id: string
+        }
+        Insert: {
+          created_at?: string
+          entidade_id: string
+          usuario_id: string
+        }
+        Update: {
+          created_at?: string
+          entidade_id?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "usuario_entidade_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuario_entidade_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "usuario_entidade_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "usuario_entidade_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+          {
+            foreignKeyName: "usuario_entidade_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       venda: {
         Row: {
           contraparte_id: string
@@ -3812,6 +3866,8 @@ export type Database = {
       }
       fn_pct: { Args: { casas?: number; v: number }; Returns: string }
       fn_pode_executar: { Args: never; Returns: boolean }
+      fn_pode_ler: { Args: never; Returns: boolean }
+      fn_pode_ver_entidade: { Args: { p_entidade: string }; Returns: boolean }
       fn_projecao_caixa: {
         Args: { p_dias?: number; p_entidade: string }
         Returns: {
@@ -3855,6 +3911,18 @@ export type Database = {
         }
         Returns: string
       }
+      fn_usuarios: {
+        Args: never
+        Returns: {
+          ativo: boolean
+          email: string
+          entidades: string[]
+          id: string
+          nome: string
+          papel: Database["public"]["Enums"]["papel_usuario"]
+          ultimo_acesso: string
+        }[]
+      }
       fn_verificar_levas_sem_apuracao: { Args: never; Returns: number }
       immutable_unaccent: { Args: { "": string }; Returns: string }
       is_admin: { Args: never; Returns: boolean }
@@ -3874,7 +3942,7 @@ export type Database = {
         | "ted_dinheiro"
       metal: "ouro" | "prata" | "platina"
       natureza_lancamento: "pagar" | "receber"
-      papel_usuario: "admin" | "operador"
+      papel_usuario: "admin" | "operador" | "dono" | "funcionario"
       severidade: "aviso" | "bloqueio"
       situacao_atendimento:
         | "recebido"
@@ -4028,7 +4096,7 @@ export const Constants = {
       ],
       metal: ["ouro", "prata", "platina"],
       natureza_lancamento: ["pagar", "receber"],
-      papel_usuario: ["admin", "operador"],
+      papel_usuario: ["admin", "operador", "dono", "funcionario"],
       severidade: ["aviso", "bloqueio"],
       situacao_atendimento: [
         "recebido",

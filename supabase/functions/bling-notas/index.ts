@@ -9,7 +9,7 @@
 //     → o XML de cada nota pela chave de acesso, para o mesmo leitor de NF-e da
 //       importação por arquivo (src/lib/nfe.ts).
 
-import { erro, json, listarNotas, NaoConectado, supabaseAdmin, tokenValido, cors, usuarioDaRequisicao, xmlDaChave } from "../_shared/bling.ts";
+import { ehContmax, erro, json, listarNotas, NaoConectado, supabaseAdmin, tokenValido, cors, usuarioDaRequisicao, xmlDaChave } from "../_shared/bling.ts";
 
 const MAX_XML = 30;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -21,6 +21,7 @@ Deno.serve(async (req) => {
   const db = supabaseAdmin();
   const usuario = await usuarioDaRequisicao(req, db);
   if (!usuario) return erro("Sessão inválida.", 401);
+  if (!ehContmax(usuario.papel)) return erro("Sem permissão para buscar notas no Bling.", 403);
 
   const corpo = await req.json().catch(() => ({}));
   const { acao, entidade_id } = corpo;

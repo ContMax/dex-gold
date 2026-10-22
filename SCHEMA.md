@@ -257,17 +257,31 @@ tolerância em vez de ser exata.
 
 ## Papéis
 
-Desde `9039` (01/10/2026) só dois:
+Desde `9044`/`9045` (22/10/2026), quatro — dois da ContMax, dois do cliente:
 
 | Papel | Pode |
 |---|---|
-| `operador` | Ler tudo. Nenhuma escrita — liberadas uma a uma, quando decidido. |
-| `admin` | Tudo: lançamentos, compras, baixas, conciliação, importações, apuração, exclusões, cadastros estruturais e usuários. |
+| `admin` | Tudo, inclusive Cadastros (empresas, contas, categorias, fornecedores, clientes, cotação, parâmetros, integrações) e usuários. |
+| `operador` | Grava todo o financeiro (lançamentos, compras, vendas, baixas, conciliação, importações, apuração, exclusões). Não grava Cadastros. ⚠ Até a `9045` operador era só leitura. |
+| `dono` | Lê todo o financeiro; não grava nada. Abre demandas (`9046`). |
+| `funcionario` | Não lê o financeiro. Só as demandas atribuídas a ele ou criadas por ele. |
 
-O enum `papel_usuario` só tem esses dois valores (`9041`). `supervisor` e `consulta` foram removidos.
+Funções: `pode_operar()` = `pode_supervisionar()` = admin ou operador; `pode_consultar()` =
+admin, operador ou dono; `is_admin()` guarda os Cadastros. `fn_pode_ler()` é a leitura dentro
+de RPC `security definer` (os de leitura usavam `fn_pode_executar()`, que é de quem escreve).
 
-RLS ligado em todas as tabelas, sem nenhuma policy `using (true)`: toda leitura
-passa por `pode_consultar()`, que exige usuário cadastrado e ativo (`9037`).
+**Alcance:** `usuario_entidade (usuario_id, entidade_id)` liga dono e funcionário às empresas/PFs;
+`fn_pode_ver_entidade(id)` é verdadeira para admin/operador ou para quem tem a linha. Hoje só
+`entidade_sel` e as demandas usam o alcance — o dono lê o financeiro inteiro por
+`pode_consultar()`, porque os donos veem as 4 entidades. Se um dono tiver de ver só parte, as
+policies `_sel` das tabelas com `entidade_id` passam a `fn_pode_ver_entidade(entidade_id)`.
+
+Login novo nasce `funcionario` (o papel que não vê nada); o trigger `usuario_ultimo_admin`
+recusa tirar ou desativar o último admin ativo. Papel e empresas se trocam em Cadastros ›
+Usuários (`fn_usuarios()`, só admin).
+
+RLS ligado em todas as tabelas, sem nenhuma policy `using (true)`: toda leitura do financeiro
+passa por `pode_consultar()`.
 
 ## Próximos passos
 

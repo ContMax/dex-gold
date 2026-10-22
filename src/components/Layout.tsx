@@ -9,23 +9,14 @@ import { Button } from "@/components/ui/button";
 import { empresaDaMarca, rotuloEntidade, rotuloEntidadeCompleto } from "@/lib/entidade";
 import { cn } from "@/lib/utils";
 import { marca, marcaDaEmpresa } from "@/client/marca";
-
-// `leitura`: também aparece para o login operador (só leitura, 9039) — hoje só o Dashboard.
-const todasRotas = [
-  { to: "/", label: "Painel", leitura: true },
-  { to: "/lancamentos", label: "Pagar / Receber", leitura: false },
-  { to: "/conciliacao", label: "Conciliação", leitura: false },
-  { to: "/compras", label: "Compras", leitura: false },
-  { to: "/vendas", label: "Vendas", leitura: false },
-  { to: "/relatorios", label: "Relatórios", leitura: false },
-  { to: "/cadastros", label: "Cadastros", leitura: false },
-];
+import { menu, pode } from "@/client/acesso";
 
 export default function Layout() {
-  const { session, somenteLeitura } = useAuth();
-  const rotas = somenteLeitura
-    ? todasRotas.filter((r) => r.leitura).map((r) => (r.to === "/" ? { ...r, label: "Dashboard" } : r))
-    : todasRotas;
+  const { session, papel, somenteLeitura } = useAuth();
+  // Quem só lê (dono) começa pelo Dashboard, não pelo Painel de operação.
+  const rotas = menu
+    .filter((r) => pode(papel, r.papeis))
+    .map((r) => (r.to === "/" && somenteLeitura ? { ...r, label: "Dashboard" } : r));
   const { entidades, entidadeId, setEntidadeId } = useEntidade();
   const { pathname } = useLocation();
   const navRef = useRef<HTMLElement>(null);
