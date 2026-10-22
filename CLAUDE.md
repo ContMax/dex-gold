@@ -63,7 +63,9 @@ Consequências que valem mais que qualquer conveniência:
 - **Auditoria de 01/10/2026** (RLS, views, RPC, limite de 1000 linhas): nada exposto, nenhuma
   tela perdendo linha. Os avisos do advisor que **ficam de propósito**: "RLS sem policy" em
   `integracao.*` (tokens; ninguém da API lê), "anon executa SD" em `is_admin`/`pode_*`/
-  `fn_papel_atual` (devolvem false/null sem login) e `rls_auto_enable` (event trigger, não é RPC).
+  `fn_papel_atual`, e desde 22/10/2026 em `fn_pode_ver_entidade`/`fn_demanda_visivel`/
+  `fn_pode_ver_demanda*` (devolvem false/null sem login; são chamadas dentro de policies, e
+  revogar de `anon` trocaria a lista vazia por erro de permissão) e `rls_auto_enable` (event trigger, não é RPC).
 - ⚠ **Produção estava na `9037` em 01/10/2026**, com o trigger da `9038` aplicado à mão (cria
   login como `consulta`). `9038`–`9040` sobem juntas pelo `db push` (a `9038` é idempotente).
   **Nunca rodar trecho da `9039` no SQL Editor:** o `update ... papel = 'operador'` sem a troca
