@@ -5,6 +5,7 @@ import type { Papel } from "@/hooks/useAuth";
 export const CONTMAX: Papel[] = ["admin", "operador"];
 export const LEITORES: Papel[] = ["admin", "operador", "dono"];
 export const SO_ADMIN: Papel[] = ["admin"];
+export const TODOS: Papel[] = ["admin", "operador", "dono", "funcionario"];
 
 export const menu: { to: string; label: string; papeis: Papel[] }[] = [
   { to: "/", label: "Painel", papeis: LEITORES },
@@ -13,6 +14,7 @@ export const menu: { to: string; label: string; papeis: Papel[] }[] = [
   { to: "/compras", label: "Compras", papeis: LEITORES },
   { to: "/vendas", label: "Vendas", papeis: LEITORES },
   { to: "/relatorios", label: "Relatórios", papeis: LEITORES },
+  { to: "/demandas", label: "Demandas", papeis: TODOS },
   { to: "/cadastros", label: "Cadastros", papeis: SO_ADMIN },
 ];
 

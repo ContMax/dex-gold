@@ -280,6 +280,9 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 - No front: `useAuth()` → `papel`, `ehAdmin`, `somenteLeitura` (= nem admin nem operador).
   Quem abre cada tela: `src/client/acesso.ts` (menu e `<Exige papeis>` do `App.tsx`).
 - Edge Functions do Bling: `bling-notas` só para admin/operador (`ehContmax`).
+- **Demandas** (`9046`, `src/client/demandas/`): visibilidade em `fn_demanda_visivel`, regras
+  no trigger `demanda_regras` (funcionário só muda situação; ninguém apaga — cancela), linha
+  do tempo imutável em `demanda_evento`, anexos no bucket privado `demandas`. Ver `SCHEMA.md`.
 
 **Criar um login (fluxo pelo Supabase):**
 1. **Authentication → Users → Add user → Create new user** (e-mail, senha, *Auto Confirm User*).
