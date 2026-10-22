@@ -31,7 +31,11 @@ export function supabaseAdmin(): SupabaseClient {
   return createClient(Deno.env.get("SUPABASE_URL")!, chave, { auth: { persistSession: false } });
 }
 
-export type Papel = "admin" | "operador"; // 9039: só dois papéis
+export type Papel = "admin" | "operador" | "dono" | "funcionario"; // 9044
+
+// Só a ContMax (admin e operador) mexe em nota: dono só lê o financeiro e
+// funcionário só vê demandas (9045).
+export const ehContmax = (p: Papel) => p === "admin" || p === "operador";
 
 // O verify_jwt da plataforma está desligado (o retorno do OAuth chega sem JWT),
 // então quem chama é validado aqui: sessão válida + usuário ativo no `usuario`.

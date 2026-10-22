@@ -5,17 +5,22 @@ import type { Enums } from "@/integrations/supabase/types";
 
 export type Papel = Enums<"papel_usuario">;
 
-// `somenteLeitura`: todo login que não é admin — o operador (9039, antes o consulta
-// de 9036/9037) vê tudo e não escreve nada.
+// Quatro papéis (9044/9045):
+//   admin       — ContMax: tudo, inclusive Cadastros.
+//   operador    — ContMax: grava o financeiro, menos Cadastros.
+//   dono        — sócio do cliente: lê o financeiro.
+//   funcionario — funcionário do cliente: só demandas.
+// `somenteLeitura`: quem não grava no financeiro (dono e funcionário).
 // A tela esconde o que ele não pode fazer; quem garante é o banco (RLS e as guardas).
 type Auth = {
   session: Session | null;
   loading: boolean;
   userId: string | null;
   papel: Papel | null;
+  ehAdmin: boolean;
   somenteLeitura: boolean;
 };
-const Ctx = createContext<Auth>({ session: null, loading: true, userId: null, papel: null, somenteLeitura: false });
+const Ctx = createContext<Auth>({ session: null, loading: true, userId: null, papel: null, ehAdmin: false, somenteLeitura: true });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -53,8 +58,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { vivo = false; };
   }, [userId, loading]);
 
+  const ehAdmin = papel === "admin";
+  const somenteLeitura = !(ehAdmin || papel === "operador");
+
   return (
-    <Ctx.Provider value={{ session, loading: loading || !papelLido, userId, papel, somenteLeitura: papel !== "admin" }}>
+    <Ctx.Provider value={{ session, loading: loading || !papelLido, userId, papel, ehAdmin, somenteLeitura }}>
       {children}
     </Ctx.Provider>
   );
