@@ -296,8 +296,9 @@ responsável por id, a visibilidade garantida pelo banco e uma linha do tempo.
   (`usuario_entidade`) e as que criou ou recebeu — interna não; funcionário só as que recebeu
   ou criou.
 - **Quem faz:** cria admin, operador e dono (só em empresa do alcance). Altera quem vê; o
-  funcionário só muda a situação e não cancela (trigger `demanda_regras`). Responsável dono ou
-  funcionário precisa estar ligado à empresa da demanda.
+  funcionário só muda a situação e não cancela (trigger `demanda_regras`). O dono não move a
+  demanda para empresa fora do alcance dele, nem para interna (`9047`, achado da revisão de
+  segurança). Responsável dono ou funcionário precisa estar ligado à empresa da demanda.
 - **`demanda_evento`**: linha do tempo imutável. Criação, situação, responsável, prazo e anexo
   entram por trigger `security definer`; pela API só entra `comentario`, com `autor_id = auth.uid()`.
 - **`demanda_anexo`** + bucket privado `demandas` (20 MB por arquivo), caminho
