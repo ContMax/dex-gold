@@ -285,6 +285,9 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 - **Demandas** (`9046`, `src/client/demandas/`): visibilidade em `fn_demanda_visivel`, regras
   no trigger `demanda_regras` (funcionário só muda situação; ninguém apaga — cancela), linha
   do tempo imutável em `demanda_evento`, anexos no bucket privado `demandas`. Ver `SCHEMA.md`.
+- **Demandas fixas** (`9048`, aba Fixas, só admin/operador): `demanda_modelo` gera uma demanda
+  por mês via `fn_gerar_demandas_mes` — pg_cron `demandas-fixas` às 06:00 de Brasília, e ao
+  criar/reativar o modelo. Idempotente por `unique (modelo_id, competencia)`.
 
 **Criar um login (fluxo pelo Supabase):**
 1. **Authentication → Users → Add user → Create new user** (e-mail, senha, *Auto Confirm User*).

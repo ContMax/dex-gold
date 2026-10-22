@@ -307,6 +307,20 @@ responsável por id, a visibilidade garantida pelo banco e uma linha do tempo.
 - **`fn_pessoas_demanda()`**: nomes para a tela (`usuario_sel` só mostra a própria linha) —
   admin/operador veem todos; dono/funcionário veem a ContMax e quem divide empresa com eles.
 
+### Demandas fixas (`9048`)
+
+- **`demanda_modelo`**: tarefa que se repete todo mês. Prazo por `dia` do mês (mês mais curto
+  cai no último dia) ou, com `dia_util`, o N-ésimo dia útil (segunda a sexta; feriado não
+  entra; `fn_prazo_modelo`). Só admin/operador lê e escreve. Não se apaga: desativa.
+- **`fn_gerar_demandas_mes(competência, modelo)`**: uma demanda por modelo ativo por mês
+  (`unique (modelo_id, competencia)`, então rodar de novo não duplica). O título leva o mês
+  ("… — 11/2026"). pg_cron `demandas-fixas` todo dia às 09:00 UTC (06:00 de Brasília); criar ou
+  reativar um modelo gera o mês corrente na hora. Modelo criado depois do prazo do mês só começa
+  no mês seguinte. Responsável desativado ou desligado da empresa: a demanda nasce sem
+  responsável, em vez de travar as outras.
+- A demanda gerada é comum (`modelo_id` e `competencia` preenchidos): editar ou cancelar não
+  mexe no modelo, e mudar o modelo não mexe nas já geradas.
+
 ## Próximos passos
 
 1. Trocar os placeholders e calibrar os parâmetros com o histórico.
