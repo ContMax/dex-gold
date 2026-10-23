@@ -283,6 +283,30 @@ Usuários (`fn_usuarios()`, só admin).
 RLS ligado em todas as tabelas, sem nenhuma policy `using (true)`: toda leitura do financeiro
 passa por `pode_consultar()`.
 
+## Demandas (`9046`, 22/10/2026)
+
+Trabalho atribuído a um login, nos moldes de Demandas Fiscais do portal ContMax — mas com o
+responsável por id, a visibilidade garantida pelo banco e uma linha do tempo.
+
+- **`demanda`**: título, descrição, `entidade_id` (nulo = interna da ContMax), `responsavel_id`,
+  `criado_por` (o trigger força `auth.uid()`), situação (`pendente`, `em_andamento`,
+  `concluida`, `cancelada`), prioridade (`normal`, `alta`, `urgente`), prazo, `concluida_em`
+  (preenchida pelo trigger; constraint amarra à situação). **Não se apaga** — cancela.
+- **Quem vê** (`fn_demanda_visivel`): admin/operador todas; dono as das empresas do alcance dele
+  (`usuario_entidade`) e as que criou ou recebeu — interna não; funcionário só as que recebeu
+  ou criou.
+- **Quem faz:** cria admin, operador e dono (só em empresa do alcance). Altera quem vê; o
+  funcionário só muda a situação e não cancela (trigger `demanda_regras`). O dono não move a
+  demanda para empresa fora do alcance dele, nem para interna (`9047`, achado da revisão de
+  segurança). Responsável dono ou funcionário precisa estar ligado à empresa da demanda.
+- **`demanda_evento`**: linha do tempo imutável. Criação, situação, responsável, prazo e anexo
+  entram por trigger `security definer`; pela API só entra `comentario`, com `autor_id = auth.uid()`.
+- **`demanda_anexo`** + bucket privado `demandas` (20 MB por arquivo), caminho
+  `{demanda_id}/{uuid}-{nome}`; storage e tabela usam a mesma regra de quem vê
+  (`fn_pode_ver_demanda_caminho`). Remove quem enviou ou a ContMax.
+- **`fn_pessoas_demanda()`**: nomes para a tela (`usuario_sel` só mostra a própria linha) —
+  admin/operador veem todos; dono/funcionário veem a ContMax e quem divide empresa com eles.
+
 ## Próximos passos
 
 1. Trocar os placeholders e calibrar os parâmetros com o histórico.

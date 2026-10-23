@@ -4,7 +4,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { queryClient } from "@/lib/queryClient";
 import { AuthProvider, useAuth, type Papel } from "@/hooks/useAuth";
-import { CONTMAX, LEITORES, SO_ADMIN, pode } from "@/client/acesso";
+import { CONTMAX, LEITORES, SO_ADMIN, TODOS, pode } from "@/client/acesso";
+import Demandas from "@/client/demandas/Demandas";
 import SemAcesso from "@/client/SemAcesso";
 import { EntidadeProvider } from "@/hooks/useEntidade";
 import { PeriodoProvider } from "@/hooks/usePeriodo";
@@ -33,6 +34,7 @@ function Exige({ papeis, children }: { papeis: Papel[]; children: ReactNode }) {
 
 function Inicio() {
   const { papel, somenteLeitura } = useAuth();
+  if (papel === "funcionario") return <Navigate to="/demandas" replace />;
   if (!pode(papel, LEITORES)) return <SemAcesso />;
   return somenteLeitura ? <Dashboard /> : <Painel />;
 }
@@ -69,6 +71,7 @@ export default function App() {
               <Route path="/transferencias" element={<Exige papeis={CONTMAX}><Transferencias /></Exige>} />
               <Route path="/relatorios" element={<Exige papeis={LEITORES}><Relatorios /></Exige>} />
               <Route path="/cadastros" element={<Exige papeis={SO_ADMIN}><Cadastros /></Exige>} />
+              <Route path="/demandas" element={<Exige papeis={TODOS}><Demandas /></Exige>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

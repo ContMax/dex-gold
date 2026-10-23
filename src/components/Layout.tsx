@@ -10,6 +10,7 @@ import { empresaDaMarca, rotuloEntidade, rotuloEntidadeCompleto } from "@/lib/en
 import { cn } from "@/lib/utils";
 import { marca, marcaDaEmpresa } from "@/client/marca";
 import { menu, pode } from "@/client/acesso";
+import { useMinhasAbertas } from "@/client/demandas/useDemandas";
 
 export default function Layout() {
   const { session, papel, somenteLeitura } = useAuth();
@@ -17,6 +18,7 @@ export default function Layout() {
   const rotas = menu
     .filter((r) => pode(papel, r.papeis))
     .map((r) => (r.to === "/" && somenteLeitura ? { ...r, label: "Dashboard" } : r));
+  const { data: minhasAbertas } = useMinhasAbertas();
   const { entidades, entidadeId, setEntidadeId } = useEntidade();
   const { pathname } = useLocation();
   const navRef = useRef<HTMLElement>(null);
@@ -75,6 +77,11 @@ export default function Layout() {
                 }
               >
                 {r.label}
+                {r.to === "/demandas" && !!minhasAbertas && (
+                  <span className="ml-1.5 rounded-full bg-[var(--cab-destaque)] px-1.5 py-px text-[11px] font-semibold tabular-nums text-[color:var(--cab-fundo)]" aria-label={`${minhasAbertas} abertas com você`}>
+                    {minhasAbertas}
+                  </span>
+                )}
               </NavLink>
             ))}
           </nav>
