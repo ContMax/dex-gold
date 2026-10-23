@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
-import { ABERTAS, type Anexo, type Demanda, type Evento, type Pessoa, type Situacao } from "./tipos";
+import { ABERTAS, type Anexo, type Demanda, type Evento, type Modelo, type Pessoa, type Situacao } from "./tipos";
 
 // Quem vê o quê é o banco que decide (fn_demanda_visivel): a lista traz só o
 // que o login enxerga, sem filtro de papel aqui.
@@ -28,6 +28,34 @@ export function useDemandas() {
 }
 
 // Badge do menu: abertas de que sou responsável.
+// Fixas (9048): só a ContMax lê os modelos (RLS).
+export function useModelos(habilitado: boolean) {
+  return useQuery({
+    queryKey: ["demanda_modelos"],
+    enabled: habilitado,
+    queryFn: () => fetchAll<Modelo>((de, ate) => supabase.from("demanda_modelo").select("*").order("titulo").order("id").range(de, ate)),
+  });
+}
+
+export type RascunhoModelo = Pick<Modelo, "titulo" | "descricao" | "entidade_id" | "responsavel_id" | "prioridade" | "dia" | "dia_util" | "ativo">;
+
+// Criar ou reativar um modelo já gera a demanda do mês no banco (trigger).
+export function useSalvarModelo() {
+  return useMutation({
+    mutationFn: async ({ id, campos }: { id?: string; campos: Partial<RascunhoModelo> }) => {
+      const { error } = id
+        ? await supabase.from("demanda_modelo").update(campos).eq("id", id)
+        : await supabase.from("demanda_modelo").insert(campos as RascunhoModelo);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["demanda_modelos"] });
+      invalidarDemandas();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
 export function useMinhasAbertas() {
   const { userId } = useAuth();
   return useQuery({

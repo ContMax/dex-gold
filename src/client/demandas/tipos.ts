@@ -7,6 +7,7 @@ import { hoje } from "@/lib/format";
 export type Demanda = Tables<"demanda">;
 export type Evento = Tables<"demanda_evento">;
 export type Anexo = Tables<"demanda_anexo">;
+export type Modelo = Tables<"demanda_modelo">;
 export type Situacao = Enums<"situacao_demanda">;
 export type Prioridade = Enums<"prioridade_demanda">;
 export type Pessoa = { id: string; nome: string; papel: Enums<"papel_usuario">; ativo: boolean; entidades: string[] };
@@ -47,3 +48,8 @@ export function ordenar(a: Demanda, b: Demanda) {
   if (a.prazo !== b.prazo) return !a.prazo ? 1 : !b.prazo ? -1 : a.prazo < b.prazo ? -1 : 1;
   return pesoPrioridade[a.prioridade] - pesoPrioridade[b.prioridade] || a.created_at.localeCompare(b.created_at);
 }
+
+// Demanda fixa (9048): "Todo dia 10" ou "5º dia útil". O banco calcula o
+// prazo (fn_prazo_modelo); aqui é só o rótulo.
+export const rotuloDia = (m: Pick<Modelo, "dia" | "dia_util">) =>
+  m.dia_util ? `${m.dia}º dia útil` : `Todo dia ${m.dia}`;
