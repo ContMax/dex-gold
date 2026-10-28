@@ -3840,6 +3840,7 @@ export type Database = {
           compras: number
           gramas_brutas: number
           gramas_finas: number
+          metal: string
           ordem: number
           rotulo: string
           teor_id: number
