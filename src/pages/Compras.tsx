@@ -5,7 +5,7 @@ import { FileDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
-import { linkDanfe } from "@/client/bling";
+import { danfe } from "@/client/bling";
 import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
 import { usePeriodo } from "@/hooks/usePeriodo";
@@ -52,17 +52,21 @@ export default function Compras() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  // A aba abre no clique, antes da chamada: depois do await o navegador bloquearia o popup.
+  // O PDF vem pela bling-notas e baixa direto, sem aba nova. Enquanto isso o
+  // ícone gira e nenhum outro botão de DANFE responde.
   const [danfeDe, setDanfeDe] = useState<string | null>(null);
   const handleDanfe = async (compraId: string) => {
-    const aba = window.open("", "_blank");
     setDanfeDe(compraId);
     try {
-      const url = await linkDanfe(compraId);
-      if (aba) aba.location.href = url;
-      else window.location.href = url;
+      const { nome, pdf } = await danfe(compraId);
+      const bytes = Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nome;
+      a.click();
+      URL.revokeObjectURL(url);
     } catch (e) {
-      aba?.close();
       toast.error((e as Error).message);
     } finally {
       setDanfeDe(null);
@@ -165,7 +169,7 @@ export default function Compras() {
                         className="h-6 w-6 text-muted-foreground hover:text-foreground"
                         aria-label="Baixar DANFE"
                         title="Baixar DANFE (PDF)"
-                        disabled={danfeDe === c.id}
+                        disabled={danfeDe !== null}
                         onClick={() => handleDanfe(c.id!)}
                       >
                         {danfeDe === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
