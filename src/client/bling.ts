@@ -46,5 +46,10 @@ export const urlDeAutorizacao = (entidadeId: string) =>
 export const listarNotas = (entidadeId: string, de: string, ate: string, tipo: 0 | 1 = 0) =>
   chamar<{ completa: boolean; notas: NotaBling[] }>("bling-notas", { acao: "listar", entidade_id: entidadeId, de, ate, tipo });
 
+// URL do PDF da DANFE no Bling, achada pela chave de acesso da compra. Vale
+// para quem vê Compras (admin, operador, dono).
+export const linkDanfe = (compraId: string) =>
+  chamar<{ url: string }>("bling-notas", { acao: "danfe", compra_id: compraId }).then((r) => r.url);
+
 export const xmlDasNotas = (entidadeId: string, chaves: string[]) =>
   chamar<{ documentos: DocumentoBling[] }>("bling-notas", { acao: "xml", entidade_id: entidadeId, chaves }).then((r) => r.documentos);

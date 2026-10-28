@@ -722,6 +722,7 @@ export type Database = {
           data: string
           descricao_joias: string | null
           entidade_id: string
+          enviado: boolean
           forma_pagamento: Database["public"]["Enums"]["forma_pagamento"]
           id: string
           lote_id: string | null
@@ -744,6 +745,7 @@ export type Database = {
           data: string
           descricao_joias?: string | null
           entidade_id: string
+          enviado?: boolean
           forma_pagamento: Database["public"]["Enums"]["forma_pagamento"]
           id?: string
           lote_id?: string | null
@@ -766,6 +768,7 @@ export type Database = {
           data?: string
           descricao_joias?: string | null
           entidade_id?: string
+          enviado?: boolean
           forma_pagamento?: Database["public"]["Enums"]["forma_pagamento"]
           id?: string
           lote_id?: string | null
@@ -2899,6 +2902,7 @@ export type Database = {
           desvio_gramas_finas: number | null
           desvio_teor: number | null
           entidade_id: string | null
+          enviado: boolean | null
           forma_pagamento: Database["public"]["Enums"]["forma_pagamento"] | null
           gramas_brutas: number | null
           gramas_finas_apuradas: number | null

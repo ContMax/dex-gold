@@ -8,11 +8,22 @@
 //   POST { acao: "xml", entidade_id, chaves: [...] }
 //     → o XML de cada nota pela chave de acesso, para o mesmo leitor de NF-e da
 //       importação por arquivo (src/lib/nfe.ts).
+//   POST { acao: "danfe", compra_id }   (JWT de admin, operador ou dono)
+//     → { url } do PDF da DANFE no Bling. A nota é achada pela chave de acesso
+//       da compra, numa janela de ±7 dias em torno da data: só 24 das compras
+//       têm o id do Bling em integracao.bling_nota.
 
-import { erro, json, listarNotas, NaoConectado, supabaseAdmin, tokenValido, cors, usuarioDaRequisicao, xmlDaChave } from "../_shared/bling.ts";
+import { AUTORIZADA, ehContmax, erro, json, listarNotas, NaoConectado, notaPorId, supabaseAdmin, tokenValido, cors, usuarioDaRequisicao, xmlDaChave } from "../_shared/bling.ts";
 
 const MAX_XML = 30;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
+const JANELA_DIAS = 7;
+
+const deslocar = (data: string, dias: number) => {
+  const d = new Date(`${data}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -23,7 +34,16 @@ Deno.serve(async (req) => {
   if (!usuario) return erro("Sessão inválida.", 401);
 
   const corpo = await req.json().catch(() => ({}));
-  const { acao, entidade_id } = corpo;
+  const { acao } = corpo;
+
+  // Baixar a DANFE é leitura: vale para quem vê Compras (admin, operador, dono).
+  if (acao === "danfe") {
+    if (!ehContmax(usuario.papel) && usuario.papel !== "dono") return erro("Sem permissão para baixar a DANFE.", 403);
+    return await danfe(db, String(corpo.compra_id ?? ""));
+  }
+
+  if (!ehContmax(usuario.papel)) return erro("Sem permissão para buscar notas no Bling.", 403);
+  const { entidade_id } = corpo;
   if (!entidade_id) return erro("Informe a empresa.");
 
   let token: string;
@@ -78,3 +98,40 @@ Deno.serve(async (req) => {
     return erro((e as Error).message, 502);
   }
 });
+
+async function danfe(db: ReturnType<typeof supabaseAdmin>, compraId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(compraId)) return erro("Informe a compra.");
+  const { data: compra, error } = await db.from("compra").select("entidade_id, data, nf_entrada_chave").eq("id", compraId).maybeSingle();
+  if (error) return erro(error.message, 502);
+  if (!compra) return erro("Compra não encontrada.", 404);
+  const chave = compra.nf_entrada_chave as string | null;
+  if (!chave) return erro("Compra sem chave de NF-e.");
+
+  let token: string;
+  try {
+    token = await tokenValido(db, compra.entidade_id);
+  } catch (e) {
+    return erro((e as Error).message, e instanceof NaoConectado ? 409 : 502);
+  }
+
+  try {
+    const de = deslocar(compra.data, -JANELA_DIAS);
+    const ate = deslocar(compra.data, JANELA_DIAS);
+    // Compra de ouro é NF-e de entrada emitida pela empresa; a de saída fica de reserva.
+    let achada = null;
+    for (const tipo of [0, 1] as const) {
+      const { notas } = await listarNotas(token, de, ate, tipo);
+      achada = notas.find((n) => n.chaveAcesso === chave) ?? null;
+      if (achada) break;
+    }
+    if (!achada) return erro("Esta nota não está na conta Bling da empresa (por exemplo, nota emitida por outra empresa).", 404);
+    if (!AUTORIZADA.has(achada.situacao)) return erro("A nota não está autorizada no Bling.", 409);
+
+    const nota = await notaPorId(token, achada.id);
+    const url = nota.linkPDF || nota.linkDanfe;
+    if (!url) return erro("O Bling não devolveu o link da DANFE desta nota.", 502);
+    return json({ url });
+  } catch (e) {
+    return erro((e as Error).message, 502);
+  }
+}
