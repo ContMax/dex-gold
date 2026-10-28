@@ -153,7 +153,8 @@ async function danfe(db: ReturnType<typeof supabaseAdmin>, usuario: { id: string
     if (!r.ok || !ehPdf) return erro("O Bling não devolveu o PDF da DANFE.", 502);
     if (bytes.length > MAX_PDF) return erro("PDF da DANFE grande demais.", 502);
 
-    return json({ nome: `DANFE-${achada.numero || chave}.pdf`, pdf: base64(bytes) });
+    // `url` fica para a tela anterior (que abria o link numa aba) até ela sair do ar.
+    return json({ url, nome: `DANFE-${achada.numero || chave}.pdf`, pdf: base64(bytes) });
   } catch (e) {
     return erro((e as Error).message, 502);
   }
