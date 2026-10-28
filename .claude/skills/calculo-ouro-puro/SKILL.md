@@ -1,6 +1,6 @@
 ---
 name: calculo-ouro-puro
-description: Tabela de pureza e cálculo do ouro puro da Dex Gold (10k, 12k, 14k, 16k, 18k, 20/21k, 22k, 24k e prata). Use sempre que o assunto for teor, quilate, kilate, pureza, ouro puro, ouro fino, grama fina, prata ou o diálogo de teor da compra — para calcular, explicar, revisar ou mudar a regra.
+description: Tabela de pureza e cálculo do ouro puro da Dex Gold (10k, 12k, 14k, 16k, 18k, 20/21k, 22k, 24k, prata e outros metais). Use sempre que o assunto for teor, quilate, kilate, pureza, ouro puro, ouro fino, grama fina, prata, outros metais ou o diálogo de teor da compra — para calcular, explicar, revisar ou mudar a regra.
 ---
 
 # Cálculo do ouro puro
@@ -24,7 +24,7 @@ A fonte da verdade é `docs/client/calculo-ouro-puro.md`. Leia esse documento an
 
 - Use **sempre** esta tabela, nunca a pureza teórica (quilate/24).
 - **10k e 12k são campos separados**, os dois com 0,41. O antigo "10/12k" virou 10k (id 10).
-- **Prata** (`teor.id = 92`) é só gramas. Ela soma no peso que fecha a nota, mas **nunca** entra no ouro puro, no teor médio, no custo por grama fina ou no estoque de ouro. Toda agregação de fino filtra `teor.metal = 'ouro'`.
+- **Prata** (`teor.id = 92`) e **Outros metais** (`teor.id = 90`, `metal = 'outros'`) são só gramas, para controle. Eles somam no peso que fecha a nota, mas **nunca** entram no ouro puro, no teor médio, no custo por grama fina ou no estoque de ouro. Toda agregação de fino filtra `teor.metal = 'ouro'`. Na tela, todo teor que não é ouro vai para o bloco de baixo do diálogo e para uma linha à parte no resumo.
 
 ## Onde está no código
 

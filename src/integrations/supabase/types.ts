@@ -4259,7 +4259,7 @@ export type Database = {
         | "dinheiro"
         | "pix_dinheiro"
         | "ted_dinheiro"
-      metal: "ouro" | "prata" | "platina"
+      metal: "ouro" | "prata" | "platina" | "outros"
       natureza_lancamento: "pagar" | "receber"
       papel_usuario: "admin" | "operador" | "dono" | "funcionario"
       prioridade_demanda: "normal" | "alta" | "urgente"
@@ -4422,7 +4422,7 @@ export const Constants = {
         "pix_dinheiro",
         "ted_dinheiro",
       ],
-      metal: ["ouro", "prata", "platina"],
+      metal: ["ouro", "prata", "platina", "outros"],
       natureza_lancamento: ["pagar", "receber"],
       papel_usuario: ["admin", "operador", "dono", "funcionario"],
       prioridade_demanda: ["normal", "alta", "urgente"],

@@ -269,7 +269,10 @@ a `9050` recalculou a `pureza_declarada` de todo o histórico, abrindo uma
 exceção única ao snapshot. "20/21k" continua sendo uma faixa. A **prata** é um
 teor da compra que soma no peso da nota, mas fica fora de todo cálculo de ouro
 fino (`vw_compra`, `vw_movimento_ouro`, `fn_teores_periodo` filtram
-`metal = 'ouro'`). Detalhes em `docs/client/calculo-ouro-puro.md`.
+`metal = 'ouro'`). **Outros metais** (`9051`/`9052`, `metal = 'outros'`, id 90)
+segue a mesma regra da prata, só para controle. O valor novo do enum ficou numa
+migration separada porque o Postgres não deixa usá-lo na mesma transação que o
+criou. Detalhes em `docs/client/calculo-ouro-puro.md`.
 
 ## Papéis
 
