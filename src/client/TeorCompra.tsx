@@ -3,7 +3,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, type Tables, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
-import { num } from "@/lib/format";
+import { num, pct } from "@/lib/format";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,11 +12,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 // O teor da compra (9043). A NF-e traz o peso bruto, não o teor: ele vem do
 // balcão, em gramas por teor, como nas colunas da PLANILHA V.O.
+// Ouro puro = gramas × pureza (tabela da 9050, docs/client/calculo-ouro-puro.md).
+// A prata soma no peso da nota, mas não no ouro puro.
 
 type Compra = Views<"vw_compra">;
 
-// Linha de fn_teores_periodo (9043). Tipadas aqui até o types.ts ser regenerado.
-type LinhaTeor = { teor_id: number | null; rotulo: string; ordem: number; gramas_brutas: number; gramas_finas: number | null; compras: number };
+// Linha de fn_teores_periodo (9050).
+type LinhaTeor = { teor_id: number | null; metal: string | null; rotulo: string; ordem: number; gramas_brutas: number; gramas_finas: number | null; compras: number };
 
 type Rpc<T> = (fn: string, args: object) => PromiseLike<{ data: T | null; error: Error | null }>;
 const rpc = <T,>(fn: string, args: object) => (supabase.rpc as unknown as Rpc<T>).call(supabase, fn, args);
@@ -26,12 +29,12 @@ const lerGramas = (v: string) => {
   return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t) || 0;
 };
 
-export function useTeoresOuro() {
+export function useTeoresCompra() {
   return useQuery({
-    queryKey: ["teores"],
+    queryKey: ["teores", "compra"],
     staleTime: Infinity,
     queryFn: async () => {
-      const { data, error } = await supabase.from("teor").select("*").eq("metal", "ouro").order("ordem");
+      const { data, error } = await supabase.from("teor").select("*").in("metal", ["ouro", "prata"]).order("ordem");
       if (error) throw error;
       return data as Tables<"teor">[];
     },
@@ -39,8 +42,10 @@ export function useTeoresOuro() {
 }
 
 export function TeorDialog({ compra, onOpenChange }: { compra: Compra | null; onOpenChange: (aberto: boolean) => void }) {
-  const teores = useTeoresOuro();
+  const teores = useTeoresCompra();
   const [gramas, setGramas] = useState<Record<number, string>>({});
+  const ouro = (teores.data ?? []).filter((t) => t.metal === "ouro");
+  const prata = (teores.data ?? []).filter((t) => t.metal === "prata");
 
   const itens = useQuery({
     queryKey: ["compra_item", compra?.id],
@@ -62,6 +67,7 @@ export function TeorDialog({ compra, onOpenChange }: { compra: Compra | null; on
     .filter((i) => i.gramas > 0);
   // Pré-visualização do que se digita; quem confere de verdade é a função.
   const soma = preenchidos.reduce((s, i) => s + i.gramas, 0);
+  const ouroPuro = ouro.reduce((s, t) => s + lerGramas(gramas[t.id] ?? "") * t.pureza, 0);
   const peso = compra?.peso_bruto_g ?? null;
   const falta = peso != null ? Math.round((peso - soma) * 1000) / 1000 : null;
   const fecha = falta == null || Math.abs(falta) <= 0.05;
@@ -90,22 +96,48 @@ export function TeorDialog({ compra, onOpenChange }: { compra: Compra | null; on
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {(teores.data ?? []).map((t) => (
-            <div key={t.id} className="space-y-1">
-              <Label htmlFor={`teor-${t.id}`}>{t.rotulo}</Label>
-              <Input
-                id={`teor-${t.id}`}
-                inputMode="decimal"
-                placeholder="0,0"
-                className="text-right tabular-nums"
-                value={gramas[t.id] ?? ""}
-                onChange={(e) => setGramas((g) => ({ ...g, [t.id]: e.target.value }))}
-              />
-            </div>
-          ))}
+          {ouro.map((t) => {
+            const puro = lerGramas(gramas[t.id] ?? "") * t.pureza;
+            return (
+              <div key={t.id} className="space-y-1">
+                <Label htmlFor={`teor-${t.id}`} className="flex items-baseline justify-between gap-2">
+                  {t.rotulo}
+                  <span className="text-xs font-normal tabular-nums text-muted-foreground">{num(t.pureza, 2)}</span>
+                </Label>
+                <Input
+                  id={`teor-${t.id}`}
+                  inputMode="decimal"
+                  placeholder="0,0"
+                  className="text-right tabular-nums"
+                  value={gramas[t.id] ?? ""}
+                  onChange={(e) => setGramas((g) => ({ ...g, [t.id]: e.target.value }))}
+                />
+                <p className="h-4 text-right text-xs tabular-nums text-muted-foreground">
+                  {puro > 0 && <>{num(puro, 2)} g puro</>}
+                </p>
+              </div>
+            );
+          })}
         </div>
+        {prata.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 border-t pt-3 sm:grid-cols-4">
+            {prata.map((t) => (
+              <div key={t.id} className="space-y-1">
+                <Label htmlFor={`teor-${t.id}`}>{t.rotulo}</Label>
+                <Input
+                  id={`teor-${t.id}`}
+                  inputMode="decimal"
+                  placeholder="0,0"
+                  className="text-right tabular-nums"
+                  value={gramas[t.id] ?? ""}
+                  onChange={(e) => setGramas((g) => ({ ...g, [t.id]: e.target.value }))}
+                />
+              </div>
+            ))}
+          </div>
+        )}
         <div className="text-sm tabular-nums" aria-live="polite">
-          Soma <b>{num(soma, 1)} g</b>
+          Soma <b>{num(soma, 1)} g</b> · Ouro puro <b>{num(ouroPuro, 2)} g</b>
           {falta != null && !fecha && (
             <span className="text-destructive"> · {falta > 0 ? `faltam ${num(falta, 1)} g` : `sobram ${num(-falta, 1)} g`} para fechar a nota</span>
           )}
@@ -122,7 +154,11 @@ export function TeorDialog({ compra, onOpenChange }: { compra: Compra | null; on
   );
 }
 
-/** Gramas por teor no período, e o peso das compras que ainda estão sem teor. */
+/**
+ * Gramas por teor no período: bruto e ouro puro (bruto × pureza, gravado em
+ * compra_item), e quanto cada kilate representa do total. As % contam só o
+ * ouro; a prata e as compras sem teor aparecem à parte.
+ */
 export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | null | undefined; de: string | null | undefined; ate: string | null | undefined }) {
   const resumo = useQuery({
     queryKey: ["teores_periodo", entidadeId, de, ate],
@@ -134,19 +170,78 @@ export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | nul
     },
   });
   if (!resumo.data?.length) return null;
+
+  const linhas = resumo.data.filter((l) => l.metal === "ouro");
+  const prata = resumo.data.filter((l) => l.metal === "prata");
+  const semTeor = resumo.data.find((l) => l.teor_id == null);
+  const totalBruto = linhas.reduce((s, l) => s + l.gramas_brutas, 0);
+  const totalFino = linhas.reduce((s, l) => s + (l.gramas_finas ?? 0), 0);
+  const fatia = (v: number, total: number) => (total > 0 ? v / total : null);
+
   return (
-    <div className="flex flex-wrap gap-2 text-sm tabular-nums">
-      {resumo.data.map((l) => (
-        <div
-          key={l.teor_id ?? "sem"}
-          className={l.teor_id == null ? "rounded-md border border-dashed px-3 py-1.5 text-muted-foreground" : "rounded-md border bg-background px-3 py-1.5"}
-          title={`${l.compras} ${l.compras === 1 ? "compra" : "compras"}`}
-        >
-          <span className={l.teor_id == null ? "" : "text-muted-foreground"}>{l.rotulo}</span>{" "}
-          <b className={l.teor_id == null ? "font-medium" : "text-foreground"}>{num(l.gramas_brutas, 1)} g</b>
-          {l.teor_id == null && <> · {l.compras} {l.compras === 1 ? "compra" : "compras"}</>}
-        </div>
-      ))}
+    <div className="overflow-x-auto rounded-md border bg-background">
+      <Table className="tabular-nums">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Kilate</TableHead>
+            <TableHead className="text-right">Bruto</TableHead>
+            <TableHead className="text-right">% do bruto</TableHead>
+            <TableHead className="text-right">Ouro puro</TableHead>
+            <TableHead className="w-48">% do ouro puro</TableHead>
+            <TableHead className="text-right">Compras</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {linhas.map((l) => {
+            const pFino = fatia(l.gramas_finas ?? 0, totalFino);
+            return (
+              <TableRow key={l.teor_id}>
+                <TableCell className="font-medium">{l.rotulo}</TableCell>
+                <TableCell className="whitespace-nowrap text-right">{num(l.gramas_brutas, 1)} g</TableCell>
+                <TableCell className="text-right text-muted-foreground">{pct(fatia(l.gramas_brutas, totalBruto))}</TableCell>
+                <TableCell className="whitespace-nowrap text-right font-medium">{num(l.gramas_finas, 2)} g</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <div className="h-full rounded-full bg-[#C2A565]" style={{ width: `${(pFino ?? 0) * 100}%` }} />
+                    </div>
+                    <span className="w-14 text-right">{pct(pFino)}</span>
+                  </div>
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground">{l.compras}</TableCell>
+              </TableRow>
+            );
+          })}
+          {linhas.length > 0 && (
+            <TableRow className="border-t-2 font-semibold hover:bg-transparent">
+              <TableCell>Total de ouro</TableCell>
+              <TableCell className="whitespace-nowrap text-right">{num(totalBruto, 1)} g</TableCell>
+              <TableCell className="text-right">{pct(1)}</TableCell>
+              <TableCell className="whitespace-nowrap text-right">{num(totalFino, 2)} g</TableCell>
+              <TableCell className="text-xs font-normal text-muted-foreground">
+                {totalBruto > 0 && <>pureza média {pct(totalFino / totalBruto)}</>}
+              </TableCell>
+              <TableCell />
+            </TableRow>
+          )}
+          {prata.map((l) => (
+            <TableRow key={l.teor_id} className="text-muted-foreground">
+              <TableCell className="font-medium text-foreground">{l.rotulo}</TableCell>
+              <TableCell className="whitespace-nowrap text-right">{num(l.gramas_brutas, 1)} g</TableCell>
+              <TableCell colSpan={3} className="text-xs">fora do ouro puro</TableCell>
+              <TableCell className="text-right">{l.compras}</TableCell>
+            </TableRow>
+          ))}
+          {semTeor && (
+            <TableRow className="text-muted-foreground">
+              <TableCell>Sem teor</TableCell>
+              <TableCell className="whitespace-nowrap text-right">{num(semTeor.gramas_brutas, 1)} g</TableCell>
+              <TableCell colSpan={3} className="text-xs">fora das %: falta informar o teor</TableCell>
+              <TableCell className="text-right">{semTeor.compras}</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
     </div>
   );
 }

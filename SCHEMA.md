@@ -196,6 +196,18 @@ quando pela regra os dois meses estavam livres. Aqui o corte é mensal. E como a
 isenção é benefício do vendedor pessoa física, não obrigação de quem compra, o
 valor vive em `parametro` com vigência, não numa constraint.
 
+**Acima do teto a compra segue, sem justificativa** (decisão de 23/10/2026, `9049`).
+O alerta `limite_mensal` passou de bloqueio a aviso: informa, mas não segura a compra
+nem a importação do Bling. O único bloqueio que sobrou na compra é o custo por grama
+fina acima da cotação (`custo_grama_fina_alto`).
+
+> ⚠ **Base legal a confirmar (23/10/2026).** A referência usada é a isenção de ganho
+> de capital na venda de bens de pequeno valor, até R$ 35.000 por mês (Lei
+> 11.196/2005, art. 38). A citação veio do conhecimento do assistente, não de
+> documento do projeto. Falta o contador da ContMax confirmar a lei e se ela se
+> aplica à venda de ouro/joia por pessoa física. O limite do aviso (85% do teto)
+> não é parâmetro: está fixo em `fn_avaliar_compra` (`9035`).
+
 **O teto é contado por empresa compradora** (decisão de 24/09/2026, migration `9020`).
 O mesmo CPF vendendo R$ 20.000 à Dex Gold e R$ 20.000 à L'FEMME no mesmo mês aparece
 com R$ 20.000 em cada uma. `fn_acumulado_mes` recebe a entidade como primeiro
@@ -250,10 +262,14 @@ virou `security definer`: sem isso o trigger batia no RLS de `apuracao_historico
 **Pureza é snapshot.** `compra_item.pureza_declarada` guarda a pureza no momento
 do lançamento. Se a tabela `teor` mudar amanhã, o histórico não se reescreve.
 
-**"10/12k" e "20/21k" são faixas.** A operação lança agrupado, então a pureza é a
-média da faixa e o registro fica marcado como `aproximado`. É uma razão legítima
-para o teor apurado divergir do declarado, e por isso a regra de desvio tem
-tolerância em vez de ser exata.
+**Pureza da operação, não teórica (`9050`, 28/10/2026).** 10k 0,41 · 12k 0,41 ·
+14k 0,58 · 16k 0,66 · 18k 0,71 · 20/21k 0,80 · 22k 0,91 · 24k 0,99. O antigo
+"10/12k" virou 10k (mesmo id), e o 12k nasceu separado. Por decisão do usuário,
+a `9050` recalculou a `pureza_declarada` de todo o histórico, abrindo uma
+exceção única ao snapshot. "20/21k" continua sendo uma faixa. A **prata** é um
+teor da compra que soma no peso da nota, mas fica fora de todo cálculo de ouro
+fino (`vw_compra`, `vw_movimento_ouro`, `fn_teores_periodo` filtram
+`metal = 'ouro'`). Detalhes em `docs/client/calculo-ouro-puro.md`.
 
 ## Papéis
 
