@@ -9,7 +9,7 @@
 //     → o XML de cada nota pela chave de acesso, para o mesmo leitor de NF-e da
 //       importação por arquivo (src/lib/nfe.ts).
 //   POST { acao: "danfe", compra_id }   (JWT de admin, operador ou dono)
-//     → { url } do PDF da DANFE no Bling. A nota é achada pela chave de acesso
+//     → { nome, pdf } — o PDF da DANFE em base64. A nota é achada pela chave de acesso
 //       da compra, numa janela de ±7 dias em torno da data: só 24 das compras
 //       têm o id do Bling em integracao.bling_nota.
 
@@ -18,6 +18,7 @@ import { AUTORIZADA, ehContmax, erro, json, listarNotas, NaoConectado, notaPorId
 const MAX_XML = 30;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const JANELA_DIAS = 7;
+const MAX_PDF = 10 * 1024 * 1024;
 
 const deslocar = (data: string, dias: number) => {
   const d = new Date(`${data}T12:00:00Z`);
@@ -139,8 +140,28 @@ async function danfe(db: ReturnType<typeof supabaseAdmin>, usuario: { id: string
     const nota = await notaPorId(token, achada.id);
     const url = nota.linkPDF || nota.linkDanfe;
     if (!url) return erro("O Bling não devolveu o link da DANFE desta nota.", 502);
-    return json({ url });
+
+    // O PDF passa por aqui: link de outro domínio não baixa direto no navegador
+    // (o <a download> é ignorado e o fetch esbarra no CORS). Só segue link do Bling.
+    const link = new URL(url);
+    if (link.protocol !== "https:" || !(link.hostname === "bling.com.br" || link.hostname.endsWith(".bling.com.br"))) {
+      return erro(`Link da DANFE inesperado (${link.hostname}).`, 502);
+    }
+    const r = await fetch(link);
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    const ehPdf = bytes.length > 4 && new TextDecoder().decode(bytes.subarray(0, 5)) === "%PDF-";
+    if (!r.ok || !ehPdf) return erro("O Bling não devolveu o PDF da DANFE.", 502);
+    if (bytes.length > MAX_PDF) return erro("PDF da DANFE grande demais.", 502);
+
+    return json({ nome: `DANFE-${achada.numero || chave}.pdf`, pdf: base64(bytes) });
   } catch (e) {
     return erro((e as Error).message, 502);
   }
+}
+
+// btoa em blocos: String.fromCharCode(...bytes) estoura a pilha num PDF inteiro.
+function base64(bytes: Uint8Array) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
