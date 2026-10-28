@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format, subMonths } from "date-fns";
 import { CalendarDays } from "lucide-react";
-import { desserializar, JANELAS, rotuloIntervalo, rotuloJanela, rotuloMes, serializar, usePeriodo } from "@/hooks/usePeriodo";
+import { desserializar, JANELAS, rotuloIntervalo, rotuloMes, serializar, usePeriodo } from "@/hooks/usePeriodo";
 import { data as fmtData, hoje as hojeIso } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,10 +9,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-// Um Select só: datas livres, janelas de 7 dias a 12 meses, "Tudo" e mês a mês (24 meses).
+// Um Select só: datas livres, janelas de 7/30/60/90 dias, "Tudo" e mês a mês (os 3 últimos).
 // Abaixo, as datas exatas — para não haver dúvida do que está e do que não está na tela.
 
-const MESES = 24;
+const MESES = 3;
 const ESCOLHER = "escolher";
 const Grupo = ({ children }: { children: string }) => (
   <div className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">{children}</div>
@@ -47,11 +47,13 @@ export function FiltroPeriodo() {
           </SelectGroup>
           <SelectGroup>
             <Grupo>Janela</Grupo>
-            {JANELAS.map((d) => <SelectItem key={d} value={`dias:${d}`}>Últimos {rotuloJanela(d)}</SelectItem>)}
+            {JANELAS.map((d) => <SelectItem key={d} value={`dias:${d}`}>Últimos {d} dias</SelectItem>)}
             <SelectItem value="tudo">Todo o período</SelectItem>
           </SelectGroup>
           <SelectGroup>
             <Grupo>Mês</Grupo>
+            {/* Mês mais antigo escolhido antes nesta aba: continua aparecendo, senão o gatilho fica em branco. */}
+            {periodo.tipo === "mes" && !meses.includes(periodo.mes) && <SelectItem value={serializar(periodo)}>{rotuloMes(periodo.mes)}</SelectItem>}
             {meses.map((m, i) => (
               <SelectItem key={m} value={`mes:${m}`}>{rotuloMes(m)}{i === 0 ? " (atual)" : ""}</SelectItem>
             ))}
