@@ -285,7 +285,9 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
   tirar o último admin ativo.
 - No front: `useAuth()` → `papel`, `ehAdmin`, `somenteLeitura` (= nem admin nem operador).
   Quem abre cada tela: `src/client/acesso.ts` (menu e `<Exige papeis>` do `App.tsx`).
-- Edge Functions do Bling: `bling-notas` só para admin/operador (`ehContmax`).
+- Edge Functions do Bling: `bling-notas` só para admin/operador (`ehContmax`). A exceção é a
+  ação `danfe` (link do PDF da DANFE de uma compra, achada no Bling pela chave de acesso), que
+  vale também para o dono (28/10/2026).
 - **Demandas** (`9046`, `src/client/demandas/`): visibilidade em `fn_demanda_visivel`, regras
   no trigger `demanda_regras` (funcionário só muda situação; ninguém apaga — cancela), linha
   do tempo imutável em `demanda_evento`, anexos no bucket privado `demandas`. Ver `SCHEMA.md`.

@@ -274,6 +274,12 @@ segue a mesma regra da prata, só para controle. O valor novo do enum ficou numa
 migration separada porque o Postgres não deixa usá-lo na mesma transação que o
 criou. Detalhes em `docs/client/calculo-ouro-puro.md`.
 
+**`compra.enviado` (`9053`, 28/10/2026).** Sim/não marcado à mão em Compras,
+só para controle: sem data e sem ligação com leva/lote. Admin e operador marcam
+(policy `compra_upd`), o dono só vê. Nenhum trigger de `compra` olha a coluna. A
+DANFE da compra vem do Bling pela ação `danfe` da `bling-notas`, que acha a nota
+pela `nf_entrada_chave` numa janela de ±7 dias.
+
 ## Papéis
 
 Desde `9044`/`9045` (22/10/2026), quatro — dois da ContMax, dois do cliente:

@@ -159,6 +159,8 @@ export async function blingGet(token: string, caminho: string, params?: Record<s
 export type NotaBling = {
   id: number; tipo: number; situacao: number; numero: string; dataEmissao: string;
   chaveAcesso: string | null; contato?: { nome?: string; numeroDocumento?: string };
+  // Só no GET /nfe/{id}: links públicos do documento, com accessKey próprio.
+  linkDanfe?: string; linkPDF?: string;
 };
 
 // 5 Autorizada · 6 Emitida DANFE: só nota autorizada vira compra ou venda.
