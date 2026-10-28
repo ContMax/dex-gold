@@ -9,6 +9,7 @@ import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { brl, data as fmtData, documento, num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 import { useAuth } from "@/hooks/useAuth";
 import { ResumoTeores, TeorDialog } from "@/client/TeorCompra";
@@ -17,11 +18,17 @@ type Compra = Views<"vw_compra">;
 
 const composicaoBr = (v: string | null) => v?.replace(/(\d)\.(\d)/g, "$1,$2") ?? null;
 
+// As três do enum situacao_compra (0001).
+const SITUACOES = { todas: "Todas", confirmada: "Confirmadas", rascunho: "Rascunhos", cancelada: "Canceladas" } as const;
+type FiltroSituacao = keyof typeof SITUACOES;
+const VAZIO: Record<FiltroSituacao, string> = { todas: "", confirmada: " confirmada", rascunho: " em rascunho", cancelada: " cancelada" };
+
 export default function Compras() {
   const { entidadeId } = useEntidade();
   const { de, ate, frase } = usePeriodo();
   const { somenteLeitura } = useAuth();
   const [teorDe, setTeorDe] = useState<Compra | null>(null);
+  const [situacao, setSituacao] = useState<FiltroSituacao>("todas");
   const compras = useQuery({
     queryKey: ["compras", entidadeId, de, ate],
     enabled: !!entidadeId,
@@ -31,8 +38,10 @@ export default function Compras() {
       return q.order("data", { ascending: false }).order("id").range(f, t);
     }),
   });
-  // Totais do período sem as canceladas: é o que de fato foi comprado.
-  const validas = (compras.data ?? []).filter((c) => c.situacao !== "cancelada");
+  const linhas = (compras.data ?? []).filter((c) => situacao === "todas" || c.situacao === situacao);
+  // Totais sem as canceladas (é o que de fato foi comprado), a não ser que o
+  // filtro peça justamente as canceladas.
+  const validas = linhas.filter((c) => situacao === "cancelada" || c.situacao !== "cancelada");
   const totalValor = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const totalPeso = validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0);
 
@@ -48,7 +57,15 @@ export default function Compras() {
         )}
       </div>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <FiltroPeriodo />
+        <div className="flex flex-wrap items-start gap-3">
+          <FiltroPeriodo />
+          <Select value={situacao} onValueChange={(v) => setSituacao(v as FiltroSituacao)}>
+            <SelectTrigger className="w-40" aria-label="Situação"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
         {compras.isSuccess && (
           <div className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
             <b className="text-foreground">{validas.length}</b> {validas.length === 1 ? "compra" : "compras"} · <b className="text-foreground">{brl(totalValor)}</b>
@@ -74,10 +91,14 @@ export default function Compras() {
           </TableHeader>
           <TableBody>
             {compras.isLoading && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
-            {!compras.isLoading && (compras.data ?? []).length === 0 && (
-              <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Nenhuma compra desta empresa {frase}.</TableCell></TableRow>
+            {!compras.isLoading && linhas.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={9} className="text-center text-muted-foreground">
+                  Nenhuma compra{VAZIO[situacao]} desta empresa {frase}.
+                </TableCell>
+              </TableRow>
             )}
-            {(compras.data ?? []).map((c) => (
+            {linhas.map((c) => (
               <TableRow key={c.id}>
                 <TableCell>{fmtData(c.data)}</TableCell>
                 <TableCell>
