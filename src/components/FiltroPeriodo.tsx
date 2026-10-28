@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format, subMonths } from "date-fns";
 import { CalendarDays } from "lucide-react";
-import { desserializar, rotuloIntervalo, rotuloMes, serializar, usePeriodo } from "@/hooks/usePeriodo";
+import { desserializar, JANELAS, rotuloIntervalo, rotuloJanela, rotuloMes, serializar, usePeriodo } from "@/hooks/usePeriodo";
 import { data as fmtData, hoje as hojeIso } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-// Um Select só: mês a mês (24 meses), janelas de 7/30/60/90 dias, datas livres e "Tudo".
+// Um Select só: datas livres, janelas de 7 dias a 12 meses, "Tudo" e mês a mês (24 meses).
 // Abaixo, as datas exatas — para não haver dúvida do que está e do que não está na tela.
 
 const MESES = 24;
@@ -37,17 +37,18 @@ export function FiltroPeriodo() {
           <CalendarDays className="mr-2 size-4 shrink-0 text-muted-foreground" aria-hidden />
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className="max-h-80">
-          <SelectGroup>
-            <Grupo>Janela</Grupo>
-            {([7, 30, 60, 90] as const).map((d) => <SelectItem key={d} value={`dias:${d}`}>Últimos {d} dias</SelectItem>)}
-            <SelectItem value="tudo">Todo o período</SelectItem>
-          </SelectGroup>
+        {/* Altura da tela, não 320px: com a janela e os títulos, 320px deixavam um ou dois meses à vista. */}
+        <SelectContent className="max-h-[min(36rem,var(--radix-select-content-available-height))]">
           <SelectGroup>
             <Grupo>Datas</Grupo>
             {/* O Select precisa de um item com o valor atual para mostrá-lo no gatilho. */}
             {periodo.tipo === "intervalo" && <SelectItem value={serializar(periodo)}>{rotuloIntervalo(periodo.de, periodo.ate)}</SelectItem>}
             <SelectItem value={ESCOLHER}>Escolher datas…</SelectItem>
+          </SelectGroup>
+          <SelectGroup>
+            <Grupo>Janela</Grupo>
+            {JANELAS.map((d) => <SelectItem key={d} value={`dias:${d}`}>Últimos {rotuloJanela(d)}</SelectItem>)}
+            <SelectItem value="tudo">Todo o período</SelectItem>
           </SelectGroup>
           <SelectGroup>
             <Grupo>Mês</Grupo>

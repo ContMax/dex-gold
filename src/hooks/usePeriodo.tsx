@@ -7,9 +7,12 @@ import { data as fmtData } from "@/lib/format";
 // Compras e Vendas. Guardado só na aba (sessionStorage): abrir o portal de novo
 // volta para o mês atual, para ninguém ler "agosto" semanas depois sem perceber.
 
+export const JANELAS = [7, 30, 60, 90, 180, 365] as const;
+export type Dias = (typeof JANELAS)[number];
+
 export type Periodo =
   | { tipo: "mes"; mes: string }
-  | { tipo: "dias"; dias: 7 | 30 | 60 | 90 }
+  | { tipo: "dias"; dias: Dias }
   | { tipo: "intervalo"; de: string; ate: string }
   | { tipo: "tudo" };
 
@@ -27,8 +30,8 @@ export function desserializar(v: string | null): Periodo | null {
   if (v === "tudo") return { tipo: "tudo" };
   const mes = v?.match(/^mes:(\d{4}-\d{2})$/);
   if (mes) return { tipo: "mes", mes: mes[1] };
-  const dias = v?.match(/^dias:(7|30|60|90)$/);
-  if (dias) return { tipo: "dias", dias: Number(dias[1]) as 7 | 30 | 60 | 90 };
+  const dias = Number(v?.match(/^dias:(\d+)$/)?.[1]);
+  if (JANELAS.includes(dias as Dias)) return { tipo: "dias", dias: dias as Dias };
   const livre = v?.match(/^intervalo:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/);
   if (livre && livre[1] <= livre[2] && isValid(parseISO(livre[1])) && isValid(parseISO(livre[2]))) {
     return { tipo: "intervalo", de: livre[1], ate: livre[2] };
@@ -41,6 +44,9 @@ export const rotuloMes = (mes: string) => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
+/** 180 e 365 dias se leem melhor em meses: "6 meses", "12 meses". */
+export const rotuloJanela = (dias: Dias) => (dias === 180 ? "6 meses" : dias === 365 ? "12 meses" : `${dias} dias`);
+
 /** "12/10 a 18/10/2026"; o ano só aparece no início quando os anos diferem. */
 export const rotuloIntervalo = (de: string, ate: string) =>
   de === ate ? fmtData(de) : `${de.slice(0, 4) === ate.slice(0, 4) ? format(parseISO(de), "dd/MM") : fmtData(de)} a ${fmtData(ate)}`;
@@ -51,7 +57,7 @@ export function intervalo(p: Periodo): Intervalo {
   if (p.tipo === "tudo") return { de: null, ate: null, rotulo: "Todo o período", frase: "em todo o período" };
   if (p.tipo === "dias") {
     const hoje = new Date();
-    return { de: iso(subDays(hoje, p.dias - 1)), ate: iso(hoje), rotulo: `Últimos ${p.dias} dias`, frase: `nos últimos ${p.dias} dias` };
+    return { de: iso(subDays(hoje, p.dias - 1)), ate: iso(hoje), rotulo: `Últimos ${rotuloJanela(p.dias)}`, frase: `nos últimos ${rotuloJanela(p.dias)}` };
   }
   if (p.tipo === "intervalo") return { de: p.de, ate: p.ate, rotulo: rotuloIntervalo(p.de, p.ate), frase: `de ${fmtData(p.de)} a ${fmtData(p.ate)}` };
   const inicio = parseISO(`${p.mes}-01`);
