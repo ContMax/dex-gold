@@ -30,15 +30,22 @@ São as purezas que a operação usa, e não as teóricas (pelas teóricas, 18k 
 - **10k e 12k ficam separados no lançamento**, mas os dois usam a mesma pureza, 0,41. Até a `9050` existia um só "10/12k". As compras lançadas nele passaram a ser 10k (mesmo id, `teor.id = 10`).
 - **20/21k continua junto.**
 
-## Prata
+## Prata e outros metais
 
-A prata não tem quilate. Na compra ela aparece como um campo próprio, **Prata** (`teor.id = 92`, `metal = 'prata'`):
+Prata e outros metais não têm quilate. Na compra, cada um aparece como um campo próprio, abaixo dos campos de ouro:
 
-- as gramas de prata **entram na soma que fecha o peso da nota**;
+| Campo | `teor.id` | `teor.metal` | Desde |
+|---|---|---|---|
+| **Prata** | 92 | `prata` | `9050` |
+| **Outros metais** | 90 | `outros` | `9051`/`9052` (28/10/2026) |
+
+A regra é a mesma para os dois. Eles existem para controle:
+
+- as gramas **entram na soma que fecha o peso da nota**;
 - elas **não entram no ouro puro**, nem no teor médio, no custo por grama fina ou no estoque de ouro;
-- no resumo por teor, a prata aparece numa linha à parte, fora das porcentagens.
+- no resumo por teor, cada um aparece numa linha à parte, fora das porcentagens.
 
-A `teor.pureza` da prata continua 0,925 no cadastro, mas nenhum cálculo de ouro a usa.
+A `teor.pureza` deles (0,925 na prata; 1 em outros metais, só para passar no check da tabela) não é usada por nenhum cálculo de ouro: toda agregação de fino filtra `metal = 'ouro'`.
 
 ## Histórico recalculado
 

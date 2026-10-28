@@ -206,8 +206,12 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 4. **Nunca commitar `.env`** nem chave de serviço. (`.env.local` já está no `.gitignore`.)
 5. **Nunca `git push --force`.**
 6. **Nunca subir `node_modules` para a Hostinger — só o conteúdo de `dist/`.** A conta tem
-   600.000 inodes; um `node_modules` React tem 30–70 mil arquivos. O build acontece no GitHub
-   Actions. Anexo e documento vão para o Supabase Storage.
+   600.000 inodes; um `node_modules` React tem 30–70 mil arquivos. Anexo e documento vão para
+   o Supabase Storage.
+   ⚠ **A `main` está vinculada à Hostinger: merge na `main` = já está no ar.** Não há deploy
+   manual nem GitHub Actions (o repo não tem `.github/workflows`, e isso não quer dizer que
+   falta publicar). Por isso merge na `main` é uma ação de produção: só com pedido explícito.
+   A `develop` é onde se testa antes.
 7. **Nunca usar `xlsx` / SheetJS** — CVE de prototype pollution não corrigida no npm.
    Alternativa: `exceljs`.
 
