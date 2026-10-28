@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 // O teor da compra (9043). A NF-e traz o peso bruto, não o teor: ele vem do
 // balcão, em gramas por teor, como nas colunas da PLANILHA V.O.
 // Ouro puro = gramas × pureza (tabela da 9050, docs/client/calculo-ouro-puro.md).
-// A prata soma no peso da nota, mas não no ouro puro.
+// A prata e os outros metais somam no peso da nota, mas não no ouro puro.
 
 type Compra = Views<"vw_compra">;
 
@@ -34,7 +34,7 @@ export function useTeoresCompra() {
     queryKey: ["teores", "compra"],
     staleTime: Infinity,
     queryFn: async () => {
-      const { data, error } = await supabase.from("teor").select("*").in("metal", ["ouro", "prata"]).order("ordem");
+      const { data, error } = await supabase.from("teor").select("*").in("metal", ["ouro", "prata", "outros"]).order("ordem");
       if (error) throw error;
       return data as Tables<"teor">[];
     },
@@ -45,7 +45,7 @@ export function TeorDialog({ compra, onOpenChange }: { compra: Compra | null; on
   const teores = useTeoresCompra();
   const [gramas, setGramas] = useState<Record<number, string>>({});
   const ouro = (teores.data ?? []).filter((t) => t.metal === "ouro");
-  const prata = (teores.data ?? []).filter((t) => t.metal === "prata");
+  const naoOuro = (teores.data ?? []).filter((t) => t.metal !== "ouro");
 
   const itens = useQuery({
     queryKey: ["compra_item", compra?.id],
@@ -119,9 +119,9 @@ export function TeorDialog({ compra, onOpenChange }: { compra: Compra | null; on
             );
           })}
         </div>
-        {prata.length > 0 && (
+        {naoOuro.length > 0 && (
           <div className="grid grid-cols-2 gap-3 border-t pt-3 sm:grid-cols-4">
-            {prata.map((t) => (
+            {naoOuro.map((t) => (
               <div key={t.id} className="space-y-1">
                 <Label htmlFor={`teor-${t.id}`}>{t.rotulo}</Label>
                 <Input
@@ -157,7 +157,7 @@ export function TeorDialog({ compra, onOpenChange }: { compra: Compra | null; on
 /**
  * Gramas por teor no período: bruto e ouro puro (bruto × pureza, gravado em
  * compra_item), e quanto cada kilate representa do total. As % contam só o
- * ouro; a prata e as compras sem teor aparecem à parte.
+ * ouro; prata, outros metais e compras sem teor aparecem à parte.
  */
 export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | null | undefined; de: string | null | undefined; ate: string | null | undefined }) {
   const resumo = useQuery({
@@ -172,7 +172,7 @@ export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | nul
   if (!resumo.data?.length) return null;
 
   const linhas = resumo.data.filter((l) => l.metal === "ouro");
-  const prata = resumo.data.filter((l) => l.metal === "prata");
+  const naoOuro = resumo.data.filter((l) => l.teor_id != null && l.metal !== "ouro");
   const semTeor = resumo.data.find((l) => l.teor_id == null);
   const totalBruto = linhas.reduce((s, l) => s + l.gramas_brutas, 0);
   const totalFino = linhas.reduce((s, l) => s + (l.gramas_finas ?? 0), 0);
@@ -224,7 +224,7 @@ export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | nul
               <TableCell />
             </TableRow>
           )}
-          {prata.map((l) => (
+          {naoOuro.map((l) => (
             <TableRow key={l.teor_id} className="text-muted-foreground">
               <TableCell className="font-medium text-foreground">{l.rotulo}</TableCell>
               <TableCell className="whitespace-nowrap text-right">{num(l.gramas_brutas, 1)} g</TableCell>
