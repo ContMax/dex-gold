@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { FileDown, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
+import { queryClient } from "@/lib/queryClient";
+import { linkDanfe } from "@/client/bling";
 import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
 import { usePeriodo } from "@/hooks/usePeriodo";
@@ -38,6 +42,33 @@ export default function Compras() {
       return q.order("data", { ascending: false }).order("id").range(f, t);
     }),
   });
+  // "Enviado" é marcado à mão (9053); a policy compra_upd deixa só admin/operador.
+  const enviado = useMutation({
+    mutationFn: async (c: Compra) => {
+      const { error } = await supabase.from("compra").update({ enviado: !c.enviado }).eq("id", c.id!);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["compras"] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  // A aba abre no clique, antes da chamada: depois do await o navegador bloquearia o popup.
+  const [danfeDe, setDanfeDe] = useState<string | null>(null);
+  const handleDanfe = async (compraId: string) => {
+    const aba = window.open("", "_blank");
+    setDanfeDe(compraId);
+    try {
+      const url = await linkDanfe(compraId);
+      if (aba) aba.location.href = url;
+      else window.location.href = url;
+    } catch (e) {
+      aba?.close();
+      toast.error((e as Error).message);
+    } finally {
+      setDanfeDe(null);
+    }
+  };
+
   const linhas = (compras.data ?? []).filter((c) => situacao === "todas" || c.situacao === situacao);
   // Totais sem as canceladas (é o que de fato foi comprado), a não ser que o
   // filtro peça justamente as canceladas.
@@ -85,13 +116,14 @@ export default function Compras() {
               <TableHead>NF</TableHead>
               <TableHead>Leva</TableHead>
               <TableHead>Situação</TableHead>
+              <TableHead>Enviado</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {compras.isLoading && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
+            {compras.isLoading && <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
             {!compras.isLoading && linhas.length === 0 && (
               <TableRow>
-                <TableCell colSpan={9} className="text-center text-muted-foreground">
+                <TableCell colSpan={10} className="text-center text-muted-foreground">
                   Nenhuma compra{VAZIO[situacao]} desta empresa {frase}.
                 </TableCell>
               </TableRow>
@@ -122,9 +154,45 @@ export default function Compras() {
                   )}
                 </TableCell>
                 <TableCell className="text-right font-medium">{brl(c.valor_pago)}</TableCell>
-                <TableCell className="font-mono text-xs">{c.nf_entrada ?? "—"}</TableCell>
+                <TableCell className="font-mono text-xs">
+                  <div className="flex items-center gap-1">
+                    {c.nf_entrada ?? "—"}
+                    {c.nf_entrada_chave && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                        aria-label="Baixar DANFE"
+                        title="Baixar DANFE (PDF)"
+                        disabled={danfeDe === c.id}
+                        onClick={() => handleDanfe(c.id!)}
+                      >
+                        {danfeDe === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
                 <TableCell className="text-xs text-muted-foreground">{c.numero_controle ? `#${c.numero_controle}` : "—"}</TableCell>
                 <TableCell><SituacaoBadge situacao={c.situacao} /></TableCell>
+                <TableCell className="text-xs">
+                  {somenteLeitura ? (
+                    <span className={c.enviado ? "font-medium text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}>{c.enviado ? "Sim" : "Não"}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => enviado.mutate(c)}
+                      disabled={enviado.isPending && enviado.variables?.id === c.id}
+                      aria-pressed={!!c.enviado}
+                      title={c.enviado ? "Marcar como não enviado" : "Marcar como enviado"}
+                      className={c.enviado
+                        ? "rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
+                        : "rounded border px-2 py-0.5 text-muted-foreground hover:bg-muted"}
+                    >
+                      {c.enviado ? "Sim" : "Não"}
+                    </button>
+                  )}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
