@@ -13,7 +13,7 @@
 //       da compra, numa janela de ±7 dias em torno da data: só 24 das compras
 //       têm o id do Bling em integracao.bling_nota.
 
-import { AUTORIZADA, ehContmax, erro, json, listarNotas, NaoConectado, notaPorId, supabaseAdmin, tokenValido, cors, usuarioDaRequisicao, xmlDaChave } from "../_shared/bling.ts";
+import { AUTORIZADA, ehContmax, erro, json, listarNotas, NaoConectado, notaPorId, supabaseAdmin, tokenValido, cors, usuarioDaRequisicao, xmlDaChave, type Papel } from "../_shared/bling.ts";
 
 const MAX_XML = 30;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   // Baixar a DANFE é leitura: vale para quem vê Compras (admin, operador, dono).
   if (acao === "danfe") {
     if (!ehContmax(usuario.papel) && usuario.papel !== "dono") return erro("Sem permissão para baixar a DANFE.", 403);
-    return await danfe(db, String(corpo.compra_id ?? ""));
+    return await danfe(db, usuario, String(corpo.compra_id ?? ""));
   }
 
   if (!ehContmax(usuario.papel)) return erro("Sem permissão para buscar notas no Bling.", 403);
@@ -99,11 +99,20 @@ Deno.serve(async (req) => {
   }
 });
 
-async function danfe(db: ReturnType<typeof supabaseAdmin>, compraId: string) {
+async function danfe(db: ReturnType<typeof supabaseAdmin>, usuario: { id: string; papel: Papel }, compraId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(compraId)) return erro("Informe a compra.");
   const { data: compra, error } = await db.from("compra").select("entidade_id, data, nf_entrada_chave").eq("id", compraId).maybeSingle();
   if (error) return erro(error.message, 502);
   if (!compra) return erro("Compra não encontrada.", 404);
+
+  // O cliente de serviço ignora o RLS: o alcance do dono (fn_pode_ver_entidade,
+  // 9045) é conferido aqui. Fora do alcance responde igual a "não existe".
+  if (!ehContmax(usuario.papel)) {
+    const { data: alcance, error: ea } = await db.from("usuario_entidade").select("entidade_id")
+      .eq("usuario_id", usuario.id).eq("entidade_id", compra.entidade_id).maybeSingle();
+    if (ea) return erro(ea.message, 502);
+    if (!alcance) return erro("Compra não encontrada.", 404);
+  }
   const chave = compra.nf_entrada_chave as string | null;
   if (!chave) return erro("Compra sem chave de NF-e.");
 
