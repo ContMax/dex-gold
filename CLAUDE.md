@@ -322,6 +322,11 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 - **Log de alterações** (quem mudou o quê) — desenhado em `docs/client/ideia-auditoria.md`,
   ainda não implementado. Hoje um UPDATE em lançamento/baixa sobrescreve sem rastro.
 
+- **Base legal do teto de R$ 35.000** — confirmar com o contador da ContMax a Lei
+  11.196/2005, art. 38 (isenção de ganho de capital em bens de pequeno valor) e se ela se
+  aplica à venda de ouro/joia por pessoa física. Citação do assistente, sem documento de
+  origem no projeto. Ver `SCHEMA.md`, "Teto de R$ 35.000 é mensal".
+
 - ~~Terceiro administrador~~ — **resolvido em 10/09/2026.** `usuario` tem 3 linhas, todas
   `admin` e `ativo`. Para promover uma conta nova daqui em diante: crie no painel
   (Add user > Create new user, com senha e auto-confirm) e rode
