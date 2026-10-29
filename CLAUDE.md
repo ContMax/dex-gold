@@ -316,9 +316,11 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 
 ## Pendências deste repo
 
-- **Backup** — o plano Free não tem backup restaurável. Subir para Pro e conferir
-  Database → Backups (avaliar PITR) é o maior risco de perda de dado hoje. Também no painel:
-  ligar *Leaked password protection*; confirmar *Anonymous sign-ins* off e *Max rows* = 1000.
+- **Backup** — a organização está no plano **Pro** (confirmado em 29/10/2026): backup diário,
+  7 dias de retenção, e a restauração volta o banco **inteiro** para aquele ponto. Conferir em
+  Database → Backups se o último backup é recente e avaliar PITR (add-on pago; restaura num
+  minuto escolhido). Também no painel: ligar *Leaked password protection*; confirmar
+  *Anonymous sign-ins* off e *Max rows* = 1000.
 - **Log de alterações** (quem mudou o quê) — desenhado em `docs/client/ideia-auditoria.md`,
   ainda não implementado. Hoje um UPDATE em lançamento/baixa sobrescreve sem rastro.
 
@@ -332,8 +334,6 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
   (Add user > Create new user, com senha e auto-confirm) e rode
   `select fn_promover_admins_iniciais();` no SQL Editor. **Não** use Invite enquanto o Site URL
   não estiver correto, e não espere `db push` reexecutar migration já aplicada.
-- **Plano Free pausa o projeto após 7 dias ocioso.** Sendo produção, o cliente veria o app
-  morto. Subir para plano pago é pré-requisito de qualquer usuário real entrar.
 - **CPF do sócio e CNPJ da Alpha Minerals** — continuam nulos. O CPF é usado pela regra do teto
   de isenção mensal (`fn_acumulado_mes`). Entram numa migration `9003`.
 - **Configurar o `upstream`** para `ContMax/administra360` (só faz sentido depois da Fase 3).
