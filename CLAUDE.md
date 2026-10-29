@@ -102,6 +102,11 @@ Vite 8 · React 19 · TypeScript · Tailwind **3** · shadcn/ui · Supabase (Pos
 Sem linter, sem Vitest, sem Edge Functions, sem exportação — tudo isso nasce na base e chega
 aqui pelo merge. **Não adicionar nenhum deles aqui.**
 
+**Exceção (29/10/2026): jsPDF.** `jspdf` + `jspdf-autotable` geram o relatório de compras por
+kilate em Compras (`src/client/relatorioTeores.ts`, botão "Baixar relatório") — decisão do
+usuário. Carregados só no clique (`import()` dinâmico, chunk à parte). O PDF repete a
+`fn_teores_periodo` da tela, sem as porcentagens, e mostra o período sempre em datas.
+
 **Exceção (29/09/2026): Edge Functions do Bling.** `supabase/functions/bling-autorizacao` e
 `bling-notas` vivem aqui porque só Dex Gold e L'Femme usam Bling — decisão do usuário. Um
 aplicativo **privado** por conta Bling; Client ID/Secret nos secrets `BLING_<chave>_CLIENT_ID` /

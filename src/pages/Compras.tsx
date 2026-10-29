@@ -16,7 +16,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 import { useAuth } from "@/hooks/useAuth";
-import { ResumoTeores, TeorDialog } from "@/client/TeorCompra";
+import { ResumoTeores, TeorDialog, useTeoresPeriodo } from "@/client/TeorCompra";
+import { marcaDaEmpresa } from "@/client/marca";
+import { empresaDaMarca, rotuloEntidadeCompleto } from "@/lib/entidade";
 
 type Compra = Views<"vw_compra">;
 
@@ -28,7 +30,7 @@ type FiltroSituacao = keyof typeof SITUACOES;
 const VAZIO: Record<FiltroSituacao, string> = { todas: "", confirmada: " confirmada", rascunho: " em rascunho", cancelada: " cancelada" };
 
 export default function Compras() {
-  const { entidadeId } = useEntidade();
+  const { entidades, entidadeId } = useEntidade();
   const { de, ate, frase } = usePeriodo();
   const { somenteLeitura } = useAuth();
   const [teorDe, setTeorDe] = useState<Compra | null>(null);
@@ -80,6 +82,33 @@ export default function Compras() {
   const totalValor = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const totalPeso = validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0);
 
+  // Relatório em PDF: o mesmo resumo por kilate da tela, sem as %. O PDF sempre
+  // mostra datas; em "Todo o período", da primeira à última compra carregada.
+  const teores = useTeoresPeriodo(entidadeId, de, ate);
+  const [gerando, setGerando] = useState(false);
+  const datas = (compras.data ?? []).map((c) => c.data).filter((d): d is string => !!d).sort();
+  const relDe = de ?? datas[0];
+  const relAte = ate ?? datas[datas.length - 1];
+  const handleRelatorio = async () => {
+    const entidade = entidades.find((e) => e.id === entidadeId);
+    if (!entidade || !teores.data?.length || !relDe || !relAte) return;
+    setGerando(true);
+    try {
+      const { baixarRelatorioTeores } = await import("@/client/relatorioTeores");
+      await baixarRelatorioTeores({
+        linhas: teores.data,
+        empresa: rotuloEntidadeCompleto(entidade),
+        logoEmpresa: marcaDaEmpresa(empresaDaMarca(entidades, entidade.id)?.documento).logo,
+        de: relDe,
+        ate: relAte,
+      });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setGerando(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -100,6 +129,10 @@ export default function Compras() {
               {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
             </SelectContent>
           </Select>
+          <Button variant="outline" onClick={handleRelatorio} disabled={gerando || !teores.data?.length || !relDe}>
+            {gerando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+            Baixar relatório
+          </Button>
         </div>
         {compras.isSuccess && (
           <div className="text-sm tabular-nums text-muted-foreground" aria-live="polite">

@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 type Compra = Views<"vw_compra">;
 
 // Linha de fn_teores_periodo (9050).
-type LinhaTeor = { teor_id: number | null; metal: string | null; rotulo: string; ordem: number; gramas_brutas: number; gramas_finas: number | null; compras: number };
+export type LinhaTeor = { teor_id: number | null; metal: string | null; rotulo: string; ordem: number; gramas_brutas: number; gramas_finas: number | null; compras: number };
 
 type Rpc<T> = (fn: string, args: object) => PromiseLike<{ data: T | null; error: Error | null }>;
 const rpc = <T,>(fn: string, args: object) => (supabase.rpc as unknown as Rpc<T>).call(supabase, fn, args);
@@ -154,13 +154,9 @@ export function TeorDialog({ compra, onOpenChange }: { compra: Compra | null; on
   );
 }
 
-/**
- * Gramas por teor no período: bruto e ouro puro (bruto × pureza, gravado em
- * compra_item), e quanto cada kilate representa do total. As % contam só o
- * ouro; prata, outros metais e compras sem teor aparecem à parte.
- */
-export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | null | undefined; de: string | null | undefined; ate: string | null | undefined }) {
-  const resumo = useQuery({
+/** fn_teores_periodo no período: o resumo da tela e o relatório em PDF leem o mesmo cache. */
+export function useTeoresPeriodo(entidadeId: string | null | undefined, de: string | null | undefined, ate: string | null | undefined) {
+  return useQuery({
     queryKey: ["teores_periodo", entidadeId, de, ate],
     enabled: !!entidadeId,
     queryFn: async () => {
@@ -169,6 +165,15 @@ export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | nul
       return data ?? [];
     },
   });
+}
+
+/**
+ * Gramas por teor no período: bruto e ouro puro (bruto × pureza, gravado em
+ * compra_item), e quanto cada kilate representa do total. As % contam só o
+ * ouro; prata, outros metais e compras sem teor aparecem à parte.
+ */
+export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | null | undefined; de: string | null | undefined; ate: string | null | undefined }) {
+  const resumo = useTeoresPeriodo(entidadeId, de, ate);
   if (!resumo.data?.length) return null;
 
   const linhas = resumo.data.filter((l) => l.metal === "ouro");

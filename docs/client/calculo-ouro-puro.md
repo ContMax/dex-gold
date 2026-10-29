@@ -60,7 +60,8 @@ A pureza de cada item fica gravada em `compra_item.pureza_declarada` (snapshot).
 | `vw_compra` | ouro puro e teor médio da compra, só ouro |
 | `vw_movimento_ouro` / `vw_saldo_ouro` | estoque de ouro puro, só ouro |
 | `fn_teores_periodo` | resumo por teor; `gramas_finas` é nulo na prata |
-| `src/client/TeorCompra.tsx` | diálogo de teor (pré-visualização) e resumo |
+| `src/client/TeorCompra.tsx` | diálogo de teor (pré-visualização) e resumo (`useTeoresPeriodo`) |
+| `src/client/relatorioTeores.ts` | o mesmo resumo em PDF (Compras → Baixar relatório), sem as % |
 
 A tela só mostra uma prévia do cálculo. Quem grava o valor é o banco.
 
