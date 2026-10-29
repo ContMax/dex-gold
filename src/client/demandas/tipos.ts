@@ -1,7 +1,7 @@
 import type { Enums, Tables } from "@/integrations/supabase/types";
 import { hoje } from "@/lib/format";
 
-// Módulo de demandas (9046). Rótulos e cores num lugar só: lista, Kanban e
+// Módulo de demandas (9046). Rótulos e cores num lugar só: lista, Fixas e
 // linha do tempo falam a mesma língua.
 
 export type Demanda = Tables<"demanda">;

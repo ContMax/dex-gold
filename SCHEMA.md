@@ -369,7 +369,7 @@ responsável por id, a visibilidade garantida pelo banco e uma linha do tempo.
 - Cada um só lê as suas; pela API só se grava `lida_em` (grant de coluna). Sem insert nem
   delete. RLS `enable`, não `force`, pelo mesmo motivo do `alerta`.
 - No front: `Notificacoes.tsx` (sino, consulta a cada 60 s) abre `/demandas?abrir=<id>`.
-  A caixinha `CheckConcluir` (lista, quadro e Fixas) conclui com um clique e oferece Desfazer.
+  A caixinha `CheckConcluir` (lista e Fixas; o quadro saiu em 29/10/2026) conclui com um clique e oferece Desfazer.
 
 ## Próximos passos
 

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { subDays } from "date-fns";
 import { toast } from "sonner";
 import { Plus, Repeat } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -14,7 +13,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useDemandas, usePessoas } from "./useDemandas";
 import DemandaDialog, { SituacaoDemanda } from "./DemandaDialog";
-import KanbanDemandas from "./KanbanDemandas";
 import DemandasFixas from "./DemandasFixas";
 import CheckConcluir from "./CheckConcluir";
 import { ABERTAS, atrasada, corPrioridade, ordenar, rotuloPrioridade, rotuloSituacao, SITUACOES, type Demanda } from "./tipos";
@@ -24,7 +22,6 @@ import { ABERTAS, atrasada, corPrioridade, ordenar, rotuloPrioridade, rotuloSitu
 // seguir o seletor do cabeçalho.
 
 type Aba = "minhas" | "todas" | "fixas";
-type Visao = "lista" | "quadro";
 const TODAS = "__todas";
 const INTERNA = "__interna";
 const NINGUEM = "__ninguem";
@@ -47,7 +44,6 @@ export default function Demandas() {
     return a === "fixas" && !ehContmax ? "minhas" : a;
   });
   const fixas = aba === "fixas";
-  const [visao, setVisao] = useState<Visao>(() => lembrado("demandas.visao", "lista"));
   const [busca, setBusca] = useState("");
   const [empresa, setEmpresa] = useState(TODAS);
   const [resp, setResp] = useState(TODAS);
@@ -87,9 +83,6 @@ export default function Demandas() {
   const lista = base
     .filter((d) => (situacao === "abertas" ? ABERTAS.includes(d.situacao) : situacao === TODAS || d.situacao === situacao))
     .sort(ordenar);
-  // No quadro, concluída só dos últimos 30 dias; cancelada não entra.
-  const corte = subDays(new Date(), 30).toISOString();
-  const quadro = base.filter((d) => ABERTAS.includes(d.situacao) || (d.situacao === "concluida" && (d.concluida_em ?? "") >= corte)).sort(ordenar);
 
   const abertas = base.filter((d) => ABERTAS.includes(d.situacao));
   const atrasadas = abertas.filter(atrasada).length;
@@ -113,12 +106,6 @@ export default function Demandas() {
             onChange={(v) => { setAba(v); lembrar("demandas.aba", v); }}
           />
         )}
-        {!fixas && <Segmento
-          rotulo="Visão"
-          valor={visao}
-          opcoes={[["lista", "Lista"], ["quadro", "Quadro"]]}
-          onChange={(v) => { setVisao(v); lembrar("demandas.visao", v); }}
-        />}
         {!fixas && <div className="ml-auto text-sm tabular-nums text-muted-foreground" aria-live="polite">
           <b className="text-foreground">{abertas.length}</b> {abertas.length === 1 ? "aberta" : "abertas"}
           {atrasadas > 0 && <> · <b className="text-rose-700 dark:text-rose-400">{atrasadas} {atrasadas === 1 ? "atrasada" : "atrasadas"}</b></>}
@@ -145,24 +132,20 @@ export default function Demandas() {
             </SelectContent>
           </Select>
         ) : <div className="hidden lg:block" />}
-        {visao === "lista" && (
-          <Select value={situacao} onValueChange={setSituacao}>
-            <SelectTrigger aria-label="Situação"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="abertas">Abertas</SelectItem>
-              {SITUACOES.map((s) => <SelectItem key={s} value={s}>{rotuloSituacao[s]}</SelectItem>)}
-              <SelectItem value={TODAS}>Todas as situações</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
+        <Select value={situacao} onValueChange={setSituacao}>
+          <SelectTrigger aria-label="Situação"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="abertas">Abertas</SelectItem>
+            {SITUACOES.map((s) => <SelectItem key={s} value={s}>{rotuloSituacao[s]}</SelectItem>)}
+            <SelectItem value={TODAS}>Todas as situações</SelectItem>
+          </SelectContent>
+        </Select>
       </div>}
 
       {demandas.error && <p className="text-sm text-destructive">{demandas.error.message}</p>}
 
       {fixas ? (
         <DemandasFixas demandas={demandas.data ?? []} empresa={nomeEmpresa} responsavel={nomePessoa} onAbrirDemanda={setAberta} />
-      ) : visao === "quadro" ? (
-        <KanbanDemandas demandas={quadro} empresa={nomeEmpresa} responsavel={nomePessoa} onAbrir={setAberta} />
       ) : (
         <div className="rounded-md border bg-background">
           <Table>
