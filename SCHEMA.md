@@ -94,6 +94,16 @@ cadastra o cliente pelo CPF/CNPJ, cria a venda, os itens e confirma — para nã
 rascunho que o operador não pode apagar; é `security definer` porque cadastro de cliente é
 de admin pela policy da `9013`, com a guarda `fn_exigir_operador()`.
 
+**Nota cancelada no Bling (`9055`, 29/10/2026).** Cancelar uma compra confirmada desfaz o
+financeiro, como na venda de balcão: o trigger `compra_cancelada_trg` apaga a baixa
+automática (a que tem o mesmo `created_at` do título) e cancela o título. É recusado se a
+baixa já foi conciliada, se há baixa lançada à mão ou se a compra está numa leva. A NF-e
+cancelada no Bling chega pelo webhook ou pela varredura (que lista também a situação 2) e
+passa por `fn_bling_cancelar_nota`. A função cancela a compra ou a venda da chave, com o
+motivo "NF n cancelada no Bling", e grava `cancelada` em `integracao.bling_nota`. Se o banco
+recusar, grava `erro` com o motivo, e a varredura tenta de novo. A compra ou venda continua na
+lista, marcada como cancelada, e sai dos totais, do saldo e do DRE.
+
 **Painel por período (`9033`).** `fn_painel_periodo(entidade, de, ate)` devolve numa chamada o
 Painel inteiro do período escolhido (nulos = tudo): compras e vendas com data no período;
 títulos operacionais com **vencimento** no período — previsto, quitado, a vencer e vencido
