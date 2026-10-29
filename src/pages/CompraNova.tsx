@@ -254,7 +254,7 @@ export default function CompraNova() {
                   <div className={cn("h-full", usoTeto > 1 ? "bg-rose-600" : usoTeto > 0.85 ? "bg-amber-500" : "bg-emerald-600")} style={{ width: `${Math.min(usoTeto * 100, 100)}%` }} />
                 </div>
               )}
-              {usoTeto != null && usoTeto > 1 && <div className="mt-1 text-xs text-rose-700">Acima do teto mensal: vai bloquear.</div>}
+              {usoTeto != null && usoTeto > 1 && <div className="mt-1 text-xs text-rose-700">Acima do teto mensal: a compra segue, com aviso.</div>}
             </div>
           </CardContent>
         </Card>

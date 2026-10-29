@@ -1101,6 +1101,291 @@ export type Database = {
         }
         Relationships: []
       }
+      demanda: {
+        Row: {
+          competencia: string | null
+          concluida_em: string | null
+          created_at: string
+          criado_por: string | null
+          descricao: string | null
+          entidade_id: string | null
+          id: string
+          modelo_id: string | null
+          prazo: string | null
+          prioridade: Database["public"]["Enums"]["prioridade_demanda"]
+          responsavel_id: string | null
+          situacao: Database["public"]["Enums"]["situacao_demanda"]
+          titulo: string
+          updated_at: string
+        }
+        Insert: {
+          competencia?: string | null
+          concluida_em?: string | null
+          created_at?: string
+          criado_por?: string | null
+          descricao?: string | null
+          entidade_id?: string | null
+          id?: string
+          modelo_id?: string | null
+          prazo?: string | null
+          prioridade?: Database["public"]["Enums"]["prioridade_demanda"]
+          responsavel_id?: string | null
+          situacao?: Database["public"]["Enums"]["situacao_demanda"]
+          titulo: string
+          updated_at?: string
+        }
+        Update: {
+          competencia?: string | null
+          concluida_em?: string | null
+          created_at?: string
+          criado_por?: string | null
+          descricao?: string | null
+          entidade_id?: string | null
+          id?: string
+          modelo_id?: string | null
+          prazo?: string | null
+          prioridade?: Database["public"]["Enums"]["prioridade_demanda"]
+          responsavel_id?: string | null
+          situacao?: Database["public"]["Enums"]["situacao_demanda"]
+          titulo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demanda_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demanda_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demanda_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "demanda_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "demanda_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+          {
+            foreignKeyName: "demanda_modelo_id_fkey"
+            columns: ["modelo_id"]
+            isOneToOne: false
+            referencedRelation: "demanda_modelo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demanda_responsavel_id_fkey"
+            columns: ["responsavel_id"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      demanda_anexo: {
+        Row: {
+          caminho: string
+          created_at: string
+          demanda_id: string
+          enviado_por: string | null
+          id: string
+          nome: string
+          tamanho: number | null
+          tipo_mime: string | null
+        }
+        Insert: {
+          caminho: string
+          created_at?: string
+          demanda_id: string
+          enviado_por?: string | null
+          id?: string
+          nome: string
+          tamanho?: number | null
+          tipo_mime?: string | null
+        }
+        Update: {
+          caminho?: string
+          created_at?: string
+          demanda_id?: string
+          enviado_por?: string | null
+          id?: string
+          nome?: string
+          tamanho?: number | null
+          tipo_mime?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demanda_anexo_demanda_id_fkey"
+            columns: ["demanda_id"]
+            isOneToOne: false
+            referencedRelation: "demanda"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demanda_anexo_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      demanda_evento: {
+        Row: {
+          autor_id: string | null
+          created_at: string
+          de: string | null
+          demanda_id: string
+          id: string
+          para: string | null
+          texto: string | null
+          tipo: Database["public"]["Enums"]["tipo_evento_demanda"]
+        }
+        Insert: {
+          autor_id?: string | null
+          created_at?: string
+          de?: string | null
+          demanda_id: string
+          id?: string
+          para?: string | null
+          texto?: string | null
+          tipo: Database["public"]["Enums"]["tipo_evento_demanda"]
+        }
+        Update: {
+          autor_id?: string | null
+          created_at?: string
+          de?: string | null
+          demanda_id?: string
+          id?: string
+          para?: string | null
+          texto?: string | null
+          tipo?: Database["public"]["Enums"]["tipo_evento_demanda"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demanda_evento_autor_id_fkey"
+            columns: ["autor_id"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demanda_evento_demanda_id_fkey"
+            columns: ["demanda_id"]
+            isOneToOne: false
+            referencedRelation: "demanda"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      demanda_modelo: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          criado_por: string | null
+          descricao: string | null
+          dia: number
+          dia_util: boolean
+          entidade_id: string | null
+          id: string
+          prioridade: Database["public"]["Enums"]["prioridade_demanda"]
+          responsavel_id: string | null
+          titulo: string
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          criado_por?: string | null
+          descricao?: string | null
+          dia: number
+          dia_util?: boolean
+          entidade_id?: string | null
+          id?: string
+          prioridade?: Database["public"]["Enums"]["prioridade_demanda"]
+          responsavel_id?: string | null
+          titulo: string
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          criado_por?: string | null
+          descricao?: string | null
+          dia?: number
+          dia_util?: boolean
+          entidade_id?: string | null
+          id?: string
+          prioridade?: Database["public"]["Enums"]["prioridade_demanda"]
+          responsavel_id?: string | null
+          titulo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demanda_modelo_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demanda_modelo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demanda_modelo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "demanda_modelo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "demanda_modelo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+          {
+            foreignKeyName: "demanda_modelo_responsavel_id_fkey"
+            columns: ["responsavel_id"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documento: {
         Row: {
           bytes: number | null
@@ -2038,6 +2323,64 @@ export type Database = {
           },
         ]
       }
+      notificacao: {
+        Row: {
+          autor_id: string | null
+          created_at: string
+          demanda_id: string
+          id: string
+          lida_em: string | null
+          referencia: string | null
+          texto: string
+          tipo: string
+          usuario_id: string
+        }
+        Insert: {
+          autor_id?: string | null
+          created_at?: string
+          demanda_id: string
+          id?: string
+          lida_em?: string | null
+          referencia?: string | null
+          texto: string
+          tipo: string
+          usuario_id: string
+        }
+        Update: {
+          autor_id?: string | null
+          created_at?: string
+          demanda_id?: string
+          id?: string
+          lida_em?: string | null
+          referencia?: string | null
+          texto?: string
+          tipo?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notificacao_autor_id_fkey"
+            columns: ["autor_id"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificacao_demanda_id_fkey"
+            columns: ["demanda_id"]
+            isOneToOne: false
+            referencedRelation: "demanda"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificacao_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       parametro: {
         Row: {
           chave: string
@@ -2345,6 +2688,60 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      usuario_entidade: {
+        Row: {
+          created_at: string
+          entidade_id: string
+          usuario_id: string
+        }
+        Insert: {
+          created_at?: string
+          entidade_id: string
+          usuario_id: string
+        }
+        Update: {
+          created_at?: string
+          entidade_id?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "usuario_entidade_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuario_entidade_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "usuario_entidade_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "usuario_entidade_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+          {
+            foreignKeyName: "usuario_entidade_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       venda: {
         Row: {
@@ -3585,6 +3982,7 @@ export type Database = {
         Returns: number
       }
       fn_avaliar_compra: { Args: { p_compra_id: string }; Returns: number }
+      fn_avisar_prazos_demandas: { Args: never; Returns: number }
       fn_baixar_pelo_extrato: {
         Args: { p_extrato: string; p_lancamentos: string[] }
         Returns: number
@@ -3730,6 +4128,14 @@ export type Database = {
         Args: { p_compra_id: string; p_itens: Json }
         Returns: undefined
       }
+      fn_demanda_visivel: {
+        Args: {
+          p_criado_por: string
+          p_entidade: string
+          p_responsavel: string
+        }
+        Returns: boolean
+      }
       fn_exigir_operador: { Args: never; Returns: undefined }
       fn_extrato_para_conciliar: {
         Args: { p_extrato: string }
@@ -3742,6 +4148,11 @@ export type Database = {
         }[]
       }
       fn_garantir_cliente: { Args: { p_cliente: Json }; Returns: string }
+      fn_gerar_demandas_mes: {
+        Args: { p_competencia?: string; p_modelo?: string }
+        Returns: number
+      }
+      fn_hoje_brasilia: { Args: never; Returns: string }
       fn_importar_compra_nfe: {
         Args: { p_compra: Json; p_entidade: string; p_vendedor: Json }
         Returns: {
@@ -3767,6 +4178,7 @@ export type Database = {
           nf_de: number
         }[]
       }
+      fn_nome_usuario: { Args: { p_id: string }; Returns: string }
       fn_painel_diario: {
         Args: { p_ate?: string; p_de?: string; p_entidade: string }
         Returns: {
@@ -3815,7 +4227,28 @@ export type Database = {
         Returns: number
       }
       fn_pct: { Args: { casas?: number; v: number }; Returns: string }
+      fn_pessoas_demanda: {
+        Args: never
+        Returns: {
+          ativo: boolean
+          entidades: string[]
+          id: string
+          nome: string
+          papel: Database["public"]["Enums"]["papel_usuario"]
+        }[]
+      }
       fn_pode_executar: { Args: never; Returns: boolean }
+      fn_pode_ler: { Args: never; Returns: boolean }
+      fn_pode_ver_demanda: { Args: { p_demanda: string }; Returns: boolean }
+      fn_pode_ver_demanda_caminho: {
+        Args: { p_caminho: string }
+        Returns: boolean
+      }
+      fn_pode_ver_entidade: { Args: { p_entidade: string }; Returns: boolean }
+      fn_prazo_modelo: {
+        Args: { p_competencia: string; p_dia: number; p_dia_util: boolean }
+        Returns: string
+      }
       fn_projecao_caixa: {
         Args: { p_dias?: number; p_entidade: string }
         Returns: {
@@ -3827,6 +4260,7 @@ export type Database = {
         }[]
       }
       fn_promover_admins_iniciais: { Args: never; Returns: number }
+      fn_rotulo_situacao_demanda: { Args: { p: string }; Returns: string }
       fn_sugestoes_extrato: {
         Args: { p_conta: string }
         Returns: {
@@ -3860,6 +4294,18 @@ export type Database = {
         }
         Returns: string
       }
+      fn_usuarios: {
+        Args: never
+        Returns: {
+          ativo: boolean
+          email: string
+          entidades: string[]
+          id: string
+          nome: string
+          papel: Database["public"]["Enums"]["papel_usuario"]
+          ultimo_acesso: string
+        }[]
+      }
       fn_verificar_levas_sem_apuracao: { Args: never; Returns: number }
       immutable_unaccent: { Args: { "": string }; Returns: string }
       is_admin: { Args: never; Returns: boolean }
@@ -3879,7 +4325,8 @@ export type Database = {
         | "ted_dinheiro"
       metal: "ouro" | "prata" | "platina" | "outros"
       natureza_lancamento: "pagar" | "receber"
-      papel_usuario: "admin" | "operador"
+      papel_usuario: "admin" | "operador" | "dono" | "funcionario"
+      prioridade_demanda: "normal" | "alta" | "urgente"
       severidade: "aviso" | "bloqueio"
       situacao_atendimento:
         | "recebido"
@@ -3887,6 +4334,7 @@ export type Database = {
         | "lancado"
         | "descartado"
       situacao_compra: "rascunho" | "confirmada" | "cancelada"
+      situacao_demanda: "pendente" | "em_andamento" | "concluida" | "cancelada"
       situacao_leva: "aberta" | "enviada" | "apurada" | "liquidada"
       tipo_documento:
         | "danfe_entrada"
@@ -3896,6 +4344,13 @@ export type Database = {
         | "ficha_cadastral"
         | "outro"
       tipo_entidade: "pf" | "pj"
+      tipo_evento_demanda:
+        | "criada"
+        | "situacao"
+        | "responsavel"
+        | "prazo"
+        | "comentario"
+        | "anexo"
       tipo_pessoa: "pf" | "pj"
     }
     CompositeTypes: {
@@ -4033,7 +4488,8 @@ export const Constants = {
       ],
       metal: ["ouro", "prata", "platina", "outros"],
       natureza_lancamento: ["pagar", "receber"],
-      papel_usuario: ["admin", "operador"],
+      papel_usuario: ["admin", "operador", "dono", "funcionario"],
+      prioridade_demanda: ["normal", "alta", "urgente"],
       severidade: ["aviso", "bloqueio"],
       situacao_atendimento: [
         "recebido",
@@ -4042,6 +4498,7 @@ export const Constants = {
         "descartado",
       ],
       situacao_compra: ["rascunho", "confirmada", "cancelada"],
+      situacao_demanda: ["pendente", "em_andamento", "concluida", "cancelada"],
       situacao_leva: ["aberta", "enviada", "apurada", "liquidada"],
       tipo_documento: [
         "danfe_entrada",
@@ -4052,6 +4509,14 @@ export const Constants = {
         "outro",
       ],
       tipo_entidade: ["pf", "pj"],
+      tipo_evento_demanda: [
+        "criada",
+        "situacao",
+        "responsavel",
+        "prazo",
+        "comentario",
+        "anexo",
+      ],
       tipo_pessoa: ["pf", "pj"],
     },
   },

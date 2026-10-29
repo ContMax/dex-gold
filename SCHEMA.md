@@ -94,6 +94,16 @@ cadastra o cliente pelo CPF/CNPJ, cria a venda, os itens e confirma — para nã
 rascunho que o operador não pode apagar; é `security definer` porque cadastro de cliente é
 de admin pela policy da `9013`, com a guarda `fn_exigir_operador()`.
 
+**Nota cancelada no Bling (`9055`, 29/10/2026).** Cancelar uma compra confirmada desfaz o
+financeiro, como na venda de balcão: o trigger `compra_cancelada_trg` apaga a baixa
+automática (a que tem o mesmo `created_at` do título) e cancela o título. É recusado se a
+baixa já foi conciliada, se há baixa lançada à mão ou se a compra está numa leva. A NF-e
+cancelada no Bling chega pelo webhook ou pela varredura (que lista também a situação 2) e
+passa por `fn_bling_cancelar_nota`. A função cancela a compra ou a venda da chave, com o
+motivo "NF n cancelada no Bling", e grava `cancelada` em `integracao.bling_nota`. Se o banco
+recusar, grava `erro` com o motivo, e a varredura tenta de novo. A compra ou venda continua na
+lista, marcada como cancelada, e sai dos totais, do saldo e do DRE.
+
 **Painel por período (`9033`).** `fn_painel_periodo(entidade, de, ate)` devolve numa chamada o
 Painel inteiro do período escolhido (nulos = tudo): compras e vendas com data no período;
 títulos operacionais com **vencimento** no período — previsto, quitado, a vencer e vencido
@@ -282,17 +292,84 @@ pela `nf_entrada_chave` numa janela de ±7 dias.
 
 ## Papéis
 
-Desde `9039` (01/10/2026) só dois:
+Desde `9044`/`9045` (22/10/2026), quatro — dois da ContMax, dois do cliente:
 
 | Papel | Pode |
 |---|---|
-| `operador` | Ler tudo. Nenhuma escrita — liberadas uma a uma, quando decidido. |
-| `admin` | Tudo: lançamentos, compras, baixas, conciliação, importações, apuração, exclusões, cadastros estruturais e usuários. |
+| `admin` | Tudo, inclusive Cadastros (empresas, contas, categorias, fornecedores, clientes, cotação, parâmetros, integrações) e usuários. |
+| `operador` | Grava todo o financeiro (lançamentos, compras, vendas, baixas, conciliação, importações, apuração, exclusões). Não grava Cadastros. ⚠ Até a `9045` operador era só leitura. |
+| `dono` | Lê todo o financeiro; não grava nada. Abre demandas (`9046`). |
+| `funcionario` | Não lê o financeiro. Só as demandas atribuídas a ele ou criadas por ele. |
 
-O enum `papel_usuario` só tem esses dois valores (`9041`). `supervisor` e `consulta` foram removidos.
+Funções: `pode_operar()` = `pode_supervisionar()` = admin ou operador; `pode_consultar()` =
+admin, operador ou dono; `is_admin()` guarda os Cadastros. `fn_pode_ler()` é a leitura dentro
+de RPC `security definer` (os de leitura usavam `fn_pode_executar()`, que é de quem escreve).
 
-RLS ligado em todas as tabelas, sem nenhuma policy `using (true)`: toda leitura
-passa por `pode_consultar()`, que exige usuário cadastrado e ativo (`9037`).
+**Alcance:** `usuario_entidade (usuario_id, entidade_id)` liga dono e funcionário às empresas/PFs;
+`fn_pode_ver_entidade(id)` é verdadeira para admin/operador ou para quem tem a linha. Hoje só
+`entidade_sel` e as demandas usam o alcance — o dono lê o financeiro inteiro por
+`pode_consultar()`, porque os donos veem as 4 entidades. Se um dono tiver de ver só parte, as
+policies `_sel` das tabelas com `entidade_id` passam a `fn_pode_ver_entidade(entidade_id)`.
+
+Login novo nasce `funcionario` (o papel que não vê nada); o trigger `usuario_ultimo_admin`
+recusa tirar ou desativar o último admin ativo. Papel e empresas se trocam em Cadastros ›
+Usuários (`fn_usuarios()`, só admin).
+
+RLS ligado em todas as tabelas, sem nenhuma policy `using (true)`: toda leitura do financeiro
+passa por `pode_consultar()`.
+
+## Demandas (`9046`, 22/10/2026)
+
+Trabalho atribuído a um login, nos moldes de Demandas Fiscais do portal ContMax — mas com o
+responsável por id, a visibilidade garantida pelo banco e uma linha do tempo.
+
+- **`demanda`**: título, descrição, `entidade_id` (nulo = interna da ContMax), `responsavel_id`,
+  `criado_por` (o trigger força `auth.uid()`), situação (`pendente`, `em_andamento`,
+  `concluida`, `cancelada`), prioridade (`normal`, `alta`, `urgente`), prazo, `concluida_em`
+  (preenchida pelo trigger; constraint amarra à situação). **Não se apaga** — cancela.
+- **Quem vê** (`fn_demanda_visivel`): admin/operador todas; dono as das empresas do alcance dele
+  (`usuario_entidade`) e as que criou ou recebeu — interna não; funcionário só as que recebeu
+  ou criou.
+- **Quem faz:** cria admin, operador e dono (só em empresa do alcance). Altera quem vê; o
+  funcionário só muda a situação e não cancela (trigger `demanda_regras`). O dono não move a
+  demanda para empresa fora do alcance dele, nem para interna (`9047`, achado da revisão de
+  segurança). Responsável dono ou funcionário precisa estar ligado à empresa da demanda.
+- **`demanda_evento`**: linha do tempo imutável. Criação, situação, responsável, prazo e anexo
+  entram por trigger `security definer`; pela API só entra `comentario`, com `autor_id = auth.uid()`.
+- **`demanda_anexo`** + bucket privado `demandas` (20 MB por arquivo), caminho
+  `{demanda_id}/{uuid}-{nome}`; storage e tabela usam a mesma regra de quem vê
+  (`fn_pode_ver_demanda_caminho`). Remove quem enviou ou a ContMax.
+- **`fn_pessoas_demanda()`**: nomes para a tela (`usuario_sel` só mostra a própria linha) —
+  admin/operador veem todos; dono/funcionário veem a ContMax e quem divide empresa com eles.
+
+### Demandas fixas (`9048`)
+
+- **`demanda_modelo`**: tarefa que se repete todo mês. Prazo por `dia` do mês (mês mais curto
+  cai no último dia) ou, com `dia_util`, o N-ésimo dia útil (segunda a sexta; feriado não
+  entra; `fn_prazo_modelo`). Só admin/operador lê e escreve. Não se apaga: desativa.
+- **`fn_gerar_demandas_mes(competência, modelo)`**: uma demanda por modelo ativo por mês
+  (`unique (modelo_id, competencia)`, então rodar de novo não duplica). O título leva o mês
+  ("… — 11/2026"). pg_cron `demandas-fixas` todo dia às 09:00 UTC (06:00 de Brasília); criar ou
+  reativar um modelo gera o mês corrente na hora — **desde a `9054`, mesmo que o dia do mês já
+  tenha passado** (nasce atrasada, como lembrete; antes só começava no mês seguinte, e a fixa
+  parecia não funcionar). Responsável desativado ou desligado da empresa: a demanda nasce sem
+  responsável, em vez de travar as outras.
+- A demanda gerada é comum (`modelo_id` e `competencia` preenchidos): editar ou cancelar não
+  mexe no modelo, e mudar o modelo não mexe nas já geradas.
+
+### Avisos (`9054`)
+
+- **`notificacao`**: o sino do cabeçalho. Nasce de dois lugares, nunca da API:
+  trigger `demanda_evento_notificar` (cada evento da linha do tempo) e o pg_cron
+  `demandas-prazos` às 09:05 UTC (`fn_avisar_prazos_demandas`: prazo hoje e venceu ontem, um
+  aviso por pessoa por dia — índice único com `referencia`).
+- **Quem recebe:** o responsável e quem criou a demanda, menos quem fez a ação. Atribuição
+  (criar ou trocar o responsável) vai só para o novo responsável; o criador recebe "passou
+  para Fulano". Sem autor (cron, fixa gerada) ninguém é tirado da lista.
+- Cada um só lê as suas; pela API só se grava `lida_em` (grant de coluna). Sem insert nem
+  delete. RLS `enable`, não `force`, pelo mesmo motivo do `alerta`.
+- No front: `Notificacoes.tsx` (sino, consulta a cada 60 s) abre `/demandas?abrir=<id>`.
+  A caixinha `CheckConcluir` (lista e Fixas; o quadro saiu em 29/10/2026) conclui com um clique e oferece Desfazer.
 
 ## Próximos passos
 

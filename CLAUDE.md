@@ -63,7 +63,9 @@ Consequências que valem mais que qualquer conveniência:
 - **Auditoria de 01/10/2026** (RLS, views, RPC, limite de 1000 linhas): nada exposto, nenhuma
   tela perdendo linha. Os avisos do advisor que **ficam de propósito**: "RLS sem policy" em
   `integracao.*` (tokens; ninguém da API lê), "anon executa SD" em `is_admin`/`pode_*`/
-  `fn_papel_atual` (devolvem false/null sem login) e `rls_auto_enable` (event trigger, não é RPC).
+  `fn_papel_atual`, e desde 22/10/2026 em `fn_pode_ver_entidade`/`fn_demanda_visivel`/
+  `fn_pode_ver_demanda*` (devolvem false/null sem login; são chamadas dentro de policies, e
+  revogar de `anon` trocaria a lista vazia por erro de permissão) e `rls_auto_enable` (event trigger, não é RPC).
 - ⚠ **Produção estava na `9037` em 01/10/2026**, com o trigger da `9038` aplicado à mão (cria
   login como `consulta`). `9038`–`9040` sobem juntas pelo `db push` (a `9038` é idempotente).
   **Nunca rodar trecho da `9039` no SQL Editor:** o `update ... papel = 'operador'` sem a troca
@@ -130,6 +132,10 @@ ou venda (saída) **sem clique**:
   (`fn_importar_compra_nfe`).
 - O registro de cada nota (importada / rascunho / ignorada com motivo / erro) fica em
   `integracao.bling_nota`. A tela o mostra em Cadastros → Integrações (`fn_bling_importacoes`).
+- **Nota cancelada no Bling** (`9055`): o webhook e a varredura (que lista também as
+  canceladas) chamam `fn_bling_cancelar_nota`, que cancela a compra/venda da chave. O
+  título é cancelado e a baixa automática sai; ela fica na lista como cancelada. Baixa à mão,
+  conciliação ou leva recusam: fica `erro` em Integrações até o operador desfazer.
 - **Configuração manual:** em cada app do Bling, aba *Webhooks*: servidor
   `https://rjkbqfchdisrxtuqojfh.supabase.co/functions/v1/bling-webhook`, recurso Nota fiscal,
   ações criado + atualizado. No Supabase: o secret `BLING_CRON_SECRET` e, no Vault,
@@ -264,29 +270,49 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
 
 ---
 
-## Logins e papéis (01/10/2026)
+## Logins e papéis (22/10/2026)
 
-Só **dois papéis**, com o banco garantindo a diferença (não só a tela) — `9039`:
+**Quatro papéis**, com o banco garantindo a diferença (não só a tela) — `9044`/`9045`:
 
-- **admin** — o portal inteiro.
-- **operador** — só leitura (o antigo `consulta` de `9036`/`9037`): vê todas as empresas e
-  PFs, numa página só: o **Dashboard** (`src/client/Dashboard.tsx`). Pagar / Receber, Vendas
-  e Relatórios saem do menu dele e voltam para `/`.
-  Leitura em `pode_consultar()`; `pode_operar()` e `pode_supervisionar()` agora são **só
-  admin**, então o operador é recusado pelo banco em toda escrita. No front,
-  `somenteLeitura = papel !== 'admin'`.
-- O tipo `papel_usuario` tem **só** `admin` e `operador` (`9041`, 01/10/2026). `supervisor` e
-  `consulta` foram removidos do enum, e não aparecem mais como opção no Table Editor.
-- **Liberar uma função ao operador:** trocar a policy/guarda **daquela escrita** para
-  `fn_papel_atual() in ('admin', 'operador')` e mostrar o botão na tela. Nunca devolver o
-  operador a `pode_operar()` — abriria toda escrita de uma vez.
+| papel | quem | financeiro | Cadastros | demandas |
+|---|---|---|---|---|
+| `admin` | ContMax (gabriel@contmax, fernandov, desenvolvimentocontmax) | grava | sim | todas |
+| `operador` | ContMax (bpo@) | grava | não | todas |
+| `dono` | sócios do cliente (Gabriel da Dex — **não** o Gabriel da ContMax — e Laura) | só lê | não | das empresas dele |
+| `funcionario` | funcionários Dex/L'Femme | nada | não | as dele |
+
+- ⚠ **`operador` voltou a escrever** na `9045` (de `9039` a `9044` era só leitura):
+  `pode_operar()`/`pode_supervisionar()` = admin ou operador. Cadastros continuam em
+  `is_admin()`; Cotação do ouro passou a `is_admin()` também.
+- `pode_consultar()` = admin, operador, dono. Funcionário não lê nada do financeiro.
+- RPC `security definer` **de leitura** filtra por `fn_pode_ler()`; **de escrita** chama
+  `fn_exigir_operador()` (admin/operador). Não troque um pelo outro: o dono receberia vazio
+  em silêncio.
+- **Alcance:** `usuario_entidade` liga dono/funcionário às empresas; `fn_pode_ver_entidade()`.
+  Hoje só `entidade` e as demandas usam. Os donos veem as 4 entidades.
+- Login novo nasce **`funcionario`** (não vê nada). O trigger `usuario_ultimo_admin` recusa
+  tirar o último admin ativo.
+- No front: `useAuth()` → `papel`, `ehAdmin`, `somenteLeitura` (= nem admin nem operador).
+  Quem abre cada tela: `src/client/acesso.ts` (menu e `<Exige papeis>` do `App.tsx`).
+- Edge Functions do Bling: `bling-notas` só para admin/operador (`ehContmax`). A exceção é a
+  ação `danfe` (link do PDF da DANFE de uma compra, achada no Bling pela chave de acesso), que
+  vale também para o dono (28/10/2026).
+- **Demandas** (`9046`, `src/client/demandas/`): visibilidade em `fn_demanda_visivel`, regras
+  no trigger `demanda_regras` (funcionário só muda situação; ninguém apaga — cancela), linha
+  do tempo imutável em `demanda_evento`, anexos no bucket privado `demandas`. Ver `SCHEMA.md`.
+- **Demandas fixas** (`9048`, aba Fixas, só admin/operador): `demanda_modelo` gera uma demanda
+  por mês via `fn_gerar_demandas_mes` — pg_cron `demandas-fixas` às 06:00 de Brasília, e ao
+  criar/reativar o modelo. Idempotente por `unique (modelo_id, competencia)`. Desde a `9054`
+  gera o mês corrente mesmo com o dia passado.
+- **Avisos** (`9054`): tabela `notificacao` (sino no cabeçalho, `Notificacoes.tsx`), alimentada
+  por trigger em `demanda_evento` e pelo pg_cron `demandas-prazos` (06:05). Responsável e
+  criador recebem, menos quem agiu. Pela API só se marca `lida_em`.
 
 **Criar um login (fluxo pelo Supabase):**
 1. **Authentication → Users → Add user → Create new user** (e-mail, senha, *Auto Confirm User*).
-   O trigger `trg_usuario_de_login` (`9038`) cria a linha em `usuario` sozinho, como
-   **operador** ativo.
-2. Se for admin: **Table Editor → usuario**, trocar `papel` para `admin`.
-3. **Desativar** (sem apagar histórico): `ativo = false` na mesma tabela.
+   O trigger `trg_usuario_de_login` cria a linha em `usuario` sozinho, como **funcionario**.
+2. No portal, **Cadastros → Usuários**: escolher o papel e, para dono/funcionário, as empresas.
+3. **Desativar** (sem apagar histórico): desmarcar *Ativo* na mesma tela.
 
 ## Pendências deste repo
 
@@ -295,6 +321,11 @@ Só **dois papéis**, com o banco garantindo a diferença (não só a tela) — 
   ligar *Leaked password protection*; confirmar *Anonymous sign-ins* off e *Max rows* = 1000.
 - **Log de alterações** (quem mudou o quê) — desenhado em `docs/client/ideia-auditoria.md`,
   ainda não implementado. Hoje um UPDATE em lançamento/baixa sobrescreve sem rastro.
+
+- **Base legal do teto de R$ 35.000** — confirmar com o contador da ContMax a Lei
+  11.196/2005, art. 38 (isenção de ganho de capital em bens de pequeno valor) e se ela se
+  aplica à venda de ouro/joia por pessoa física. Citação do assistente, sem documento de
+  origem no projeto. Ver `SCHEMA.md`, "Teto de R$ 35.000 é mensal".
 
 - ~~Terceiro administrador~~ — **resolvido em 10/09/2026.** `usuario` tem 3 linhas, todas
   `admin` e `ativo`. Para promover uma conta nova daqui em diante: crie no painel

@@ -113,10 +113,12 @@ export default function Compras() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="titulo-pagina">Compras</h1>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild><Link to="/compras/importar">Importar NF-e</Link></Button>
-          <Button asChild><Link to="/compras/nova">Nova compra</Link></Button>
-        </div>
+        {!somenteLeitura && (
+          <div className="flex gap-2">
+            <Button variant="outline" asChild><Link to="/compras/importar">Importar NF-e</Link></Button>
+            <Button asChild><Link to="/compras/nova">Nova compra</Link></Button>
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-start gap-3">

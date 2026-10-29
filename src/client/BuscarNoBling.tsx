@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { format, startOfMonth } from "date-fns";
 import { Loader2, Search } from "lucide-react";
 import { hoje } from "@/lib/format";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +27,7 @@ type Props = {
 };
 
 export function BuscarNoBling({ tipo, entidadeId, disabled, jaImportadas, onDocumentos }: Props) {
+  const { ehAdmin } = useAuth();
   const [de, setDe] = useState(() => format(startOfMonth(new Date()), "yyyy-MM-dd"));
   const [ate, setAte] = useState(hoje);
   const [progresso, setProgresso] = useState<string | null>(null);
@@ -98,9 +100,9 @@ export function BuscarNoBling({ tipo, entidadeId, disabled, jaImportadas, onDocu
         {erro && (
           <span className="text-rose-700">
             {erro.texto}
-            {erro.desconectado && (
-              <> <Link to="/cadastros?aba=integracoes" className="underline underline-offset-2">Abrir Integrações</Link></>
-            )}
+            {erro.desconectado && (ehAdmin
+              ? <> <Link to="/cadastros?aba=integracoes" className="underline underline-offset-2">Abrir Integrações</Link></>
+              : " Peça a um administrador para reconectar em Cadastros › Integrações.")}
           </span>
         )}
       </div>

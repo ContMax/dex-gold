@@ -165,14 +165,17 @@ export type NotaBling = {
 
 // 5 Autorizada · 6 Emitida DANFE: só nota autorizada vira compra ou venda.
 export const AUTORIZADA = new Set([5, 6]);
+// 2 Cancelada: a compra ou venda dela é cancelada aqui (9055).
+export const CANCELADA = 2;
 
 const MAX_PAGINAS = 50; // 5.000 notas por busca: muito além de um mês de operação
 
-export async function listarNotas(token: string, de: string, ate: string, tipo: 0 | 1) {
+// Sem `situacao`, o Bling não devolve as canceladas: para elas, passar CANCELADA.
+export async function listarNotas(token: string, de: string, ate: string, tipo: 0 | 1, situacao?: number) {
   const notas: NotaBling[] = [];
   for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
     const r = await blingGet(token, "/nfe", {
-      pagina, limite: 100, tipo,
+      pagina, limite: 100, tipo, situacao,
       dataEmissaoInicial: `${de} 00:00:00`,
       dataEmissaoFinal: `${ate} 23:59:59`,
     });

@@ -17,7 +17,6 @@ function traduzirErro(msg: string): string {
 
 // "VO Joias e L'Femme" — o login fala das lojas que o BPO atende, não só da primeira.
 const nomesDasLojas = lojasDoGrupo.map((l) => l.nome).join(" e ");
-const nomesDasLojasComArtigo = lojasDoGrupo.map((l) => `da ${l.nome}`).join(" e ");
 
 function PoweredBy({ className }: { className?: string }) {
   return (
@@ -85,7 +84,6 @@ export default function Login() {
           <form onSubmit={handleEntrar} className="w-full max-w-sm space-y-6" noValidate>
             <div className="space-y-1">
               <h2 className="font-marca text-4xl font-semibold text-grafite">Entrar</h2>
-              <p className="text-sm text-muted-foreground">{marca.servico} {nomesDasLojasComArtigo}.</p>
             </div>
 
             <div className="space-y-4">

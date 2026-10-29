@@ -9,23 +9,17 @@ import { Button } from "@/components/ui/button";
 import { empresaDaMarca, rotuloEntidade, rotuloEntidadeCompleto } from "@/lib/entidade";
 import { cn } from "@/lib/utils";
 import { marca, marcaDaEmpresa } from "@/client/marca";
-
-// `leitura`: também aparece para o login operador (só leitura, 9039) — hoje só o Dashboard.
-const todasRotas = [
-  { to: "/", label: "Painel", leitura: true },
-  { to: "/lancamentos", label: "Pagar / Receber", leitura: false },
-  { to: "/conciliacao", label: "Conciliação", leitura: false },
-  { to: "/compras", label: "Compras", leitura: false },
-  { to: "/vendas", label: "Vendas", leitura: false },
-  { to: "/relatorios", label: "Relatórios", leitura: false },
-  { to: "/cadastros", label: "Cadastros", leitura: false },
-];
+import { menu, pode } from "@/client/acesso";
+import { useMinhasAbertas } from "@/client/demandas/useDemandas";
+import Notificacoes from "@/client/demandas/Notificacoes";
 
 export default function Layout() {
-  const { session, somenteLeitura } = useAuth();
-  const rotas = somenteLeitura
-    ? todasRotas.filter((r) => r.leitura).map((r) => (r.to === "/" ? { ...r, label: "Dashboard" } : r))
-    : todasRotas;
+  const { session, papel, somenteLeitura } = useAuth();
+  // Quem só lê (dono) começa pelo Dashboard, não pelo Painel de operação.
+  const rotas = menu
+    .filter((r) => pode(papel, r.papeis))
+    .map((r) => (r.to === "/" && somenteLeitura ? { ...r, label: "Dashboard" } : r));
+  const { data: minhasAbertas } = useMinhasAbertas();
   const { entidades, entidadeId, setEntidadeId } = useEntidade();
   const { pathname } = useLocation();
   const navRef = useRef<HTMLElement>(null);
@@ -84,10 +78,16 @@ export default function Layout() {
                 }
               >
                 {r.label}
+                {r.to === "/demandas" && !!minhasAbertas && (
+                  <span className="ml-1.5 rounded-full bg-[var(--cab-destaque)] px-1.5 py-px text-[11px] font-semibold tabular-nums text-[color:var(--cab-fundo)]" aria-label={`${minhasAbertas} abertas com você`}>
+                    {minhasAbertas}
+                  </span>
+                )}
               </NavLink>
             ))}
           </nav>
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-3 sm:flex-none">
+            <Notificacoes />
             <Select value={entidadeId} onValueChange={setEntidadeId}>
               <SelectTrigger aria-label="Entidade" className="w-full min-w-0 border-[color:var(--cab-borda)] bg-[var(--cab-veu-hover)] text-[color:var(--cab-texto)] ring-offset-[color:var(--cab-fundo)] hover:bg-[var(--cab-veu-ativo)] focus:ring-[color:var(--cab-destaque)] sm:w-64 [&>svg]:opacity-70"><SelectValue placeholder="Entidade" /></SelectTrigger>
               <SelectContent>
