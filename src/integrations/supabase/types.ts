@@ -2323,6 +2323,64 @@ export type Database = {
           },
         ]
       }
+      notificacao: {
+        Row: {
+          autor_id: string | null
+          created_at: string
+          demanda_id: string
+          id: string
+          lida_em: string | null
+          referencia: string | null
+          texto: string
+          tipo: string
+          usuario_id: string
+        }
+        Insert: {
+          autor_id?: string | null
+          created_at?: string
+          demanda_id: string
+          id?: string
+          lida_em?: string | null
+          referencia?: string | null
+          texto: string
+          tipo: string
+          usuario_id: string
+        }
+        Update: {
+          autor_id?: string | null
+          created_at?: string
+          demanda_id?: string
+          id?: string
+          lida_em?: string | null
+          referencia?: string | null
+          texto?: string
+          tipo?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notificacao_autor_id_fkey"
+            columns: ["autor_id"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificacao_demanda_id_fkey"
+            columns: ["demanda_id"]
+            isOneToOne: false
+            referencedRelation: "demanda"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificacao_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       parametro: {
         Row: {
           chave: string
@@ -3924,6 +3982,7 @@ export type Database = {
         Returns: number
       }
       fn_avaliar_compra: { Args: { p_compra_id: string }; Returns: number }
+      fn_avisar_prazos_demandas: { Args: never; Returns: number }
       fn_baixar_pelo_extrato: {
         Args: { p_extrato: string; p_lancamentos: string[] }
         Returns: number
@@ -4201,6 +4260,7 @@ export type Database = {
         }[]
       }
       fn_promover_admins_iniciais: { Args: never; Returns: number }
+      fn_rotulo_situacao_demanda: { Args: { p: string }; Returns: string }
       fn_sugestoes_extrato: {
         Args: { p_conta: string }
         Returns: {

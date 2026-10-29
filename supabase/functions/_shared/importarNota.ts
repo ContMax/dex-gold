@@ -7,7 +7,7 @@
 // fila e a varredura seguinte tenta de novo, até 5 vezes.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.114.0";
-import { AUTORIZADA, notaPorId, xmlDaChave, type NotaBling } from "./bling.ts";
+import { AUTORIZADA, CANCELADA, notaPorId, xmlDaChave, type NotaBling } from "./bling.ts";
 import { lerXmlNfe } from "./nfe/xml.ts";
 import {
   argumentosVenda, condicaoPadraoVenda, formaPadraoCompra, mapearVenda, situacaoCompra, situacaoVenda,
@@ -16,10 +16,10 @@ import {
 
 export type Contexto = { db: SupabaseClient; token: string; entidade: EntidadeNota; entidades: EntidadeNota[] };
 export type Origem = "webhook" | "varredura";
-export type Estado = "importada" | "rascunho" | "ignorada" | "pendente" | "erro" | "repetida";
+export type Estado = "importada" | "rascunho" | "ignorada" | "pendente" | "erro" | "cancelada" | "repetida";
 
 type Resultado = {
-  estado: Exclude<Estado, "repetida">;
+  estado: Exclude<Estado, "repetida" | "cancelada">;
   mensagem?: string | null;
   tipo?: number;
   numero?: string | null;
@@ -54,7 +54,7 @@ const duplicada = (e: { code?: string; message?: string } | null) =>
 async function importar(ctx: Contexto, resumo: NotaBling): Promise<Resultado> {
   const base = { tipo: resumo.tipo, numero: resumo.numero };
   if (!AUTORIZADA.has(resumo.situacao)) {
-    // Ainda não autorizada (ou cancelada/denegada): espera o próximo evento ou a varredura.
+    // Ainda não autorizada (ou denegada): espera o próximo evento ou a varredura.
     return { ...base, estado: "pendente", mensagem: `Situação ${resumo.situacao} no Bling: entra quando a nota for autorizada.` };
   }
   const chave = resumo.chaveAcesso;
@@ -99,17 +99,50 @@ async function importar(ctx: Contexto, resumo: NotaBling): Promise<Resultado> {
 }
 
 /**
+ * Nota cancelada no Bling: cancela a compra ou a venda dela aqui (9055). O banco
+ * registra o resultado; se recusar (baixa à mão, conciliação, leva), fica erro e
+ * a varredura tenta de novo.
+ */
+export async function cancelarNota(ctx: Contexto, nota: NotaBling, origem: Origem): Promise<Estado> {
+  const { data, error } = await ctx.db.rpc("fn_bling_cancelar_nota", {
+    p_entidade: ctx.entidade.id,
+    p_bling_id: nota.id,
+    p_origem: origem,
+    p_tipo: nota.tipo,
+    p_numero: nota.numero,
+    p_chave: nota.chaveAcesso,
+  });
+  if (error) throw new Error(error.message);
+  return data as Estado;
+}
+
+/**
  * Processa uma nota do Bling para a empresa do contexto. `resumo` é o que a
  * listagem já trouxe (varredura); sem ele, a nota é buscada pelo id (webhook).
  */
 export async function processarNota(ctx: Contexto, blingId: number, origem: Origem, resumo?: NotaBling): Promise<Estado> {
+  // A situação vem antes do registro: cancelamento de nota já importada não é evento repetido.
+  let nota = resumo;
+  if (!nota) {
+    try {
+      nota = await notaPorId(ctx.token, blingId);
+    } catch (e) {
+      // Sem a nota não há o que decidir: registra o erro pelo caminho de sempre.
+      const { data: aberta } = await ctx.db.rpc("fn_bling_nota_receber", { p_entidade: ctx.entidade.id, p_bling_id: blingId, p_origem: origem });
+      if (!aberta) return "repetida";
+      await ctx.db.rpc("fn_bling_nota_resultado", { p_entidade: ctx.entidade.id, p_bling_id: blingId, p_estado: "erro", p_mensagem: (e as Error).message });
+      return "erro";
+    }
+  }
+  if (nota.situacao === CANCELADA) return await cancelarNota(ctx, nota, origem);
+
   const { data: aberta, error } = await ctx.db.rpc("fn_bling_nota_receber", { p_entidade: ctx.entidade.id, p_bling_id: blingId, p_origem: origem });
   if (error) throw new Error(error.message);
   if (!aberta) return "repetida";
 
   let r: Resultado;
   try {
-    r = await importar(ctx, resumo ?? (await notaPorId(ctx.token, blingId)));
+    r = await importar(ctx, nota);
   } catch (e) {
     r = { estado: "erro", mensagem: (e as Error).message };
   }

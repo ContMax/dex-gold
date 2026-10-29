@@ -2,16 +2,17 @@
 //
 // Roda de hora em hora pelo pg_cron (fn_bling_disparar_varredura) e pega o que o
 // webhook tiver perdido: lista entrada e saída desde 3 dias antes da última
-// varredura, importa as autorizadas que ainda não entraram e tenta de novo as que
-// ficaram pendentes ou com erro. De quebra, mantém o refresh token do Bling vivo
+// varredura, importa as autorizadas que ainda não entraram, cancela aqui as que
+// foram canceladas no Bling (9055) e tenta de novo as que ficaram pendentes ou
+// com erro. De quebra, mantém o refresh token do Bling vivo
 // (ele vence em 30 dias sem uso).
 //
 // Sem JWT: só aceita quem traz o cabeçalho x-cron-secret igual ao secret
 // BLING_CRON_SECRET. O corpo pode trazer { entidade_id, de } para rodar à mão
 // uma empresa a partir de uma data (aaaa-mm-dd).
 
-import { AUTORIZADA, hojeBrasil, iguaisSemPressa, json, listarNotas, NaoConectado, supabaseAdmin, tokenValido, type NotaBling } from "../_shared/bling.ts";
-import { entidadesDoGrupo, processarNota, type Estado } from "../_shared/importarNota.ts";
+import { AUTORIZADA, CANCELADA, hojeBrasil, iguaisSemPressa, json, listarNotas, NaoConectado, supabaseAdmin, tokenValido, type NotaBling } from "../_shared/bling.ts";
+import { cancelarNota, entidadesDoGrupo, processarNota, type Estado } from "../_shared/importarNota.ts";
 
 const VOLTA_DIAS = 3;
 // Teto por execução: o resto fica para a hora seguinte, longe do limite de tempo da função.
@@ -62,6 +63,17 @@ Deno.serve(async (req) => {
       const [entrada, saida] = [await listarNotas(token, de, ate, 0), await listarNotas(token, de, ate, 1)];
       const autorizadas = [...entrada.notas, ...saida.notas].filter((n) => AUTORIZADA.has(n.situacao) && n.chaveAcesso);
 
+      // Canceladas no Bling (9055): a SEFAZ só deixa cancelar até 24 h depois da
+      // emissão, e a volta de 3 dias cobre. Cancelar aqui é só banco, sem teto.
+      const [entradaC, saidaC] = [await listarNotas(token, de, ate, 0, CANCELADA), await listarNotas(token, de, ate, 1, CANCELADA)];
+      const canceladas = [...entradaC.notas, ...saidaC.notas].filter((n) => n.situacao === CANCELADA);
+      const { data: estadosC, error: ec } = await db.rpc("fn_bling_notas_estado", { p_entidade: c.entidade_id, p_ids: canceladas.map((n) => n.id) });
+      if (ec) throw new Error(ec.message);
+      const jaCanceladas = new Set((estadosC as { bling_id: number; estado: string }[]).filter((e) => e.estado === "cancelada").map((e) => Number(e.bling_id)));
+      for (const n of canceladas) {
+        if (!jaCanceladas.has(n.id)) contar(await cancelarNota(ctx, n, "varredura"));
+      }
+
       const { data: estados, error: ee } = await db.rpc("fn_bling_notas_estado", { p_entidade: c.entidade_id, p_ids: autorizadas.map((n) => n.id) });
       if (ee) throw new Error(ee.message);
       const resolvidas = new Set((estados as { bling_id: number; estado: string }[]).filter((e) => RESOLVIDA.has(e.estado)).map((e) => Number(e.bling_id)));
@@ -69,12 +81,12 @@ Deno.serve(async (req) => {
 
       const { data: refazer, error: er } = await db.rpc("fn_bling_notas_a_refazer", { p_entidade: c.entidade_id });
       if (er) throw new Error(er.message);
-      const idsNovas = new Set(novas.map((n) => n.id));
+      const idsNovas = new Set([...novas, ...canceladas].map((n) => n.id));
       const outras = (refazer as { bling_id: number }[]).map((r) => Number(r.bling_id)).filter((id) => !idsNovas.has(id));
 
       // Em ordem de emissão: o teto mensal de uma compra depende das anteriores do mesmo CPF.
       novas.sort((a, b) => a.dataEmissao.localeCompare(b.dataEmissao) || a.id - b.id);
-      let completa = entrada.completa && saida.completa;
+      let completa = entrada.completa && saida.completa && entradaC.completa && saidaC.completa;
       for (const n of novas) {
         if (restante-- <= 0) { completa = false; break; }
         contar(await processarNota(ctx, n.id, "varredura", n));

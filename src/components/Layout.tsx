@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { marca, marcaDaEmpresa } from "@/client/marca";
 import { menu, pode } from "@/client/acesso";
 import { useMinhasAbertas } from "@/client/demandas/useDemandas";
+import Notificacoes from "@/client/demandas/Notificacoes";
 
 export default function Layout() {
   const { session, papel, somenteLeitura } = useAuth();
@@ -86,6 +87,7 @@ export default function Layout() {
             ))}
           </nav>
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-3 sm:flex-none">
+            <Notificacoes />
             <Select value={entidadeId} onValueChange={setEntidadeId}>
               <SelectTrigger aria-label="Entidade" className="w-full min-w-0 border-[color:var(--cab-borda)] bg-[var(--cab-veu-hover)] text-[color:var(--cab-texto)] ring-offset-[color:var(--cab-fundo)] hover:bg-[var(--cab-veu-ativo)] focus:ring-[color:var(--cab-destaque)] sm:w-64 [&>svg]:opacity-70"><SelectValue placeholder="Entidade" /></SelectTrigger>
               <SelectContent>

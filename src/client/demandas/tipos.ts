@@ -8,6 +8,7 @@ export type Demanda = Tables<"demanda">;
 export type Evento = Tables<"demanda_evento">;
 export type Anexo = Tables<"demanda_anexo">;
 export type Modelo = Tables<"demanda_modelo">;
+export type Notificacao = Tables<"notificacao">;
 export type Situacao = Enums<"situacao_demanda">;
 export type Prioridade = Enums<"prioridade_demanda">;
 export type Pessoa = { id: string; nome: string; papel: Enums<"papel_usuario">; ativo: boolean; entidades: string[] };

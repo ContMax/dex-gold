@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { subDays } from "date-fns";
+import { toast } from "sonner";
 import { Plus, Repeat } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useEntidade } from "@/hooks/useEntidade";
@@ -14,6 +16,7 @@ import { useDemandas, usePessoas } from "./useDemandas";
 import DemandaDialog, { SituacaoDemanda } from "./DemandaDialog";
 import KanbanDemandas from "./KanbanDemandas";
 import DemandasFixas from "./DemandasFixas";
+import CheckConcluir from "./CheckConcluir";
 import { ABERTAS, atrasada, corPrioridade, ordenar, rotuloPrioridade, rotuloSituacao, SITUACOES, type Demanda } from "./tipos";
 
 // Módulo de demandas (9046). Atravessa as empresas: quem distribui trabalho
@@ -50,6 +53,17 @@ export default function Demandas() {
   const [resp, setResp] = useState(TODAS);
   const [situacao, setSituacao] = useState("abertas");
   const [aberta, setAberta] = useState<Demanda | "nova" | null>(null);
+
+  // Vindo do sino: /demandas?abrir=<id> abre a demanda e limpa o parâmetro.
+  const [params, setParams] = useSearchParams();
+  const abrir = params.get("abrir");
+  useEffect(() => {
+    if (!abrir || !demandas.data) return;
+    const d = demandas.data.find((x) => x.id === abrir);
+    if (d) setAberta(d);
+    else toast.error("Demanda não encontrada.");
+    setParams((p) => { p.delete("abrir"); return p; }, { replace: true });
+  }, [abrir, demandas.data, setParams]);
 
   const nomeEmpresa = (id: string | null) => {
     if (!id) return "Interna";
@@ -154,6 +168,7 @@ export default function Demandas() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10"><span className="sr-only">Feita</span></TableHead>
                 <TableHead>Prazo</TableHead>
                 <TableHead>Título</TableHead>
                 <TableHead>Empresa</TableHead>
@@ -163,18 +178,19 @@ export default function Demandas() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {demandas.isLoading && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
+              {demandas.isLoading && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
               {!demandas.isLoading && lista.length === 0 && (
-                <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                   {aba === "minhas" ? "Nenhuma demanda com você." : "Nenhuma demanda com estes filtros."}
                 </TableCell></TableRow>
               )}
               {lista.map((d) => (
                 <TableRow key={d.id} className="cursor-pointer" onClick={() => setAberta(d)}>
+                  <TableCell className="w-10 pr-0"><CheckConcluir demanda={d} /></TableCell>
                   <TableCell className={cn("whitespace-nowrap tabular-nums", atrasada(d) ? "font-medium text-rose-700 dark:text-rose-400" : "")}>
                     {d.prazo ? fmtData(d.prazo) : <span className="text-muted-foreground">—</span>}
                   </TableCell>
-                  <TableCell className="font-medium">
+                  <TableCell className={cn("font-medium", d.situacao === "concluida" && "text-muted-foreground line-through")}>
                     {d.titulo}
                     {d.modelo_id && <Repeat className="ml-1.5 inline size-3.5 text-muted-foreground" aria-label="Demanda fixa" />}
                   </TableCell>

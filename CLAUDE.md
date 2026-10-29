@@ -132,6 +132,10 @@ ou venda (saída) **sem clique**:
   (`fn_importar_compra_nfe`).
 - O registro de cada nota (importada / rascunho / ignorada com motivo / erro) fica em
   `integracao.bling_nota`. A tela o mostra em Cadastros → Integrações (`fn_bling_importacoes`).
+- **Nota cancelada no Bling** (`9055`): o webhook e a varredura (que lista também as
+  canceladas) chamam `fn_bling_cancelar_nota`, que cancela a compra/venda da chave. O
+  título é cancelado e a baixa automática sai; ela fica na lista como cancelada. Baixa à mão,
+  conciliação ou leva recusam: fica `erro` em Integrações até o operador desfazer.
 - **Configuração manual:** em cada app do Bling, aba *Webhooks*: servidor
   `https://rjkbqfchdisrxtuqojfh.supabase.co/functions/v1/bling-webhook`, recurso Nota fiscal,
   ações criado + atualizado. No Supabase: o secret `BLING_CRON_SECRET` e, no Vault,
@@ -298,7 +302,11 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
   do tempo imutável em `demanda_evento`, anexos no bucket privado `demandas`. Ver `SCHEMA.md`.
 - **Demandas fixas** (`9048`, aba Fixas, só admin/operador): `demanda_modelo` gera uma demanda
   por mês via `fn_gerar_demandas_mes` — pg_cron `demandas-fixas` às 06:00 de Brasília, e ao
-  criar/reativar o modelo. Idempotente por `unique (modelo_id, competencia)`.
+  criar/reativar o modelo. Idempotente por `unique (modelo_id, competencia)`. Desde a `9054`
+  gera o mês corrente mesmo com o dia passado.
+- **Avisos** (`9054`): tabela `notificacao` (sino no cabeçalho, `Notificacoes.tsx`), alimentada
+  por trigger em `demanda_evento` e pelo pg_cron `demandas-prazos` (06:05). Responsável e
+  criador recebem, menos quem agiu. Pela API só se marca `lida_em`.
 
 **Criar um login (fluxo pelo Supabase):**
 1. **Authentication → Users → Add user → Create new user** (e-mail, senha, *Auto Confirm User*).
