@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useModelos, usePessoas, useSalvarModelo, type RascunhoModelo } from "./useDemandas";
 import { SituacaoDemanda } from "./DemandaDialog";
+import CheckConcluir from "./CheckConcluir";
 import { PRIORIDADES, corPrioridade, rotuloDia, rotuloPrioridade, type Demanda, type Modelo, type Pessoa, type Prioridade } from "./tipos";
 
 // Aba Fixas (9048), só da ContMax: os modelos e, ao lado, a demanda que cada
@@ -40,7 +41,7 @@ export default function DemandasFixas({ demandas, empresa, responsavel, onAbrirD
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Cada modelo vira uma demanda por mês, criada sozinha no dia 1º.
+          Cada modelo vira uma demanda por mês, criada sozinha no dia 1º. Ao criar, a deste mês já aparece.
         </p>
         <Button onClick={() => setAberto("novo")}><Plus className="size-4" aria-hidden />Nova fixa</Button>
       </div>
@@ -80,6 +81,8 @@ export default function DemandasFixas({ demandas, empresa, responsavel, onAbrirD
                   <TableCell className={cn("text-sm", corPrioridade[m.prioridade])}>{rotuloPrioridade[m.prioridade]}</TableCell>
                   <TableCell>
                     {d ? (
+                      <span className="flex items-center gap-2">
+                      <CheckConcluir demanda={d} />
                       <button
                         type="button"
                         className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -88,7 +91,8 @@ export default function DemandasFixas({ demandas, empresa, responsavel, onAbrirD
                       >
                         <SituacaoDemanda situacao={d.situacao} />
                       </button>
-                    ) : <span className="text-sm text-muted-foreground">—</span>}
+                      </span>
+                    ) :<span className="text-sm text-muted-foreground">—</span>}
                   </TableCell>
                 </TableRow>
               );
@@ -228,7 +232,7 @@ function ModeloDialog({ modelo, onClose }: { modelo: Modelo | null; onClose: () 
 
         {!modelo && (
           <p className="text-sm text-muted-foreground">
-            Se o prazo deste mês ainda não passou, a demanda deste mês já é criada ao salvar.
+            A demanda deste mês já é criada ao salvar — atrasada, se o dia já passou.
           </p>
         )}
 

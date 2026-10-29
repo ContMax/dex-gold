@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
-import { ABERTAS, type Anexo, type Demanda, type Evento, type Modelo, type Pessoa, type Situacao } from "./tipos";
+import { ABERTAS, type Anexo, type Demanda, type Evento, type Modelo, type Notificacao, type Pessoa, type Situacao } from "./tipos";
 
 // Quem vê o quê é o banco que decide (fn_demanda_visivel): a lista traz só o
 // que o login enxerga, sem filtro de papel aqui.
@@ -14,6 +14,7 @@ const BUCKET = "demandas";
 export function invalidarDemandas(id?: string) {
   queryClient.invalidateQueries({ queryKey: ["demandas"] });
   queryClient.invalidateQueries({ queryKey: ["demandas_minhas"] });
+  queryClient.invalidateQueries({ queryKey: ["notificacoes"] });
   if (id) {
     queryClient.invalidateQueries({ queryKey: ["demanda_eventos", id] });
     queryClient.invalidateQueries({ queryKey: ["demanda_anexos", id] });
@@ -68,6 +69,43 @@ export function useMinhasAbertas() {
       if (error) throw error;
       return count ?? 0;
     },
+  });
+}
+
+// Sino (9054): os últimos avisos do login e quantos estão sem ler. O banco só
+// devolve as do próprio usuário (RLS).
+const LIMITE_AVISOS = 30;
+
+export function useNotificacoes() {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: ["notificacoes", userId],
+    enabled: !!userId,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    queryFn: async () => {
+      const [lista, naoLidas] = await Promise.all([
+        supabase.from("notificacao").select("*").order("created_at", { ascending: false }).order("id").limit(LIMITE_AVISOS),
+        supabase.from("notificacao").select("id", { count: "exact", head: true }).is("lida_em", null),
+      ]);
+      if (lista.error) throw lista.error;
+      if (naoLidas.error) throw naoLidas.error;
+      return { avisos: lista.data as Notificacao[], naoLidas: naoLidas.count ?? 0 };
+    },
+  });
+}
+
+// Sem ids, marca todas as não lidas.
+export function useMarcarLidas() {
+  return useMutation({
+    mutationFn: async (ids?: string[]) => {
+      let q = supabase.from("notificacao").update({ lida_em: new Date().toISOString() }).is("lida_em", null);
+      if (ids) q = q.in("id", ids);
+      const { error } = await q;
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notificacoes"] }),
+    onError: (e: Error) => toast.error(e.message),
   });
 }
 
