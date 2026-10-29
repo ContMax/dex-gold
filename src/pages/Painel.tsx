@@ -18,9 +18,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
+import { PainelPessoaFisica } from "@/client/PainelPessoaFisica";
 
 // O Painel é o período escolhido no filtro, e só ele. Os números vêm prontos de
 // fn_painel_periodo (9033): a tela não soma saldo nem título.
+// Pessoa física não compra nem vende: tem tela própria (PainelPessoaFisica).
 
 type LinhaPainel = Database["public"]["Functions"]["fn_painel_periodo"]["Returns"][number];
 type Alerta = Tables<"alerta"> & { compra: { data: string } | null };
@@ -32,10 +34,11 @@ export default function Painel() {
   const [alerta, setAlerta] = useState<Alerta | null>(null);
   const [tratativa, setTratativa] = useState("");
   const entidade = entidades.find((e) => e.id === entidadeId);
+  const ehPF = entidade?.tipo === "pf";
 
   const painel = useQuery({
     queryKey: ["painel", "periodo", entidadeId, de, ate],
-    enabled: !!entidadeId,
+    enabled: !!entidadeId && !ehPF,
     queryFn: async () => {
       const { data, error } = await supabase
         .rpc("fn_painel_periodo", { p_entidade: entidadeId, p_de: de ?? undefined, p_ate: ate ?? undefined })
@@ -48,7 +51,7 @@ export default function Painel() {
   // Alerta do período: pela data da compra que o gerou, senão pela de criação — a mesma regra da função.
   const alertas = useQuery({
     queryKey: ["alertas", entidadeId, de, ate],
-    enabled: !!entidadeId,
+    enabled: !!entidadeId && !ehPF,
     queryFn: async () => {
       const todos = await fetchAll<Alerta>((f, t) =>
         supabase.from("alerta").select("*, compra:compra_id(data)").eq("entidade_id", entidadeId).is("tratado_em", null)
@@ -77,6 +80,8 @@ export default function Painel() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  if (ehPF) return <PainelPessoaFisica podeOperar />;
 
   const p = painel.data;
   const carregando = painel.isLoading;
