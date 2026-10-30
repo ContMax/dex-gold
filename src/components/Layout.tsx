@@ -32,7 +32,7 @@ export default function Layout() {
     "--cab-veu-ativo": t.veuAtivo, "--cab-veu-hover": t.veuHover, "--cab-borda": t.borda,
   } as CSSProperties;
 
-  // Abaixo de 1280px o menu vira uma faixa rolável: a tela atual não pode ficar escondida
+  // O menu é uma faixa rolável quando não cabe: a tela atual não pode ficar escondida
   // fora da faixa depois de navegar.
   useEffect(() => {
     navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -44,9 +44,10 @@ export default function Layout() {
           rosa na L'Femme —, para a logo se fundir a ela sem virar "caixa". Trocar de
           empresa troca a faixa: é o aviso mais difícil de ignorar de onde se está lançando. */}
       <header style={tema} className="bg-[var(--cab-fundo)] text-[color:var(--cab-texto)] transition-colors duration-300 motion-reduce:transition-none print:hidden">
-        {/* Uma linha só a partir de 1280px. Abaixo, duas: marca + entidade + sair em cima,
-            menu rolável embaixo — mesma navegação, sem esconder nada atrás de um botão. */}
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 xl:flex-nowrap">
+        {/* Sempre duas linhas: marca + entidade + sair em cima, menu embaixo. Numa linha só
+            os 8 itens + seletor + e-mail passam de 1.280px e a página ganhava rolagem
+            horizontal. O menu rola dentro da própria faixa se não couber. */}
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <NavLink
             to="/"
             className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--cab-destaque)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--cab-fundo)]"
@@ -61,7 +62,7 @@ export default function Layout() {
           <nav
             ref={navRef}
             aria-label="Principal"
-            className="order-last -mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 [scrollbar-width:none] xl:order-none xl:mx-0 xl:w-auto xl:overflow-visible xl:px-0 [&::-webkit-scrollbar]:hidden"
+            className="order-last -mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {rotas.map((r) => (
               <NavLink
@@ -96,7 +97,7 @@ export default function Layout() {
                 ))}
               </SelectContent>
             </Select>
-            <span className="hidden text-xs text-[color:var(--cab-suave)] 2xl:inline">{session?.user.email}</span>
+            <span className="hidden min-w-0 truncate text-xs text-[color:var(--cab-suave)] lg:inline">{session?.user.email}</span>
             <Button variant="ghost" size="icon" aria-label="Sair" className="shrink-0 text-[color:var(--cab-suave)] ring-offset-[color:var(--cab-fundo)] hover:bg-[var(--cab-veu-ativo)] hover:text-[color:var(--cab-texto)] focus-visible:ring-[color:var(--cab-destaque)]" title={`Sair (${session?.user.email ?? ""})`} onClick={() => supabase.auth.signOut()}><LogOut /></Button>
           </div>
         </div>
