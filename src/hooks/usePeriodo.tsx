@@ -6,6 +6,8 @@ import { data as fmtData } from "@/lib/format";
 // Período do app inteiro, como o seletor de empresa: escolhido no Painel, vale em
 // Compras e Vendas. Guardado só na aba (sessionStorage): abrir o portal de novo
 // volta para o mês atual, para ninguém ler "agosto" semanas depois sem perceber.
+// Relatórios tem um provider próprio (outra chave e outro padrão): o período de lá não
+// mexe no das outras abas.
 
 export const JANELAS = [7, 30, 60, 90] as const;
 export type Dias = (typeof JANELAS)[number];
@@ -64,18 +66,20 @@ export function intervalo(p: Periodo): Intervalo {
 type Ctx = { periodo: Periodo; setPeriodo: (p: Periodo) => void } & Intervalo;
 const PeriodoCtx = createContext<Ctx>({ periodo: mesAtual(), setPeriodo: () => {}, ...intervalo(mesAtual()) });
 
-export function PeriodoProvider({ children }: { children: ReactNode }) {
+export function PeriodoProvider({ children, chave = KEY, inicial = mesAtual }: {
+  children: ReactNode; chave?: string; inicial?: () => Periodo;
+}) {
   const [periodo, setP] = useState<Periodo>(() => {
     try {
-      return desserializar(sessionStorage.getItem(KEY)) ?? mesAtual();
+      return desserializar(sessionStorage.getItem(chave)) ?? inicial();
     } catch {
-      return mesAtual();
+      return inicial();
     }
   });
 
   const setPeriodo = (p: Periodo) => {
     try {
-      sessionStorage.setItem(KEY, serializar(p));
+      sessionStorage.setItem(chave, serializar(p));
     } catch {
       /* sem storage: vale só até recarregar */
     }
