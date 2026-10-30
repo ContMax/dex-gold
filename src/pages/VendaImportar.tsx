@@ -246,6 +246,12 @@ export default function VendaImportar() {
                         <div className="truncate text-xs" title={m?.itens.map((i) => i.descricao).join(" · ")}>
                           {m?.itens.length ? `${m.itens.length} · ${m.itens.map((i) => i.descricao).join(" · ")}` : "—"}
                         </div>
+                        {/* Peso e teor que a nota traz (9056); o do cadastro do produto só o automático lê. */}
+                        {m && m.itens.some((i) => i.peso_g) && (
+                          <div className="text-xs tabular-nums text-muted-foreground">
+                            {m.itens.reduce((s, i) => s + (i.peso_g ?? 0), 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} g
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell className="text-xs">
                         {n ? (

@@ -136,6 +136,13 @@ ou venda (saída) **sem clique**:
   canceladas) chamam `fn_bling_cancelar_nota`, que cancela a compra/venda da chave. O
   título é cancelado e a baixa automática sai; ela fica na lista como cancelada. Baixa à mão,
   conciliação ou leva recusam: fica `erro` em Integrações até o operador desfazer.
+- **Peso e teor da venda** (`9056`, 30/10/2026): o teor sai da descrição do item ("18k",
+  "PRATA"); o peso da unidade do item (GR/KG), do "(7 GR)" da descrição ou, no item "1 UN",
+  do `pesoLiquido` que o Bling copia do cadastro do produto para o `GET /nfe/{id}` (o escopo
+  de notas basta). As vendas antigas são completadas pela varredura, 20 por hora por empresa
+  (`fn_bling_vendas_a_completar` / `fn_bling_completar_venda`).
+- **Forma da compra:** "01 – Dinheiro" sozinho na nota entra como PIX (o Bling da L'FEMME
+  grava 01 em toda entrada). A `9056` passou as compras importadas em dinheiro para PIX.
 - **Configuração manual:** em cada app do Bling, aba *Webhooks*: servidor
   `https://rjkbqfchdisrxtuqojfh.supabase.co/functions/v1/bling-webhook`, recurso Nota fiscal,
   ações criado + atualizado. No Supabase: o secret `BLING_CRON_SECRET` e, no Vault,

@@ -65,7 +65,35 @@ export const formaPadraoCompra = (n: NotaLida): FormaNota => n.formaPagamento ??
 
 // --- venda (NF-e de saída) ----------------------------------------------
 
-export type ItemVenda = { descricao: string; quantidade: number; valor_unitario: number };
+// peso_g e teor_id podem faltar (9056). `codigo` e `unidades` não vão para o banco:
+// servem para buscar o peso no cadastro do produto do Bling (bling.ts, pesoDoProduto).
+export type ItemVenda = {
+  descricao: string; quantidade: number; valor_unitario: number;
+  peso_g: number | null; teor_id: number | null; codigo: string | null; unidades: number;
+};
+
+/**
+ * Teor pela descrição do item ("Joia de ouro 18k", "OURO 18K", "PRATA"). Os ids da
+ * tabela teor são o próprio kilate (10…24; 20/21k = 20), prata 92, platina 95.
+ * Sem teor reconhecível: null.
+ */
+export function teorDaDescricao(descricao: string): number | null {
+  const d = descricao.toLowerCase();
+  const k = d.match(/\b(10|12|14|16|18|20|21|22|24)\s*(?:k|kt|quilates?)\b/)?.[1];
+  if (k) return k === "21" ? 20 : Number(k);
+  if (/\bprata\b/.test(d)) return 92;
+  if (/\bplatina\b/.test(d)) return 95;
+  return null;
+}
+
+/** Gramas escritas na descrição: "(7 GR)", "(11.5 GR)", "(0.7321 KG)". */
+export function pesoDaDescricao(descricao: string): number | null {
+  const m = descricao.match(/\((\d+(?:[.,]\d+)?)\s*(KG|G|GR|GRAMAS?)\)/i);
+  if (!m) return null;
+  const v = Number(m[1].replace(",", "."));
+  if (!(v > 0)) return null;
+  return m[2].toUpperCase() === "KG" ? Math.round(v * 1e6) / 1000 : Math.round(v * 1000) / 1000;
+}
 export type Mapeada = { itens: ItemVenda[]; total: number; aPrazo: boolean; vencimento: string | null; avisos: string[] };
 export type CondicaoVenda = { forma: FormaRecebimentoNota; aPrazo: boolean; vencimento: string | null };
 
@@ -87,11 +115,16 @@ export function mapearVenda(n: NotaLida): Mapeada {
     // nisso sem mudar o total do item, entra como 1 × total, com a quantidade na descrição.
     const cabe = it.quantidade > 0 && it.valorUnitario > 0 && casas(it.quantidade, 3) && casas(it.valorUnitario, 2)
       && arred2(it.quantidade * it.valorUnitario) === arred2(it.valorTotal);
+    // Peso: o da unidade do item (GR/KG), senão o escrito na descrição. Sem nenhum,
+    // a importação automática ainda tenta o cadastro do produto no Bling.
+    const extra = { peso_g: it.pesoG ?? pesoDaDescricao(it.descricao), teor_id: teorDaDescricao(it.descricao), codigo: it.codigo, unidades: it.quantidade };
     itens.push(cabe
-      ? { descricao: it.descricao, quantidade: it.quantidade, valor_unitario: it.valorUnitario }
-      : { descricao: `${it.descricao} (${it.quantidade} ${it.unidade ?? "un"})`, quantidade: 1, valor_unitario: arred2(it.valorTotal) });
+      ? { descricao: it.descricao, quantidade: it.quantidade, valor_unitario: it.valorUnitario, ...extra }
+      : { descricao: `${it.descricao} (${it.quantidade} ${it.unidade ?? "un"})`, quantidade: 1, valor_unitario: arred2(it.valorTotal), ...extra });
   }
-  if (n.acrescimos > 0) itens.push({ descricao: "Frete e acréscimos da NF-e", quantidade: 1, valor_unitario: n.acrescimos });
+  if (n.acrescimos > 0) {
+    itens.push({ descricao: "Frete e acréscimos da NF-e", quantidade: 1, valor_unitario: n.acrescimos, peso_g: null, teor_id: null, codigo: null, unidades: 0 });
+  }
 
   const total = arred2(itens.reduce((s, i) => s + arred2(i.quantidade * i.valor_unitario), 0) - n.desconto);
   const futuras = n.parcelas.filter((p) => n.dataEmissao && p.vencimento > n.dataEmissao).map((p) => p.vencimento).sort();
@@ -130,7 +163,27 @@ export function situacaoVenda(n: NotaLida, m: Mapeada, c: Pick<CondicaoVenda, "a
   return { pronta: true, rotulo: "Pronta" };
 }
 
-/** Os argumentos de fn_importar_venda_nfe (9032), iguais na tela e no automático. */
+/**
+ * Completa o peso dos itens que a nota não trouxe com o peso do cadastro (bling.ts,
+ * pesosDaNota). O casamento é pelo código do produto, cada peso usado uma vez só,
+ * porque o XML e o detalhe do Bling podem não ter os mesmos itens na mesma ordem.
+ */
+export function completarPesos(itens: ItemVenda[], pesos: { codigo: string | null; pesoG: number | null }[]): ItemVenda[] {
+  const livres = pesos.filter((p) => p.codigo && p.pesoG);
+  return itens.map((it) => {
+    if (it.peso_g || !it.codigo) return it;
+    const i = livres.findIndex((p) => p.codigo === it.codigo);
+    if (i < 0) return it;
+    const [p] = livres.splice(i, 1);
+    return { ...it, peso_g: p.pesoG };
+  });
+}
+
+/** Itens como o banco os recebe: sem o código e as unidades, que só servem à busca do peso. */
+export const itensParaBanco = (itens: ItemVenda[]) =>
+  itens.map(({ descricao, quantidade, valor_unitario, peso_g, teor_id }) => ({ descricao, quantidade, valor_unitario, peso_g, teor_id }));
+
+/** Os argumentos de fn_importar_venda_nfe (9032, peso e teor desde a 9056), iguais na tela e no automático. */
 export function argumentosVenda(entidadeId: string, n: NotaLida, m: Mapeada, c: CondicaoVenda) {
   const e = n.endereco;
   return {
@@ -143,6 +196,6 @@ export function argumentosVenda(entidadeId: string, n: NotaLida, m: Mapeada, c: 
       desconto: n.desconto, nf_saida: n.numero, nf_saida_chave: n.chave,
       observacao: `Importada da NF-e ${n.finalidade === "2" ? "complementar " : ""}nº ${n.numero}`,
     },
-    p_itens: m.itens,
+    p_itens: itensParaBanco(m.itens),
   };
 }

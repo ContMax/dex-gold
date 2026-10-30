@@ -9,22 +9,30 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePeriodo } from "@/hooks/usePeriodo";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { invalidarFinanceiro } from "@/lib/queryClient";
-import { brl, data as fmtData, documento } from "@/lib/format";
+import { brl, data as fmtData, documento, num } from "@/lib/format";
 import { rotuloForma } from "@/lib/venda";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 
 type Venda = Views<"vw_venda_balcao">;
+
+// As três situações da venda (9016), como em Compras. Nota cancelada no Bling
+// cancela a venda aqui sozinha (9055): aparece em "Canceladas".
+const SITUACOES = { todas: "Todas", confirmada: "Confirmadas", rascunho: "Rascunhos", cancelada: "Canceladas" } as const;
+type FiltroSituacao = keyof typeof SITUACOES;
+const VAZIO: Record<FiltroSituacao, string> = { todas: "", confirmada: " confirmada", rascunho: " em rascunho", cancelada: " cancelada" };
 
 export default function Vendas() {
   const { entidadeId } = useEntidade();
   const { somenteLeitura } = useAuth();
   const [cancelando, setCancelando] = useState<Venda | null>(null);
   const [motivo, setMotivo] = useState("");
+  const [situacao, setSituacao] = useState<FiltroSituacao>("todas");
 
   const { de, ate, frase } = usePeriodo();
   const vendas = useQuery({
@@ -36,8 +44,11 @@ export default function Vendas() {
       return q.order("data", { ascending: false }).order("id").range(f, t);
     }),
   });
-  const validas = (vendas.data ?? []).filter((v) => v.situacao !== "cancelada");
+  const linhas = (vendas.data ?? []).filter((v) => situacao === "todas" || v.situacao === situacao);
+  // Totais sem as canceladas, a não ser que o filtro peça justamente as canceladas.
+  const validas = linhas.filter((v) => situacao === "cancelada" || v.situacao !== "cancelada");
   const totalVendas = validas.reduce((s, v) => s + (v.total ?? 0), 0);
+  const totalPeso = validas.reduce((s, v) => s + (v.peso_g ?? 0), 0);
 
   // Cancelar é mudança de situação com motivo; o trigger cancela o título e tira
   // a baixa automática. Se houver conciliação ou baixa manual, a recusa dele vai
@@ -73,10 +84,19 @@ export default function Vendas() {
         Venda da loja ao cliente — peça, item ou serviço. Cada venda confirmada vira um título a receber: à vista já nasce quitado, a prazo fica em aberto até o vencimento.
       </p>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <FiltroPeriodo />
+        <div className="flex flex-wrap items-start gap-3">
+          <FiltroPeriodo />
+          <Select value={situacao} onValueChange={(v) => setSituacao(v as FiltroSituacao)}>
+            <SelectTrigger className="w-40" aria-label="Situação"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
         {vendas.isSuccess && (
           <div className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
             <b className="text-foreground">{validas.length}</b> {validas.length === 1 ? "venda" : "vendas"} · <b className="text-foreground">{brl(totalVendas)}</b>
+            {totalPeso > 0 && <> · {num(totalPeso, 1)} g</>}
           </div>
         )}
       </div>
@@ -88,6 +108,8 @@ export default function Vendas() {
               <TableHead>Data</TableHead>
               <TableHead>Cliente</TableHead>
               <TableHead>Itens</TableHead>
+              <TableHead className="text-right">Peso</TableHead>
+              <TableHead>Teor</TableHead>
               <TableHead className="text-right">Total</TableHead>
               <TableHead>Recebimento</TableHead>
               <TableHead>Título</TableHead>
@@ -96,11 +118,11 @@ export default function Vendas() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {vendas.isLoading && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
-            {!vendas.isLoading && (vendas.data ?? []).length === 0 && (
-              <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">Nenhuma venda desta empresa {frase}.</TableCell></TableRow>
+            {vendas.isLoading && <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
+            {!vendas.isLoading && linhas.length === 0 && (
+              <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground">Nenhuma venda{VAZIO[situacao]} desta empresa {frase}.</TableCell></TableRow>
             )}
-            {(vendas.data ?? []).map((v) => (
+            {linhas.map((v) => (
               <TableRow key={v.id}>
                 <TableCell className="font-mono text-xs">{v.numero}</TableCell>
                 <TableCell>{fmtData(v.data)}</TableCell>
@@ -110,6 +132,14 @@ export default function Vendas() {
                     : <span className="text-muted-foreground">Consumidor final</span>}
                 </TableCell>
                 <TableCell className="max-w-xs truncate text-xs" title={v.resumo_itens ?? ""}>{v.resumo_itens ?? "—"}</TableCell>
+                {/* Peso da NF-e ou do cadastro do produto no Bling (9056); parcial quando algum item não tem. */}
+                <TableCell className="whitespace-nowrap text-right tabular-nums">
+                  {v.peso_g != null ? `${num(v.peso_g, 1)} g` : <span className="text-muted-foreground">—</span>}
+                  {v.peso_g != null && (v.itens_sem_peso ?? 0) > 0 && (
+                    <div className="text-xs text-muted-foreground">{v.itens_sem_peso} sem peso</div>
+                  )}
+                </TableCell>
+                <TableCell className="text-xs">{v.teores ?? <span className="text-muted-foreground">—</span>}</TableCell>
                 <TableCell className="text-right font-medium">
                   {brl(v.total)}
                   {(v.desconto ?? 0) > 0 && <div className="text-xs font-normal text-muted-foreground">desc. {brl(v.desconto)}</div>}

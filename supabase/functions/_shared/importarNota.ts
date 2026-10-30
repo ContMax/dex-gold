@@ -7,11 +7,11 @@
 // fila e a varredura seguinte tenta de novo, até 5 vezes.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.114.0";
-import { AUTORIZADA, CANCELADA, notaPorId, xmlDaChave, type NotaBling } from "./bling.ts";
+import { AUTORIZADA, CANCELADA, notaPorId, pesosDaNota, xmlDaChave, type NotaBling } from "./bling.ts";
 import { lerXmlNfe } from "./nfe/xml.ts";
 import {
-  argumentosVenda, condicaoPadraoVenda, formaPadraoCompra, mapearVenda, situacaoCompra, situacaoVenda,
-  type EntidadeNota, type Situacao,
+  argumentosVenda, completarPesos, condicaoPadraoVenda, formaPadraoCompra, itensParaBanco, mapearVenda, situacaoCompra, situacaoVenda,
+  type EntidadeNota, type ItemVenda, type Situacao,
 } from "./nfe/regras.ts";
 
 export type Contexto = { db: SupabaseClient; token: string; entidade: EntidadeNota; entidades: EntidadeNota[] };
@@ -51,6 +51,32 @@ async function jaImportada(db: SupabaseClient, chave: string) {
 const duplicada = (e: { code?: string; message?: string } | null) =>
   e?.code === "23505" && /nf_(entrada|saida)_chave|_nf_chave/.test(e.message ?? "");
 
+/**
+ * Item de venda sem peso na nota (o "1 UN" da L'FEMME): tenta o peso que o Bling
+ * copiou do cadastro do produto. Falhar aqui não impede a venda de entrar sem peso.
+ */
+async function comPesoDoCadastro(ctx: Contexto, blingId: number, itens: ItemVenda[]): Promise<ItemVenda[]> {
+  if (!itens.some((i) => !i.peso_g && i.codigo)) return itens;
+  try {
+    return completarPesos(itens, await pesosDaNota(ctx.token, blingId));
+  } catch (e) {
+    console.error(`peso da nota ${blingId}: ${(e as Error).message}`);
+    return itens;
+  }
+}
+
+/**
+ * Venda já importada sem peso nem teor (as de antes da 9056): lê de novo a nota e
+ * grava o que achar. Marca a venda como lida mesmo sem achar nada, para não repetir.
+ */
+export async function completarVenda(ctx: Contexto, venda: { id: string; chave: string; blingId: number | null }) {
+  const nota = lerXmlNfe(await xmlDaChave(ctx.token, venda.chave));
+  let itens = mapearVenda(nota).itens;
+  if (venda.blingId) itens = await comPesoDoCadastro(ctx, venda.blingId, itens);
+  const { error } = await ctx.db.rpc("fn_bling_completar_venda", { p_venda: venda.id, p_itens: itensParaBanco(itens) });
+  if (error) throw new Error(error.message);
+}
+
 async function importar(ctx: Contexto, resumo: NotaBling): Promise<Resultado> {
   const base = { tipo: resumo.tipo, numero: resumo.numero };
   if (!AUTORIZADA.has(resumo.situacao)) {
@@ -86,6 +112,7 @@ async function importar(ctx: Contexto, resumo: NotaBling): Promise<Resultado> {
 
   if (nota.tipo === "saida") {
     const m = mapearVenda(nota);
+    m.itens = await comPesoDoCadastro(ctx, resumo.id, m.itens);
     const c = condicaoPadraoVenda(nota, m);
     const s = situacaoVenda(nota, m, c, ctx.entidade, ctx.entidades);
     if (!s.pronta) return { ...lida, estado: "ignorada", mensagem: motivo(s) };

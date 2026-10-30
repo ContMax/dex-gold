@@ -2847,6 +2847,7 @@ export type Database = {
           nf_saida_chave: string | null
           numero: number
           observacao: string | null
+          pesos_lidos_em: string | null
           situacao: string
           updated_at: string
           vencimento: string | null
@@ -2868,6 +2869,7 @@ export type Database = {
           nf_saida_chave?: string | null
           numero?: never
           observacao?: string | null
+          pesos_lidos_em?: string | null
           situacao?: string
           updated_at?: string
           vencimento?: string | null
@@ -2889,6 +2891,7 @@ export type Database = {
           nf_saida_chave?: string | null
           numero?: never
           observacao?: string | null
+          pesos_lidos_em?: string | null
           situacao?: string
           updated_at?: string
           vencimento?: string | null
@@ -2971,7 +2974,9 @@ export type Database = {
           created_at: string
           descricao: string
           id: string
+          peso_g: number | null
           quantidade: number
+          teor_id: number | null
           valor_total: number | null
           valor_unitario: number
           venda_balcao_id: string
@@ -2980,7 +2985,9 @@ export type Database = {
           created_at?: string
           descricao: string
           id?: string
+          peso_g?: number | null
           quantidade: number
+          teor_id?: number | null
           valor_total?: number | null
           valor_unitario: number
           venda_balcao_id: string
@@ -2989,12 +2996,21 @@ export type Database = {
           created_at?: string
           descricao?: string
           id?: string
+          peso_g?: number | null
           quantidade?: number
+          teor_id?: number | null
           valor_total?: number | null
           valor_unitario?: number
           venda_balcao_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "venda_balcao_item_teor_id_fkey"
+            columns: ["teor_id"]
+            isOneToOne: false
+            referencedRelation: "teor"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "venda_balcao_item_venda_balcao_id_fkey"
             columns: ["venda_balcao_id"]
@@ -3890,14 +3906,17 @@ export type Database = {
           entidade_id: string | null
           forma_recebimento: string | null
           id: string | null
+          itens_sem_peso: number | null
           lancamento_id: string | null
           nf_saida: string | null
           nf_saida_chave: string | null
           numero: number | null
           observacao: string | null
+          peso_g: number | null
           qtd_itens: number | null
           resumo_itens: string | null
           situacao: string | null
+          teores: string | null
           titulo_saldo: number | null
           titulo_situacao: string | null
           total: number | null
@@ -3985,6 +4004,21 @@ export type Database = {
       fn_avisar_prazos_demandas: { Args: never; Returns: number }
       fn_baixar_pelo_extrato: {
         Args: { p_extrato: string; p_lancamentos: string[] }
+        Returns: number
+      }
+      fn_bling_cancelar_nota: {
+        Args: {
+          p_bling_id: number
+          p_chave?: string
+          p_entidade: string
+          p_numero?: string
+          p_origem: string
+          p_tipo?: number
+        }
+        Returns: string
+      }
+      fn_bling_completar_venda: {
+        Args: { p_itens: Json; p_venda: string }
         Returns: number
       }
       fn_bling_conexoes: {
@@ -4098,6 +4132,14 @@ export type Database = {
       fn_bling_varredura_feita: {
         Args: { p_ate: string; p_entidade: string }
         Returns: undefined
+      }
+      fn_bling_vendas_a_completar: {
+        Args: { p_entidade: string; p_limite?: number }
+        Returns: {
+          bling_id: number
+          chave: string
+          venda_id: string
+        }[]
       }
       fn_brl: { Args: { v: number }; Returns: string }
       fn_cadastrar_usuario: {
