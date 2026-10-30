@@ -1,19 +1,19 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { addMonths, format, parseISO, subMonths } from "date-fns";
+import { addMonths, endOfMonth, format, parseISO, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Printer } from "lucide-react";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
+import { PeriodoProvider, usePeriodo, type Periodo } from "@/hooks/usePeriodo";
+import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { brl, data as fmtData, hoje } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
@@ -45,11 +45,38 @@ const recuo = "px-4 sm:px-6";
 // Primeira coluna presa à esquerda: a tabela rola de lado no celular sem perder o mês.
 const colunaPresa = "sticky left-0 z-10 bg-background";
 
+// Período próprio da aba (não mexe no de Compras/Vendas), começando nos últimos 12 meses.
+const ultimos12Meses = (): Periodo => ({ tipo: "intervalo", de: format(subMonths(new Date(), 11), "yyyy-MM-01"), ate: hoje() });
+
 export default function Relatorios() {
+  return (
+    <PeriodoProvider chave="dexgold.periodo.relatorios" inicial={ultimos12Meses}>
+      <PaginaRelatorios />
+    </PeriodoProvider>
+  );
+}
+
+function PaginaRelatorios() {
   const { entidadeId, entidades } = useEntidade();
-  const [de, setDe] = useState(format(subMonths(new Date(), 11), "yyyy-MM"));
-  const [ate, setAte] = useState(mesAtual());
-  const meses = useMemo(() => mesesEntre(de, ate), [de, ate]);
+  const { de, ate } = usePeriodo();
+
+  // "Todo o período" não tem data inicial: começa na competência mais antiga da empresa.
+  const primeira = useQuery({
+    queryKey: ["relatorios_primeira_competencia", entidadeId],
+    enabled: !!entidadeId && !de,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("vw_lancamento").select("competencia").eq("entidade_id", entidadeId)
+        .not("competencia", "is", null).order("competencia").limit(1);
+      if (error) throw error;
+      return data[0]?.competencia ?? null;
+    },
+  });
+
+  // Competência é o mês inteiro: o período vira os meses que ele toca.
+  const ateMes = ate ? ate.slice(0, 7) : mesAtual();
+  const deMes = de ? de.slice(0, 7) : [(primeira.data ?? hoje()).slice(0, 7), ateMes].sort()[0];
+  const meses = useMemo(() => mesesEntre(deMes, ateMes), [deMes, ateMes]);
+  const mesParcial = !!de && !!ate && (!de.endsWith("-01") || ate !== format(endOfMonth(parseISO(ate)), "yyyy-MM-dd"));
   const entidadeNome = entidades.find((e) => e.id === entidadeId)?.nome ?? "";
 
   return (
@@ -58,20 +85,22 @@ export default function Relatorios() {
         <div>
           <h1 className="titulo-pagina">Relatórios{entidadeNome && ` — ${entidadeNome}`}</h1>
           <p className="text-sm text-muted-foreground">
-            Período {meses.length ? `${rotuloMes(meses[0])} a ${rotuloMes(meses[meses.length - 1])}` : "inválido"} · emitido em {fmtData(hoje())}
+            Período {meses.length ? `${rotuloMes(meses[0])} a ${rotuloMes(meses[meses.length - 1])}` : "—"} · emitido em {fmtData(hoje())}
           </p>
+          {mesParcial && meses.length > 0 && (
+            <p className="text-xs text-muted-foreground print:hidden">
+              Meses inteiros: {rotuloMes(meses[0])} a {rotuloMes(meses[meses.length - 1])}. Os relatórios são por competência.
+            </p>
+          )}
         </div>
-        {/* No celular: De e Até lado a lado, imprimir embaixo na largura toda. Os campos
-            vão a 16px ali, senão o Safari do iPhone dá zoom na página ao tocar. */}
-        <div className="grid w-full grid-cols-2 items-end gap-3 print:hidden sm:flex sm:w-auto">
-          <div className="min-w-0 space-y-1"><Label htmlFor="rel-de">De</Label><Input id="rel-de" type="month" value={de} onChange={(e) => setDe(e.target.value)} className="px-2 text-base sm:px-3 sm:text-sm" /></div>
-          <div className="min-w-0 space-y-1"><Label htmlFor="rel-ate">Até</Label><Input id="rel-ate" type="month" value={ate} onChange={(e) => setAte(e.target.value)} className="px-2 text-base sm:px-3 sm:text-sm" /></div>
-          <Button variant="outline" onClick={() => window.print()} className="col-span-2 sm:col-span-1"><Printer /> Imprimir / PDF</Button>
+        <div className="flex w-full flex-col items-start gap-3 print:hidden sm:w-auto sm:flex-row">
+          <FiltroPeriodo />
+          <Button variant="outline" onClick={() => window.print()} className="w-full sm:w-auto"><Printer /> Imprimir / PDF</Button>
         </div>
       </div>
 
       {!meses.length ? (
-        <p className="text-sm text-destructive">O mês inicial precisa ser anterior ou igual ao final.</p>
+        <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : (
         <Tabs defaultValue="dre">
           <TabsList className="flex w-full print:hidden sm:inline-flex sm:w-auto">
