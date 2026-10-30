@@ -192,6 +192,24 @@ export async function notaPorId(token: string, id: number): Promise<NotaBling> {
   return r.data as NotaBling;
 }
 
+type ItemNotaBling = { codigo?: string; quantidade?: number; pesoLiquido?: number; pesoBruto?: number };
+
+/**
+ * Peso em gramas de cada item, na ordem da nota, a partir do GET /nfe/{id}. O Bling
+ * copia o peso do cadastro do produto (em kg, por unidade) para o item da nota.
+ * O XML não traz esse peso, e o escopo de leitura de notas basta para ler o detalhe.
+ * Item sem peso no cadastro: null.
+ */
+export async function pesosDaNota(token: string, id: number): Promise<{ codigo: string | null; pesoG: number | null }[]> {
+  const r = await blingGet(token, `/nfe/${id}`);
+  const itens = (r.data?.itens ?? []) as ItemNotaBling[];
+  return itens.map((it) => {
+    const kg = Number(it.pesoLiquido) > 0 ? Number(it.pesoLiquido) : Number(it.pesoBruto) > 0 ? Number(it.pesoBruto) : 0;
+    const qtd = Number(it.quantidade) > 0 ? Number(it.quantidade) : 1;
+    return { codigo: it.codigo ?? null, pesoG: kg > 0 ? Math.round(kg * qtd * 1e6) / 1000 : null };
+  });
+}
+
 // O Bling devolve o documento comprimido em gzip e codificado em base64.
 export async function xmlDaChave(token: string, chave: string): Promise<string> {
   const r = await blingGet(token, `/nfe/documento/${chave}`, { formato: "xml" });

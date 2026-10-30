@@ -4,19 +4,20 @@
 // webhook tiver perdido: lista entrada e saída desde 3 dias antes da última
 // varredura, importa as autorizadas que ainda não entraram, cancela aqui as que
 // foram canceladas no Bling (9055) e tenta de novo as que ficaram pendentes ou
-// com erro. De quebra, mantém o refresh token do Bling vivo
-// (ele vence em 30 dias sem uso).
+// com erro. Também completa peso e teor das vendas importadas antes da 9056.
+// De quebra, mantém o refresh token do Bling vivo (ele vence em 30 dias sem uso).
 //
 // Sem JWT: só aceita quem traz o cabeçalho x-cron-secret igual ao secret
 // BLING_CRON_SECRET. O corpo pode trazer { entidade_id, de } para rodar à mão
 // uma empresa a partir de uma data (aaaa-mm-dd).
 
 import { AUTORIZADA, CANCELADA, hojeBrasil, iguaisSemPressa, json, listarNotas, NaoConectado, supabaseAdmin, tokenValido, type NotaBling } from "../_shared/bling.ts";
-import { cancelarNota, entidadesDoGrupo, processarNota, type Estado } from "../_shared/importarNota.ts";
+import { cancelarNota, completarVenda, entidadesDoGrupo, processarNota, type Estado } from "../_shared/importarNota.ts";
 
 const VOLTA_DIAS = 3;
 // Teto por execução: o resto fica para a hora seguinte, longe do limite de tempo da função.
 const MAX_NOTAS = 60;
+const COMPLETAR_POR_VEZ = 20;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 // Erro volta pela fila de refazer (até 5 tentativas), não pela listagem.
 const RESOLVIDA = new Set(["importada", "rascunho", "ignorada", "erro"]);
@@ -52,7 +53,7 @@ Deno.serve(async (req) => {
       continue;
     }
     const inicio = new Date().toISOString();
-    const contagem: Partial<Record<Estado, number>> = {};
+    const contagem: Partial<Record<Estado | "completada", number>> = {};
     const contar = (e: Estado) => (contagem[e] = (contagem[e] ?? 0) + 1);
 
     try {
@@ -94,6 +95,20 @@ Deno.serve(async (req) => {
       for (const id of outras) {
         if (restante-- <= 0) { completa = false; break; }
         contar(await processarNota(ctx, id, "varredura"));
+      }
+
+      // Vendas de antes da 9056, sem peso nem teor: algumas por vez, até acabarem.
+      const { data: aCompletar, error: eac } = await db.rpc("fn_bling_vendas_a_completar", { p_entidade: c.entidade_id, p_limite: COMPLETAR_POR_VEZ });
+      if (eac) throw new Error(eac.message);
+      for (const v of aCompletar as { venda_id: string; chave: string; bling_id: number | null }[]) {
+        try {
+          await completarVenda(ctx, { id: v.venda_id, chave: v.chave, blingId: v.bling_id == null ? null : Number(v.bling_id) });
+          contagem.completada = (contagem.completada ?? 0) + 1;
+        } catch (e) {
+          // Sem a nota (XML fora do Bling, por exemplo): marca como lida e segue, senão travaria a fila.
+          console.error(`completar venda ${v.venda_id}: ${(e as Error).message}`);
+          await db.rpc("fn_bling_completar_venda", { p_venda: v.venda_id, p_itens: [] });
+        }
       }
 
       // Só avança o ponto de partida quando a varredura cobriu tudo.

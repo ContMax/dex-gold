@@ -4,11 +4,16 @@
 //
 // A nota de compra de ouro NÃO traz o teor (o item é genérico, "JOIAS
 // DIVERSAS...") e o peso vem na quantidade do item, em KG. O quadro "Peso
-// bruto" do transporte vem zerado e é ignorado.
+// bruto" do transporte vem zerado e é ignorado. Na venda, o teor costuma vir
+// na descrição ("Joia de ouro 18k"): regras.ts, teorDaDescricao.
 
 export type FormaNota = "pix" | "ted" | "dinheiro" | "pix_dinheiro" | "ted_dinheiro";
 
-export type ItemNota = { descricao: string; quantidade: number; unidade: string | null; valorUnitario: number; valorTotal: number };
+// `codigo` é o cProd: o código do produto no Bling, por onde se acha o peso do cadastro.
+export type ItemNota = {
+  descricao: string; codigo: string | null; quantidade: number; unidade: string | null;
+  valorUnitario: number; valorTotal: number; pesoG: number | null;
+};
 export type ParcelaNota = { vencimento: string; valor: number };
 
 export type NotaLida = {
@@ -71,7 +76,12 @@ export function pesoEmGramas(unidade: string | null, quantidade: number): number
   return null;
 }
 
-/** tPag do grupo de pagamento → forma da compra. 17 PIX, 18 transferência, 01 dinheiro; o resto não se aplica. */
+/**
+ * tPag do grupo de pagamento → forma da compra. 17 PIX, 18 transferência; o resto não se aplica.
+ * "01 – Dinheiro" sozinho não vale: o Bling da L'FEMME grava 01 em toda nota de entrada e a
+ * compra é paga por PIX (30/10/2026). Cai no padrão PIX; quem pagou em dinheiro troca na compra.
+ * Junto com PIX ou TED, o 01 continua dizendo que parte foi em dinheiro.
+ */
 function formaDoTPag(codigos: string[]): FormaNota | null {
   const pix = codigos.includes("17");
   const ted = codigos.includes("18");
@@ -80,7 +90,6 @@ function formaDoTPag(codigos: string[]): FormaNota | null {
   if (ted && din) return "ted_dinheiro";
   if (pix) return "pix";
   if (ted) return "ted";
-  if (din) return "dinheiro";
   return null;
 }
 
@@ -154,15 +163,18 @@ export function parseNfeXml(texto: string): NotaLida {
     else if (pesoG != null) pesoG = arred3(pesoG + g);
     itens.push({
       descricao: xProd ?? "Item sem descrição",
+      codigo: tag(prod, "cProd"),
       quantidade: num(tag(prod, "qCom")),
       unidade: tag(prod, "uCom"),
       valorUnitario: num(tag(prod, "vUnCom")),
       valorTotal: num(tag(prod, "vProd")),
+      pesoG: g == null || Number.isNaN(g) || g <= 0 ? null : g,
     });
   }
   const entrada = tpNF === "0";
   if (!descricoes.length) avisos.push("A nota não tem itens.");
-  // Peso só importa na compra de ouro (entrada); na venda o item é unidade.
+  // O aviso é só da compra de ouro (entrada). Na venda o item costuma ser unidade, e o
+  // peso vem do item ou do cadastro do produto no Bling (regras.ts, pesoDoProduto).
   if (pesoG == null && entrada) avisos.push("Unidade do item não é de peso (KG ou g): peso não lido.");
   if (pesoG === 0) pesoG = null;
 
