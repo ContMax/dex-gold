@@ -1,4 +1,4 @@
-// Relatório em PDF das compras por kilate (28/10/2026): o mesmo resumo da tela
+// Relatório em PDF das compras por quilate (28/10/2026): o mesmo resumo da tela
 // (fn_teores_periodo), sem as porcentagens — elas ficam só na plataforma. O
 // período sai sempre em datas. jsPDF entra por import() dinâmico, só no clique.
 
@@ -63,7 +63,7 @@ export async function baixarRelatorioTeores({ linhas, empresa, logoEmpresa, de, 
   desenhar(logoCliente, true);
 
   doc.setFont("helvetica", "bold").setFontSize(15).setTextColor(30);
-  doc.text("Relatório de compras por kilate", margem, 36);
+  doc.text("Relatório de compras por quilate", margem, 36);
   doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(90);
   doc.text(empresa, margem, 43);
   doc.text(`Período: ${fmtData(de)} a ${fmtData(ate)}`, margem, 49);
@@ -79,7 +79,7 @@ export async function baixarRelatorioTeores({ linhas, empresa, logoEmpresa, de, 
   const corpo = ouro.map((l) => [l.rotulo, g(l.gramas_brutas, 1), g(l.gramas_finas, 2), String(l.compras)]);
   const LINHA_TOTAL = corpo.length;
   corpo.push(["Total de ouro", g(totalBruto, 1), g(totalPuro, 2), String(totalCompras)]);
-  // Uma compra com mais de um kilate conta em cada linha: o total soma as linhas, como na tela.
+  // Uma compra com mais de um quilate conta em cada linha: o total soma as linhas, como na tela.
   const PRIMEIRA_FORA = corpo.length;
   for (const l of naoOuro) corpo.push([`${l.rotulo} (fora do ouro puro)`, g(l.gramas_brutas, 1), "—", String(l.compras)]);
   if (semTeor) corpo.push(["Sem teor (não informado)", g(semTeor.gramas_brutas, 1), "—", String(semTeor.compras)]);
@@ -87,7 +87,7 @@ export async function baixarRelatorioTeores({ linhas, empresa, logoEmpresa, de, 
   autoTable(doc, {
     startY: 56,
     margin: { left: margem, right: margem },
-    head: [["Kilate", "Bruto", "Ouro puro", "Compras"]],
+    head: [["Quilate", "Bruto", "Ouro puro", "Compras"]],
     body: corpo,
     theme: "plain",
     styles: { font: "helvetica", fontSize: 10, cellPadding: { top: 2.2, bottom: 2.2, left: 2, right: 2 }, textColor: 40 },
@@ -121,5 +121,5 @@ export async function baixarRelatorioTeores({ linhas, empresa, logoEmpresa, de, 
     doc.text(`página ${p} de ${paginas}`, largura - margem, altura - 10, { align: "right" });
   }
 
-  doc.save(`relatorio-kilates-${arquivo(empresa)}-${de}_${ate}.pdf`);
+  doc.save(`relatorio-quilates-${arquivo(empresa)}-${de}_${ate}.pdf`);
 }
