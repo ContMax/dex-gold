@@ -169,7 +169,7 @@ export function useTeoresPeriodo(entidadeId: string | null | undefined, de: stri
 
 /**
  * Gramas por teor no período: bruto e ouro puro (bruto × pureza, gravado em
- * compra_item), e quanto cada kilate representa do total. As % contam só o
+ * compra_item), e quanto cada quilate representa do total. As % contam só o
  * ouro; prata, outros metais e compras sem teor aparecem à parte.
  */
 export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | null | undefined; de: string | null | undefined; ate: string | null | undefined }) {
@@ -188,7 +188,7 @@ export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | nul
       <Table className="tabular-nums">
         <TableHeader>
           <TableRow>
-            <TableHead>Kilate</TableHead>
+            <TableHead>Quilate</TableHead>
             <TableHead className="text-right">Bruto</TableHead>
             <TableHead className="text-right">% do bruto</TableHead>
             <TableHead className="text-right">Ouro puro</TableHead>

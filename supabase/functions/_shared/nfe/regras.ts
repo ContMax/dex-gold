@@ -74,7 +74,7 @@ export type ItemVenda = {
 
 /**
  * Teor pela descrição do item ("Joia de ouro 18k", "OURO 18K", "PRATA"). Os ids da
- * tabela teor são o próprio kilate (10…24; 20/21k = 20), prata 92, platina 95.
+ * tabela teor são o próprio quilate (10…24; 20/21k = 20), prata 92, platina 95.
  * Sem teor reconhecível: null.
  */
 export function teorDaDescricao(descricao: string): number | null {

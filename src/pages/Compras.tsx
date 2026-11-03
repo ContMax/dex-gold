@@ -82,7 +82,7 @@ export default function Compras() {
   const totalValor = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const totalPeso = validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0);
 
-  // Relatório em PDF: o mesmo resumo por kilate da tela, sem as %. O PDF sempre
+  // Relatório em PDF: o mesmo resumo por quilate da tela, sem as %. O PDF sempre
   // mostra datas; em "Todo o período", da primeira à última compra carregada.
   const teores = useTeoresPeriodo(entidadeId, de, ate);
   const [gerando, setGerando] = useState(false);

@@ -103,7 +103,7 @@ Sem linter, sem Vitest, sem Edge Functions, sem exportação — tudo isso nasce
 aqui pelo merge. **Não adicionar nenhum deles aqui.**
 
 **Exceção (29/10/2026): jsPDF.** `jspdf` + `jspdf-autotable` geram o relatório de compras por
-kilate em Compras (`src/client/relatorioTeores.ts`, botão "Baixar relatório") — decisão do
+quilate em Compras (`src/client/relatorioTeores.ts`, botão "Baixar relatório") — decisão do
 usuário. Carregados só no clique (`import()` dinâmico, chunk à parte). O PDF repete a
 `fn_teores_periodo` da tela, sem as porcentagens, e mostra o período sempre em datas.
 
