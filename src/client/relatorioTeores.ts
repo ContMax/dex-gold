@@ -1,5 +1,5 @@
 // Relatório em PDF das compras por quilate (28/10/2026): o mesmo resumo da tela
-// (fn_teores_periodo), sem as porcentagens — elas ficam só na plataforma. O
+// (fn_teores_periodo, só compras confirmadas desde a 9057), sem porcentagens. O
 // período sai sempre em datas. jsPDF entra por import() dinâmico, só no clique.
 
 import { format } from "date-fns";

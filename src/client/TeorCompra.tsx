@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, type Tables, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
-import { num, pct } from "@/lib/format";
+import { num } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -168,9 +168,9 @@ export function useTeoresPeriodo(entidadeId: string | null | undefined, de: stri
 }
 
 /**
- * Gramas por teor no período: bruto e ouro puro (bruto × pureza, gravado em
- * compra_item), e quanto cada quilate representa do total. As % contam só o
- * ouro; prata, outros metais e compras sem teor aparecem à parte.
+ * Gramas por teor no período (só compras confirmadas, 9057): bruto e ouro puro
+ * (bruto × pureza, gravado em compra_item). Prata, outros metais e compras sem
+ * teor aparecem à parte, fora do ouro puro.
  */
 export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | null | undefined; de: string | null | undefined; ate: string | null | undefined }) {
   const resumo = useTeoresPeriodo(entidadeId, de, ate);
@@ -181,7 +181,6 @@ export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | nul
   const semTeor = resumo.data.find((l) => l.teor_id == null);
   const totalBruto = linhas.reduce((s, l) => s + l.gramas_brutas, 0);
   const totalFino = linhas.reduce((s, l) => s + (l.gramas_finas ?? 0), 0);
-  const fatia = (v: number, total: number) => (total > 0 ? v / total : null);
 
   return (
     <div className="overflow-x-auto rounded-md border bg-background">
@@ -190,42 +189,24 @@ export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | nul
           <TableRow>
             <TableHead>Quilate</TableHead>
             <TableHead className="text-right">Bruto</TableHead>
-            <TableHead className="text-right">% do bruto</TableHead>
             <TableHead className="text-right">Ouro puro</TableHead>
-            <TableHead className="w-48">% do ouro puro</TableHead>
             <TableHead className="text-right">Compras</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {linhas.map((l) => {
-            const pFino = fatia(l.gramas_finas ?? 0, totalFino);
-            return (
-              <TableRow key={l.teor_id}>
-                <TableCell className="font-medium">{l.rotulo}</TableCell>
-                <TableCell className="whitespace-nowrap text-right">{num(l.gramas_brutas, 1)} g</TableCell>
-                <TableCell className="text-right text-muted-foreground">{pct(fatia(l.gramas_brutas, totalBruto))}</TableCell>
-                <TableCell className="whitespace-nowrap text-right font-medium">{num(l.gramas_finas, 2)} g</TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-                      <div className="h-full rounded-full bg-[#C2A565]" style={{ width: `${(pFino ?? 0) * 100}%` }} />
-                    </div>
-                    <span className="w-14 text-right">{pct(pFino)}</span>
-                  </div>
-                </TableCell>
-                <TableCell className="text-right text-muted-foreground">{l.compras}</TableCell>
-              </TableRow>
-            );
-          })}
+          {linhas.map((l) => (
+            <TableRow key={l.teor_id}>
+              <TableCell className="font-medium">{l.rotulo}</TableCell>
+              <TableCell className="whitespace-nowrap text-right">{num(l.gramas_brutas, 1)} g</TableCell>
+              <TableCell className="whitespace-nowrap text-right font-medium">{num(l.gramas_finas, 2)} g</TableCell>
+              <TableCell className="text-right text-muted-foreground">{l.compras}</TableCell>
+            </TableRow>
+          ))}
           {linhas.length > 0 && (
             <TableRow className="border-t-2 font-semibold hover:bg-transparent">
               <TableCell>Total de ouro</TableCell>
               <TableCell className="whitespace-nowrap text-right">{num(totalBruto, 1)} g</TableCell>
-              <TableCell className="text-right">{pct(1)}</TableCell>
               <TableCell className="whitespace-nowrap text-right">{num(totalFino, 2)} g</TableCell>
-              <TableCell className="text-xs font-normal text-muted-foreground">
-                {totalBruto > 0 && <>pureza média {pct(totalFino / totalBruto)}</>}
-              </TableCell>
               <TableCell />
             </TableRow>
           )}
@@ -233,7 +214,7 @@ export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | nul
             <TableRow key={l.teor_id} className="text-muted-foreground">
               <TableCell className="font-medium text-foreground">{l.rotulo}</TableCell>
               <TableCell className="whitespace-nowrap text-right">{num(l.gramas_brutas, 1)} g</TableCell>
-              <TableCell colSpan={3} className="text-xs">fora do ouro puro</TableCell>
+              <TableCell className="text-right text-xs">fora do ouro puro</TableCell>
               <TableCell className="text-right">{l.compras}</TableCell>
             </TableRow>
           ))}
@@ -241,7 +222,7 @@ export function ResumoTeores({ entidadeId, de, ate }: { entidadeId: string | nul
             <TableRow className="text-muted-foreground">
               <TableCell>Sem teor</TableCell>
               <TableCell className="whitespace-nowrap text-right">{num(semTeor.gramas_brutas, 1)} g</TableCell>
-              <TableCell colSpan={3} className="text-xs">fora das %: falta informar o teor</TableCell>
+              <TableCell className="text-right text-xs">falta informar o teor</TableCell>
               <TableCell className="text-right">{semTeor.compras}</TableCell>
             </TableRow>
           )}
