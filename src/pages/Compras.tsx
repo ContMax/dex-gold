@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 import { useAuth } from "@/hooks/useAuth";
-import { ResumoTeores, TeorDialog, useTeoresPeriodo } from "@/client/TeorCompra";
+import { ResumoTeores, TeorDialog, useTeoresPeriodo, useValoresPeriodo } from "@/client/TeorCompra";
 import { ComprasPorCliente } from "@/client/ComprasPorCliente";
 import { marcaDaEmpresa } from "@/client/marca";
 import { empresaDaMarca, rotuloEntidadeCompleto } from "@/lib/entidade";
@@ -101,18 +101,20 @@ export default function Compras() {
   // Relatório em PDF: o mesmo resumo por quilate da tela, sem as %. O PDF sempre
   // mostra datas; em "Todo o período", da primeira à última compra carregada.
   const teores = useTeoresPeriodo(entidadeId, de, ate);
+  const valores = useValoresPeriodo(entidadeId, de, ate);
   const [gerando, setGerando] = useState(false);
   const datas = (compras.data ?? []).map((c) => c.data).filter((d): d is string => !!d).sort();
   const relDe = de ?? datas[0];
   const relAte = ate ?? datas[datas.length - 1];
   const handleRelatorio = async () => {
     const entidade = entidades.find((e) => e.id === entidadeId);
-    if (!entidade || !teores.data?.length || !relDe || !relAte) return;
+    if (!entidade || !teores.data?.length || !valores.data || !relDe || !relAte) return;
     setGerando(true);
     try {
       const { baixarRelatorioTeores } = await import("@/client/relatorioTeores");
       await baixarRelatorioTeores({
         linhas: teores.data,
+        valores: valores.data,
         empresa: rotuloEntidadeCompleto(entidade),
         logoEmpresa: marcaDaEmpresa(empresaDaMarca(entidades, entidade.id)?.documento).logo,
         de: relDe,
@@ -145,7 +147,7 @@ export default function Compras() {
               {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button variant="outline" onClick={handleRelatorio} disabled={gerando || !teores.data?.length || !relDe}>
+          <Button variant="outline" onClick={handleRelatorio} disabled={gerando || !teores.data?.length || !valores.data || !relDe}>
             {gerando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Baixar relatório
           </Button>

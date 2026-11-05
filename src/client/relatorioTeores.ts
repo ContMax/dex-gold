@@ -4,11 +4,12 @@
 
 import { format } from "date-fns";
 import { marca } from "@/client/marca";
-import type { LinhaTeor } from "@/client/TeorCompra";
-import { data as fmtData, num } from "@/lib/format";
+import type { LinhaTeor, ValoresPeriodo } from "@/client/TeorCompra";
+import { brl, data as fmtData, num } from "@/lib/format";
 
 type Opcoes = {
   linhas: LinhaTeor[];
+  valores: ValoresPeriodo;
   empresa: string;
   logoEmpresa: string;
   de: string;
@@ -39,7 +40,7 @@ function carregarImagem(src: string): Promise<Imagem | null> {
 const arquivo = (texto: string) =>
   texto.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
 
-export async function baixarRelatorioTeores({ linhas, empresa, logoEmpresa, de, ate }: Opcoes) {
+export async function baixarRelatorioTeores({ linhas, valores, empresa, logoEmpresa, de, ate }: Opcoes) {
   const [{ jsPDF }, { autoTable }, logoPlataforma, logoCliente] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
@@ -76,23 +77,25 @@ export async function baixarRelatorioTeores({ linhas, empresa, logoEmpresa, de, 
   const totalCompras = ouro.reduce((s, l) => s + l.compras, 0);
 
   const g = (v: number | null, casas: number) => (v == null ? "—" : `${num(v, casas)} g`);
-  const corpo = ouro.map((l) => [l.rotulo, g(l.gramas_brutas, 1), g(l.gramas_finas, 2), String(l.compras)]);
+  // Valor pago só no total e fora do ouro: a nota mista não se divide por quilate.
+  const v = (x: number | undefined) => (x ? brl(x) : "—");
+  const corpo = ouro.map((l) => [l.rotulo, g(l.gramas_brutas, 1), g(l.gramas_finas, 2), String(l.compras), ""]);
   const LINHA_TOTAL = corpo.length;
-  corpo.push(["Total de ouro", g(totalBruto, 1), g(totalPuro, 2), String(totalCompras)]);
+  corpo.push(["Total de ouro", g(totalBruto, 1), g(totalPuro, 2), String(totalCompras), v(valores.ouro)]);
   // Uma compra com mais de um quilate conta em cada linha: o total soma as linhas, como na tela.
   const PRIMEIRA_FORA = corpo.length;
-  for (const l of naoOuro) corpo.push([`${l.rotulo} (fora do ouro puro)`, g(l.gramas_brutas, 1), "—", String(l.compras)]);
-  if (semTeor) corpo.push(["Sem teor (não informado)", g(semTeor.gramas_brutas, 1), "—", String(semTeor.compras)]);
+  for (const l of naoOuro) corpo.push([`${l.rotulo} (fora do ouro puro)`, g(l.gramas_brutas, 1), "—", String(l.compras), v(valores.porTeor[l.teor_id!])]);
+  if (semTeor) corpo.push(["Sem teor (não informado)", g(semTeor.gramas_brutas, 1), "—", String(semTeor.compras), "—"]);
 
   autoTable(doc, {
     startY: 56,
     margin: { left: margem, right: margem },
-    head: [["Quilate", "Bruto", "Ouro puro", "Compras"]],
+    head: [["Quilate", "Bruto", "Ouro puro", "Compras", "Valor pago"]],
     body: corpo,
     theme: "plain",
     styles: { font: "helvetica", fontSize: 10, cellPadding: { top: 2.2, bottom: 2.2, left: 2, right: 2 }, textColor: 40 },
     headStyles: { fontStyle: "bold", textColor: 255, fillColor: [43, 43, 43] },
-    columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
+    columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
     didParseCell: (c) => {
       if (c.section === "head" && c.column.index > 0) c.cell.styles.halign = "right";
       if (c.section !== "body") return;
