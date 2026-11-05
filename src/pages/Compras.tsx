@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FileDown, Loader2 } from "lucide-react";
+import { ArrowDownUp, FileDown, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
@@ -12,11 +12,14 @@ import { usePeriodo } from "@/hooks/usePeriodo";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { brl, data as fmtData, documento, num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 import { useAuth } from "@/hooks/useAuth";
-import { ResumoTeores, TeorDialog, useTeoresPeriodo } from "@/client/TeorCompra";
+import { ResumoTeores, TeorDialog, useTeoresPeriodo, useValoresPeriodo } from "@/client/TeorCompra";
+import { ComprasPorCliente } from "@/client/ComprasPorCliente";
 import { marcaDaEmpresa } from "@/client/marca";
 import { empresaDaMarca, rotuloEntidadeCompleto } from "@/lib/entidade";
 
@@ -24,22 +27,29 @@ type Compra = Views<"vw_compra">;
 
 const composicaoBr = (v: string | null) => v?.replace(/(\d)\.(\d)/g, "$1,$2") ?? null;
 
-// As três do enum situacao_compra (0001).
-const SITUACOES = { todas: "Todas", confirmada: "Confirmadas", rascunho: "Rascunhos", cancelada: "Canceladas" } as const;
+// Rascunho não entra na aba (05/11/2026): o foco são as confirmadas.
+const SITUACOES = { confirmada: "Confirmadas", cancelada: "Canceladas", todas: "Todas" } as const;
 type FiltroSituacao = keyof typeof SITUACOES;
-const VAZIO: Record<FiltroSituacao, string> = { todas: "", confirmada: " confirmada", rascunho: " em rascunho", cancelada: " cancelada" };
+const VAZIO: Record<FiltroSituacao, string> = { confirmada: " confirmada", cancelada: " cancelada", todas: "" };
+
+// Busca sem acento e sem caixa; com dígitos, procura também no CPF.
+const normalizar = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const digitos = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
 
 export default function Compras() {
   const { entidades, entidadeId } = useEntidade();
   const { de, ate, frase } = usePeriodo();
   const { somenteLeitura } = useAuth();
   const [teorDe, setTeorDe] = useState<Compra | null>(null);
-  const [situacao, setSituacao] = useState<FiltroSituacao>("todas");
+  const [situacao, setSituacao] = useState<FiltroSituacao>("confirmada");
+  const [busca, setBusca] = useState("");
+  const [modo, setModo] = useState<"data" | "cliente">("data");
+  const [recentesPrimeiro, setRecentesPrimeiro] = useState(true);
   const compras = useQuery({
     queryKey: ["compras", entidadeId, de, ate],
     enabled: !!entidadeId,
     queryFn: () => fetchAll<Compra>((f, t) => {
-      let q = supabase.from("vw_compra").select("*").eq("entidade_id", entidadeId);
+      let q = supabase.from("vw_compra").select("*").eq("entidade_id", entidadeId).neq("situacao", "rascunho");
       if (de && ate) q = q.gte("data", de).lte("data", ate);
       return q.order("data", { ascending: false }).order("id").range(f, t);
     }),
@@ -75,7 +85,13 @@ export default function Compras() {
     }
   };
 
-  const linhas = (compras.data ?? []).filter((c) => situacao === "todas" || c.situacao === situacao);
+  const termo = normalizar(busca.trim());
+  const termoDigitos = digitos(busca);
+  const linhas = (compras.data ?? [])
+    .filter((c) => situacao === "todas" || c.situacao === situacao)
+    .filter((c) => !termo || normalizar(c.pessoa_nome).includes(termo) || (termoDigitos.length > 0 && digitos(c.cpf).includes(termoDigitos)));
+  // A query vem da mais nova para a mais antiga; a outra ordem é só inverter.
+  const ordenadas = recentesPrimeiro ? linhas : [...linhas].reverse();
   // Totais sem as canceladas (é o que de fato foi comprado), a não ser que o
   // filtro peça justamente as canceladas.
   const validas = linhas.filter((c) => situacao === "cancelada" || c.situacao !== "cancelada");
@@ -85,18 +101,20 @@ export default function Compras() {
   // Relatório em PDF: o mesmo resumo por quilate da tela, sem as %. O PDF sempre
   // mostra datas; em "Todo o período", da primeira à última compra carregada.
   const teores = useTeoresPeriodo(entidadeId, de, ate);
+  const valores = useValoresPeriodo(entidadeId, de, ate);
   const [gerando, setGerando] = useState(false);
   const datas = (compras.data ?? []).map((c) => c.data).filter((d): d is string => !!d).sort();
   const relDe = de ?? datas[0];
   const relAte = ate ?? datas[datas.length - 1];
   const handleRelatorio = async () => {
     const entidade = entidades.find((e) => e.id === entidadeId);
-    if (!entidade || !teores.data?.length || !relDe || !relAte) return;
+    if (!entidade || !teores.data?.length || !valores.data || !relDe || !relAte) return;
     setGerando(true);
     try {
       const { baixarRelatorioTeores } = await import("@/client/relatorioTeores");
       await baixarRelatorioTeores({
         linhas: teores.data,
+        valores: valores.data,
         empresa: rotuloEntidadeCompleto(entidade),
         logoEmpresa: marcaDaEmpresa(empresaDaMarca(entidades, entidade.id)?.documento).logo,
         de: relDe,
@@ -129,7 +147,7 @@ export default function Compras() {
               {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button variant="outline" onClick={handleRelatorio} disabled={gerando || !teores.data?.length || !relDe}>
+          <Button variant="outline" onClick={handleRelatorio} disabled={gerando || !teores.data?.length || !valores.data || !relDe}>
             {gerando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Baixar relatório
           </Button>
@@ -142,7 +160,38 @@ export default function Compras() {
         )}
       </div>
       <ResumoTeores entidadeId={entidadeId} de={de} ate={ate} />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente…" aria-label="Buscar cliente" className="pl-8" />
+        </div>
+        <Tabs value={modo} onValueChange={(v) => setModo(v as "data" | "cliente")}>
+          <TabsList>
+            <TabsTrigger value="data">Por data</TabsTrigger>
+            <TabsTrigger value="cliente">Por cliente</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        {modo === "data" && (
+          <Button variant="ghost" size="sm" onClick={() => setRecentesPrimeiro((r) => !r)} aria-label="Inverter a ordem por data">
+            <ArrowDownUp className="mr-2 h-4 w-4" />
+            {recentesPrimeiro ? "Mais recentes primeiro" : "Mais antigas primeiro"}
+          </Button>
+        )}
+      </div>
       <div className="rounded-md border bg-background">
+        {modo === "cliente" ? (
+          compras.isLoading ? (
+            <p className="p-4 text-center text-sm text-muted-foreground">Carregando…</p>
+          ) : (
+            <ComprasPorCliente
+              compras={validas}
+              entidadeId={entidadeId}
+              de={de}
+              ate={ate}
+              vazio={termo ? `Nenhum cliente encontrado para “${busca.trim()}” ${frase}.` : `Nenhuma compra${VAZIO[situacao]} desta empresa ${frase}.`}
+            />
+          )
+        ) : (
         <Table>
           <TableHeader>
             <TableRow>
@@ -163,11 +212,11 @@ export default function Compras() {
             {!compras.isLoading && linhas.length === 0 && (
               <TableRow>
                 <TableCell colSpan={10} className="text-center text-muted-foreground">
-                  Nenhuma compra{VAZIO[situacao]} desta empresa {frase}.
+                  {termo ? `Nenhuma compra de “${busca.trim()}” ${frase}.` : `Nenhuma compra${VAZIO[situacao]} desta empresa ${frase}.`}
                 </TableCell>
               </TableRow>
             )}
-            {linhas.map((c) => (
+            {ordenadas.map((c) => (
               <TableRow key={c.id}>
                 <TableCell>{fmtData(c.data)}</TableCell>
                 <TableCell>
@@ -236,6 +285,7 @@ export default function Compras() {
             ))}
           </TableBody>
         </Table>
+        )}
       </div>
       <TeorDialog compra={teorDe} onOpenChange={(aberto) => !aberto && setTeorDe(null)} />
     </div>

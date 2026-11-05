@@ -106,6 +106,11 @@ aqui pelo merge. **Não adicionar nenhum deles aqui.**
 quilate em Compras (`src/client/relatorioTeores.ts`, botão "Baixar relatório") — decisão do
 usuário. Carregados só no clique (`import()` dinâmico, chunk à parte). O PDF repete a
 `fn_teores_periodo` da tela, sem as porcentagens, e mostra o período sempre em datas.
+Desde 05/11/2026 (`9057`) o resumo e o PDF contam só compras **confirmadas**; a aba não
+mostra rascunho (filtro: Confirmadas · Canceladas · Todas, abrindo em Confirmadas) e o resumo
+não tem mais %. Busca por cliente e modo "Por cliente" (`src/client/ComprasPorCliente.tsx`).
+Resumo e PDF têm **Valor pago** no total de ouro e na prata/outros (`useValoresPeriodo`): a
+nota tem um valor só, então a mista com ouro conta inteira no ouro; por quilate não há valor.
 
 **Exceção (29/09/2026): Edge Functions do Bling.** `supabase/functions/bling-autorizacao` e
 `bling-notas` vivem aqui porque só Dex Gold e L'Femme usam Bling — decisão do usuário. Um
