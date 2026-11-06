@@ -112,6 +112,20 @@ não tem mais %. Busca por cliente e modo "Por cliente" (`src/client/ComprasPorC
 Resumo e PDF têm **Valor pago** no total de ouro e na prata/outros (`useValoresPeriodo`): a
 nota tem um valor só, então a mista com ouro conta inteira no ouro; por quilate não há valor.
 
+**Exceção (06/11/2026): exceljs + fflate — planilha da Aurora.** Quando a Dex vende o ouro à
+AURORA MINERALS, informa a origem numa planilha deles no SharePoint ("OPERAÇÕES - REC JOIAS
+VAREJO"). Em Compras (lista por data) há checkbox por linha e uma barra que age sobre as
+**selecionadas ou, sem seleção, a lista inteira**: Relatório PDF (`src/client/relatorioCompras.ts`),
+Copiar para a Aurora, Planilha .xlsx, DANFEs (.zip) e Marcar enviadas (`compra.enviado` =
+já informado à Aurora; filtro "Enviado" ao lado da situação). Formato da Aurora em
+`src/client/aurora/linhas.ts`. ⚠ **A planilha da Aurora tem fórmula em I, J, L, O e P
+(PESO NF, VALOR UNITÁRIO, DOCUMENTAÇÃO, ACUMULADO, QTD): nunca colar por cima** — por isso a
+colagem é em três blocos (B–G, K, M). DESCRIÇÃO DA JOIA (H) e Nº CONTROLE EMBALAGEM (N) o
+portal ainda não tem; ideia: vir das Informações complementares da NF no Bling. Cancelada sai
+como "OPERAÇÃO CANCELADA" + NF (instrução 3 da Aurora). `exceljs` (no lugar do SheetJS) e
+`fflate` são carregados só no clique. `npm audit` acusa o `uuid` antigo dentro do exceljs
+(moderado, só v3/v5/v6 com `buf`; o exceljs não usa assim).
+
 **Exceção (29/09/2026): Edge Functions do Bling.** `supabase/functions/bling-autorizacao` e
 `bling-notas` vivem aqui porque só Dex Gold e L'Femme usam Bling — decisão do usuário. Um
 aplicativo **privado** por conta Bling; Client ID/Secret nos secrets `BLING_<chave>_CLIENT_ID` /
