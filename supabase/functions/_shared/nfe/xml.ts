@@ -36,6 +36,9 @@ export type NotaLida = {
   desconto: number; // ICMSTot/vDesc
   acrescimos: number; // frete + seguro + outras despesas + ST + IPI
   finalidade: string | null; // finNFe: 1 normal, 2 complementar, 3 ajuste, 4 devolução
+  natOp: string | null; // natureza da operação, como o emitente escreveu
+  cfops: string[]; // CFOP de cada item, sem repetir
+  referencias: string[]; // NFref/refNFe: chaves das notas a que esta se refere (a devolução aponta a original)
   parcelas: ParcelaNota[]; // cobr/dup
   tPags: string[]; // códigos de meio de pagamento, crus
   avisos: string[];
@@ -213,6 +216,9 @@ export function parseNfeXml(texto: string): NotaLida {
     desconto: num(tag(tot, "vDesc")),
     acrescimos,
     finalidade: tag(ide, "finNFe"),
+    natOp: tag(ide, "natOp"),
+    cfops: [...new Set(blocos(inf, "det").map((d) => tag(bloco(d, "prod"), "CFOP")).filter((c): c is string => !!c))],
+    referencias: blocos(ide ?? "", "refNFe").map((v) => soDigitos(v)).filter((c): c is string => !!c),
     parcelas,
     tPags,
     avisos,

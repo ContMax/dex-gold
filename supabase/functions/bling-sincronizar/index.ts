@@ -85,7 +85,6 @@ async function doPeriodo(db: SupabaseClient, tabela: "compra" | "venda_balcao", 
 }
 
 const PREVER_MAX = 80;
-const tagXml = (xml: string, nome: string) => [...xml.matchAll(new RegExp(`<${nome}>([^<]*)</${nome}>`, "g"))].map((m) => m[1]);
 
 /**
  * Previsão do que a carga faria com cada nota que falta: lê o XML e passa pelas
@@ -96,9 +95,8 @@ async function prever(token: string, entidade: EntidadeNota, entidades: Entidade
   for (const n of notas.slice(0, PREVER_MAX)) {
     const base = { numero: n.numero, emissao: n.dataEmissao, contato: n.contato?.nome ?? null, tipo: n.tipo };
     try {
-      const xml = await xmlDaChave(token, n.chaveAcesso!);
-      const nota = lerXmlNfe(xml);
-      const extra = { valor: nota.valor, finalidade: nota.finalidade, natOp: tagXml(xml, "natOp")[0] ?? null, cfops: [...new Set(tagXml(xml, "CFOP"))] };
+      const nota = lerXmlNfe(await xmlDaChave(token, n.chaveAcesso!));
+      const extra = { valor: nota.valor, finalidade: nota.finalidade, natOp: nota.natOp, cfops: nota.cfops, referencias: nota.referencias };
       if (nota.tipo === "entrada") {
         const s = situacaoCompra(nota, entidade, entidades);
         saida.push({ ...base, ...extra, vira: s.pronta ? "compra" : "ignorada", motivo: s.pronta ? null : `${s.rotulo}${s.detalhe ? `: ${s.detalhe}` : ""}`, forma: formaPadraoCompra(nota), peso_g: nota.pesoG });
@@ -115,6 +113,26 @@ async function prever(token: string, entidade: EntidadeNota, entidades: Entidade
     }
   }
   return { total: notas.length, previstas: saida.length, notas: saida };
+}
+
+/** Devoluções da previsão, cada uma com a nota que devolve e como ela está no portal. */
+async function comDevolucoes(db: SupabaseClient, previsao: Awaited<ReturnType<typeof prever>>) {
+  const devs = previsao.notas.filter((n) => "finalidade" in n && n.finalidade === "4") as { numero: string; emissao: string; contato: string | null; valor: number | null; referencias?: string[] }[];
+  const refs = [...new Set(devs.flatMap((d) => d.referencias ?? []))];
+  const { compras, vendas } = await porChave(db, refs);
+  const noPortal = new Map<string, NoPortal & { tabela: string }>();
+  for (const c of compras) noPortal.set(c.chave, { ...c, tabela: "compra" });
+  for (const v of vendas) noPortal.set(v.chave, { ...v, tabela: "venda" });
+  return {
+    previsao,
+    devolucoes: devs.map((d) => ({
+      numero: d.numero, emissao: d.emissao, contato: d.contato, valor: d.valor,
+      devolve: (d.referencias ?? []).map((ch) => {
+        const p = noPortal.get(ch);
+        return { chave: ch, no_portal: p ? { tabela: p.tabela, numero: p.numero, data: p.data, situacao: p.situacao } : null };
+      }),
+    })),
+  };
 }
 
 type Mes = { tipo: "entrada" | "saida"; bling: number; no_portal: number; faltando: number; ignoradas: number; erro: number; canceladas_bling: number };
@@ -152,6 +170,7 @@ async function levantamento(db: SupabaseClient, token: string, entidade: Entidad
 
   const faltando: ReturnType<typeof resumo>[] = [];
   const faltandoNotas: NotaBling[] = [];
+  const ignoradasNotas: NotaBling[] = [];
   const semChave: ReturnType<typeof resumo>[] = [];
   const outraEmpresa: (ReturnType<typeof resumo> & { entidade_id: string })[] = [];
   const autorizadaCanceladaAqui: ReturnType<typeof resumo>[] = [];
@@ -166,7 +185,7 @@ async function levantamento(db: SupabaseClient, token: string, entidade: Entidad
       continue;
     }
     const estado = estados.get(n.id);
-    if (estado === "ignorada") { m.ignoradas++; continue; }
+    if (estado === "ignorada") { m.ignoradas++; ignoradasNotas.push(n); continue; }
     if (estado === "erro") m.erro++;
     if (cancelada.has(n.chaveAcesso)) autorizadaCanceladaAqui.push(resumo(n));
     m.faltando++;
@@ -197,7 +216,7 @@ async function levantamento(db: SupabaseClient, token: string, entidade: Entidad
     },
     meses: Object.fromEntries(Object.entries(meses).sort(([a], [b]) => a.localeCompare(b))),
     faltando: ex(faltando),
-    ...(comPrevisao ? { previsao: await prever(token, entidade, entidades, faltandoNotas.sort((a, b) => a.dataEmissao.localeCompare(b.dataEmissao))) } : {}),
+    ...(comPrevisao ? await comDevolucoes(db, await prever(token, entidade, entidades, [...faltandoNotas, ...ignoradasNotas].sort((a, b) => a.dataEmissao.localeCompare(b.dataEmissao)))) : {}),
     divergencias: {
       sem_chave: ex(semChave),
       chave_em_outra_empresa: ex(outraEmpresa),
