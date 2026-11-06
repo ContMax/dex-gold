@@ -16,8 +16,10 @@
 //                      ponto de partida da varredura de hora em hora.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.114.0";
-import { AUTORIZADA, CANCELADA, hojeBrasil, iguaisSemPressa, json, listarNotas, NaoConectado, supabaseAdmin, tokenValido, type NotaBling } from "../_shared/bling.ts";
+import { AUTORIZADA, CANCELADA, hojeBrasil, iguaisSemPressa, json, listarNotas, NaoConectado, supabaseAdmin, tokenValido, xmlDaChave, type NotaBling } from "../_shared/bling.ts";
 import { cancelarNota, completarVenda, entidadesDoGrupo, processarNota, type Estado } from "../_shared/importarNota.ts";
+import { lerXmlNfe } from "../_shared/nfe/xml.ts";
+import { condicaoPadraoVenda, formaPadraoCompra, mapearVenda, situacaoCompra, situacaoVenda, type EntidadeNota } from "../_shared/nfe/regras.ts";
 
 const VOLTA_DIAS = 3;
 // Teto por execução: o resto fica para a hora seguinte, longe do limite de tempo da função.
@@ -82,6 +84,39 @@ async function doPeriodo(db: SupabaseClient, tabela: "compra" | "venda_balcao", 
   }
 }
 
+const PREVER_MAX = 80;
+const tagXml = (xml: string, nome: string) => [...xml.matchAll(new RegExp(`<${nome}>([^<]*)</${nome}>`, "g"))].map((m) => m[1]);
+
+/**
+ * Previsão do que a carga faria com cada nota que falta: lê o XML e passa pelas
+ * mesmas regras da importação (situacaoCompra / situacaoVenda). Não grava nada.
+ */
+async function prever(token: string, entidade: EntidadeNota, entidades: EntidadeNota[], notas: NotaBling[]) {
+  const saida = [];
+  for (const n of notas.slice(0, PREVER_MAX)) {
+    const base = { numero: n.numero, emissao: n.dataEmissao, contato: n.contato?.nome ?? null, tipo: n.tipo };
+    try {
+      const xml = await xmlDaChave(token, n.chaveAcesso!);
+      const nota = lerXmlNfe(xml);
+      const extra = { valor: nota.valor, finalidade: nota.finalidade, natOp: tagXml(xml, "natOp")[0] ?? null, cfops: [...new Set(tagXml(xml, "CFOP"))] };
+      if (nota.tipo === "entrada") {
+        const s = situacaoCompra(nota, entidade, entidades);
+        saida.push({ ...base, ...extra, vira: s.pronta ? "compra" : "ignorada", motivo: s.pronta ? null : `${s.rotulo}${s.detalhe ? `: ${s.detalhe}` : ""}`, forma: formaPadraoCompra(nota), peso_g: nota.pesoG });
+      } else if (nota.tipo === "saida") {
+        const m = mapearVenda(nota);
+        const c = condicaoPadraoVenda(nota, m);
+        const s = situacaoVenda(nota, m, c, entidade, entidades);
+        saida.push({ ...base, ...extra, vira: s.pronta ? "venda" : "ignorada", motivo: s.pronta ? null : `${s.rotulo}${s.detalhe ? `: ${s.detalhe}` : ""}`, forma: c.forma, a_prazo: c.aPrazo, vencimento: c.vencimento });
+      } else {
+        saida.push({ ...base, ...extra, vira: "ignorada", motivo: "Tipo não identificado" });
+      }
+    } catch (e) {
+      saida.push({ ...base, vira: "erro", motivo: (e as Error).message });
+    }
+  }
+  return { total: notas.length, previstas: saida.length, notas: saida };
+}
+
 type Mes = { tipo: "entrada" | "saida"; bling: number; no_portal: number; faltando: number; ignoradas: number; erro: number; canceladas_bling: number };
 
 /**
@@ -89,7 +124,8 @@ type Mes = { tipo: "entrada" | "saida"; bling: number; no_portal: number; faltan
  * "faltando" = autorizada no Bling sem compra/venda ativa aqui e sem registro de
  * ignorada (essas são as que a carga vai importar).
  */
-async function levantamento(db: SupabaseClient, token: string, entidadeId: string, de: string, ate: string) {
+async function levantamento(db: SupabaseClient, token: string, entidade: EntidadeNota, entidades: EntidadeNota[], de: string, ate: string, comPrevisao: boolean) {
+  const entidadeId = entidade.id;
   const [entrada, saida, entradaC, saidaC] = [
     await listarNotas(token, de, ate, 0), await listarNotas(token, de, ate, 1),
     await listarNotas(token, de, ate, 0, CANCELADA), await listarNotas(token, de, ate, 1, CANCELADA),
@@ -115,6 +151,7 @@ async function levantamento(db: SupabaseClient, token: string, entidadeId: strin
   const resumo = (n: NotaBling) => ({ bling_id: n.id, tipo: n.tipo, numero: n.numero, emissao: n.dataEmissao, chave: n.chaveAcesso, contato: n.contato?.nome ?? null });
 
   const faltando: ReturnType<typeof resumo>[] = [];
+  const faltandoNotas: NotaBling[] = [];
   const semChave: ReturnType<typeof resumo>[] = [];
   const outraEmpresa: (ReturnType<typeof resumo> & { entidade_id: string })[] = [];
   const autorizadaCanceladaAqui: ReturnType<typeof resumo>[] = [];
@@ -134,6 +171,7 @@ async function levantamento(db: SupabaseClient, token: string, entidadeId: strin
     if (cancelada.has(n.chaveAcesso)) autorizadaCanceladaAqui.push(resumo(n));
     m.faltando++;
     faltando.push(resumo(n));
+    faltandoNotas.push(n);
   }
   const canceladaAtivaAqui: ReturnType<typeof resumo>[] = [];
   for (const n of canceladas) {
@@ -159,6 +197,7 @@ async function levantamento(db: SupabaseClient, token: string, entidadeId: strin
     },
     meses: Object.fromEntries(Object.entries(meses).sort(([a], [b]) => a.localeCompare(b))),
     faltando: ex(faltando),
+    ...(comPrevisao ? { previsao: await prever(token, entidade, entidades, faltandoNotas.sort((a, b) => a.dataEmissao.localeCompare(b.dataEmissao))) } : {}),
     divergencias: {
       sem_chave: ex(semChave),
       chave_em_outra_empresa: ex(outraEmpresa),
@@ -175,7 +214,7 @@ Deno.serve(async (req) => {
   const segredo = Deno.env.get("BLING_CRON_SECRET");
   if (!segredo || !iguaisSemPressa(req.headers.get("x-cron-secret") ?? "", segredo)) return json({ erro: "Não autorizado." }, 401);
 
-  const pedido = await req.json().catch(() => ({})) as { entidade_id?: string; de?: string; ate?: string; modo?: Modo };
+  const pedido = await req.json().catch(() => ({})) as { entidade_id?: string; de?: string; ate?: string; modo?: Modo; prever?: boolean };
   if (pedido.de && !DATA.test(pedido.de)) return json({ erro: "Data inválida." }, 400);
   if (pedido.ate && !DATA.test(pedido.ate)) return json({ erro: "Data final inválida." }, 400);
   if (pedido.modo && pedido.modo !== "simular" && pedido.modo !== "historico") return json({ erro: "Modo inválido." }, 400);
@@ -208,7 +247,7 @@ Deno.serve(async (req) => {
       const de = pedido.de ?? diasAntes(c.ultima_varredura_em?.slice(0, 10) ?? ate, VOLTA_DIAS);
 
       if (modo === "simular") {
-        relatorio[c.chave] = await levantamento(db, token, c.entidade_id, de, ate);
+        relatorio[c.chave] = await levantamento(db, token, entidade, entidades, de, ate, pedido.prever === true);
         continue;
       }
 
