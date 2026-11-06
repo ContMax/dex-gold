@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowDownUp, ClipboardCopy, FileArchive, FileDown, FileSpreadsheet, Loader2, Search, Send } from "lucide-react";
+import { ArrowDownUp, ClipboardCopy, FileArchive, FileDown, FileSpreadsheet, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
@@ -24,6 +24,7 @@ import { marcaDaEmpresa } from "@/client/marca";
 import { empresaDaMarca, rotuloEntidadeCompleto } from "@/lib/entidade";
 import { ColarNaAurora } from "@/client/aurora/ColarNaAurora";
 import { linhasAurora, temDanfe } from "@/client/aurora/linhas";
+import { VerificarEnviadas } from "@/client/aurora/VerificarEnviadas";
 
 type Compra = Views<"vw_compra">;
 
@@ -144,10 +145,10 @@ export default function Compras() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  const naoEnviadas = (compras: Compra[]) => compras.filter((c) => !c.enviado && c.situacao !== "cancelada").map((c) => c.id!);
-  // Depois de levar as linhas para a Aurora, oferece marcar como enviadas.
+  // Depois de levar as selecionadas para a Aurora, oferece marcar como enviadas.
+  // Em lote, só por aqui (sempre selecionadas) ou pelo "Verificar enviadas".
   const oferecerEnviado = (compras: Compra[]) => {
-    const ids = naoEnviadas(compras);
+    const ids = compras.filter((c) => !c.enviado && c.situacao !== "cancelada").map((c) => c.id!);
     if (somenteLeitura || !ids.length) return;
     toast(ids.length === 1 ? "Marcar esta compra como enviada à Aurora?" : `Marcar as ${ids.length} compras como enviadas à Aurora?`, {
       duration: 15000,
@@ -177,8 +178,8 @@ export default function Compras() {
     setAcao("xlsx");
     try {
       const { baixarPlanilhaAurora } = await import("@/client/aurora/planilhaAurora");
-      await baixarPlanilhaAurora({ linhas: linhasAurora(alvo), empresa: nomeEmpresa, hoje: hoje() });
-      oferecerEnviado(alvo);
+      await baixarPlanilhaAurora({ linhas: linhasAurora(marcadas), empresa: nomeEmpresa, hoje: hoje() });
+      oferecerEnviado(marcadas);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -307,11 +308,24 @@ export default function Compras() {
             {acao === "pdf" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Relatório PDF
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setColarDe(alvo)} disabled={acao !== null}>
+          {/* O que vai para a Aurora é sempre escolhido linha a linha. */}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setColarDe(marcadas)}
+            disabled={acao !== null || marcadas.length === 0}
+            title={marcadas.length === 0 ? "Selecione as compras que vão para a Aurora" : undefined}
+          >
             <ClipboardCopy className="mr-2 h-4 w-4" />
             Copiar para a Aurora
           </Button>
-          <Button size="sm" variant="outline" onClick={handlePlanilha} disabled={acao !== null}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handlePlanilha}
+            disabled={acao !== null || marcadas.length === 0}
+            title={marcadas.length === 0 ? "Selecione as compras que vão para a Aurora" : undefined}
+          >
             {acao === "xlsx" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
             Planilha .xlsx
           </Button>
@@ -325,17 +339,7 @@ export default function Compras() {
             {acao === "zip" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileArchive className="mr-2 h-4 w-4" />}
             {progressoZip ? `DANFEs ${progressoZip[0]} de ${progressoZip[1]}` : "DANFEs (.zip)"}
           </Button>
-          {!somenteLeitura && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => marcarEnviadas.mutate(naoEnviadas(alvo))}
-              disabled={marcarEnviadas.isPending || naoEnviadas(alvo).length === 0}
-            >
-              {marcarEnviadas.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-              Marcar enviadas
-            </Button>
-          )}
+          {!somenteLeitura && <VerificarEnviadas entidadeId={entidadeId} />}
         </div>
       )}
       <div className="rounded-md border bg-background">

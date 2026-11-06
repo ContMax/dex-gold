@@ -115,9 +115,14 @@ nota tem um valor só, então a mista com ouro conta inteira no ouro; por quilat
 **Exceção (06/11/2026): exceljs + fflate — planilha da Aurora.** Quando a Dex vende o ouro à
 AURORA MINERALS, informa a origem numa planilha deles no SharePoint ("OPERAÇÕES - REC JOIAS
 VAREJO"). Em Compras (lista por data) há checkbox por linha e uma barra que age sobre as
-**selecionadas ou, sem seleção, a lista inteira**: Relatório PDF (`src/client/relatorioCompras.ts`),
-Copiar para a Aurora, Planilha .xlsx, DANFEs (.zip) e Marcar enviadas (`compra.enviado` =
-já informado à Aurora; filtro "Enviado" ao lado da situação). Formato da Aurora em
+**selecionadas ou, sem seleção, a lista inteira**: Relatório PDF (`src/client/relatorioCompras.ts`)
+e DANFEs (.zip). **Copiar para a Aurora e Planilha .xlsx exigem seleção** (o que vai para a
+Aurora é escolhido linha a linha). `compra.enviado` = já informado à Aurora (filtro "Enviado"
+ao lado da situação). **Verificar enviadas** (`src/client/aurora/VerificarEnviadas.tsx`): a
+planilha da Aurora é uma só e cumulativa, então ele lê a planilha **baixada** (CSV ou .xlsx;
+o portal não acessa o SharePoint), pega as NFs da coluna NOTA FISCAL (COMPRA) e compara com
+**todas** as compras da empresa: NF na planilha = Sim, fora = Não. Mostra a prévia e só grava
+ao aplicar. Não há "marcar todas" em lote fora disso. Formato da Aurora em
 `src/client/aurora/linhas.ts`. ⚠ **A planilha da Aurora tem fórmula em I, J, L, O e P
 (PESO NF, VALOR UNITÁRIO, DOCUMENTAÇÃO, ACUMULADO, QTD): nunca colar por cima** — por isso a
 colagem é em três blocos (B–G, K, M). DESCRIÇÃO DA JOIA (H) e Nº CONTROLE EMBALAGEM (N) o

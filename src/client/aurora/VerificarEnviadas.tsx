@@ -1,0 +1,136 @@
+// Botão "Verificar enviadas": escolhe a planilha da Aurora baixada, compara as NFs
+// com TODAS as compras da empresa (não só o período na tela — a planilha é o
+// histórico inteiro), mostra a prévia e só grava quando o usuário aplica.
+
+import { useRef, useState } from "react";
+import { FileSearch, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase, type Views } from "@/integrations/supabase/client";
+import { queryClient } from "@/lib/queryClient";
+import { fetchAll } from "@/lib/fetchAll";
+import { data as fmtData } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { compararEnviadas, nfsDaPlanilha, type Comparacao } from "@/client/aurora/enviadasAurora";
+
+type Compra = Pick<Views<"vw_compra">, "id" | "nf_entrada" | "enviado" | "pessoa_nome" | "data">;
+
+const LOTE = 100;
+
+async function gravar(ids: string[], enviado: boolean) {
+  for (let i = 0; i < ids.length; i += LOTE) {
+    const { error } = await supabase.from("compra").update({ enviado }).in("id", ids.slice(i, i + LOTE));
+    if (error) throw error;
+  }
+}
+
+function Lista({ titulo, compras }: { titulo: string; compras: Compra[] }) {
+  if (!compras.length) return null;
+  return (
+    <details className="rounded border px-3 py-2 text-sm">
+      <summary className="cursor-pointer">{titulo}</summary>
+      <ul className="mt-2 max-h-40 space-y-0.5 overflow-auto text-xs tabular-nums text-muted-foreground">
+        {compras.map((c) => <li key={c.id}>{fmtData(c.data)} · NF {c.nf_entrada} · {c.pessoa_nome}</li>)}
+      </ul>
+    </details>
+  );
+}
+
+export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | undefined }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [lendo, setLendo] = useState(false);
+  const [aplicando, setAplicando] = useState(false);
+  const [resultado, setResultado] = useState<(Comparacao & { arquivo: string; achouCabecalho: boolean; nfs: number }) | null>(null);
+
+  const handleArquivo = async (arquivo: File | undefined) => {
+    if (!arquivo || !entidadeId) return;
+    setLendo(true);
+    try {
+      const planilha = await nfsDaPlanilha(arquivo);
+      if (!planilha.nfs.size) throw new Error("Não achei nenhuma NF na coluna NOTA FISCAL (COMPRA) desse arquivo.");
+      const compras = await fetchAll<Compra>((f, t) =>
+        supabase.from("vw_compra").select("id, nf_entrada, enviado, pessoa_nome, data")
+          .eq("entidade_id", entidadeId).not("nf_entrada", "is", null)
+          .order("data").order("id").range(f, t),
+      );
+      setResultado({ ...compararEnviadas(compras, planilha.nfs), arquivo: arquivo.name, achouCabecalho: planilha.achouCabecalho, nfs: planilha.nfs.size });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLendo(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+
+  const handleAplicar = async () => {
+    if (!resultado) return;
+    setAplicando(true);
+    try {
+      await gravar(resultado.paraSim.map((c) => c.id!), true);
+      await gravar(resultado.paraNao.map((c) => c.id!), false);
+      toast.success(`Enviadas conferidas: ${resultado.paraSim.length} para Sim, ${resultado.paraNao.length} para Não.`);
+      setResultado(null);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setAplicando(false);
+      queryClient.invalidateQueries({ queryKey: ["compras"] });
+    }
+  };
+
+  const mudancas = resultado ? resultado.paraSim.length + resultado.paraNao.length : 0;
+
+  return (
+    <>
+      <input ref={input} type="file" accept=".csv,.xlsx" className="hidden" onChange={(e) => handleArquivo(e.target.files?.[0])} />
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => input.current?.click()}
+        disabled={lendo || !entidadeId}
+        title="Escolha a planilha da Aurora baixada (CSV ou .xlsx): o que tiver a NF lá vira Enviado = Sim"
+      >
+        {lendo ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileSearch className="mr-2 h-4 w-4" />}
+        Verificar enviadas
+      </Button>
+      <Dialog open={resultado !== null} onOpenChange={(aberto) => !aberto && !aplicando && setResultado(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Verificar enviadas</DialogTitle>
+            <DialogDescription>
+              {resultado?.nfs} NFs em <b className="text-foreground">{resultado?.arquivo}</b>, comparadas com todas as compras
+              desta empresa (qualquer período).
+              {resultado && !resultado.achouCabecalho && " Não achei o cabeçalho NOTA FISCAL (COMPRA); usei a coluna M."}
+            </DialogDescription>
+          </DialogHeader>
+          {resultado && (
+            <div className="space-y-2">
+              <ul className="space-y-1 text-sm tabular-nums">
+                <li><b>{resultado.paraSim.length}</b> passam para <b className="text-emerald-700 dark:text-emerald-400">Sim</b></li>
+                <li><b>{resultado.paraNao.length}</b> voltam para <b>Não</b> (NF não está na planilha)</li>
+                <li className="text-muted-foreground">{resultado.iguais} já estavam certas</li>
+              </ul>
+              <Lista titulo={`Ver as ${resultado.paraSim.length} que passam para Sim`} compras={resultado.paraSim} />
+              <Lista titulo={`Ver as ${resultado.paraNao.length} que voltam para Não`} compras={resultado.paraNao} />
+              {resultado.naoEncontradas.length > 0 && (
+                <details className="rounded border px-3 py-2 text-sm">
+                  <summary className="cursor-pointer">
+                    {resultado.naoEncontradas.length} NF{resultado.naoEncontradas.length === 1 ? "" : "s"} da planilha sem compra nesta empresa
+                  </summary>
+                  <p className="mt-2 max-h-32 overflow-auto text-xs tabular-nums text-muted-foreground">{resultado.naoEncontradas.join(", ")}</p>
+                </details>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResultado(null)} disabled={aplicando}>Cancelar</Button>
+            <Button onClick={handleAplicar} disabled={aplicando || mudancas === 0}>
+              {aplicando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {mudancas === 0 ? "Nada a mudar" : `Aplicar ${mudancas} ${mudancas === 1 ? "mudança" : "mudanças"}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
