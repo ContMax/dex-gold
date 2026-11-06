@@ -112,6 +112,27 @@ não tem mais %. Busca por cliente e modo "Por cliente" (`src/client/ComprasPorC
 Resumo e PDF têm **Valor pago** no total de ouro e na prata/outros (`useValoresPeriodo`): a
 nota tem um valor só, então a mista com ouro conta inteira no ouro; por quilate não há valor.
 
+**Exceção (06/11/2026): exceljs + fflate — planilha da Aurora.** Quando a Dex vende o ouro à
+AURORA MINERALS, informa a origem numa planilha deles no SharePoint ("OPERAÇÕES - REC JOIAS
+VAREJO"). Em Compras (lista por data) há checkbox por linha e uma barra que age sobre as
+**selecionadas ou, sem seleção, a lista inteira**: Relatório PDF (`src/client/relatorioCompras.ts`)
+e DANFEs (.zip). **Copiar para a Aurora e Planilha .xlsx exigem seleção** (o que vai para a
+Aurora é escolhido linha a linha). `compra.enviado` = já informado à Aurora (filtro "Enviado"
+ao lado da situação). **Verificar enviadas** (`src/client/aurora/VerificarEnviadas.tsx`): a
+planilha da Aurora é uma só e cumulativa, então ele lê a planilha **baixada** (CSV ou .xlsx;
+o portal não acessa o SharePoint), pega as NFs da coluna NOTA FISCAL (COMPRA) e compara com
+**todas** as compras da empresa: NF na planilha = Sim, fora = Não. Mostra a prévia e só grava
+ao aplicar. Não há "marcar todas" em lote fora disso. **Só a Dex Gold vende para a Aurora:**
+Copiar, .xlsx e Verificar enviadas só aparecem com ela selecionada (`vendeParaAurora`, pelo
+CNPJ, em `linhas.ts`); a L'FEMME vê só Relatório PDF e DANFEs. Formato da Aurora em
+`src/client/aurora/linhas.ts`. ⚠ **A planilha da Aurora tem fórmula em I, J, L, O e P
+(PESO NF, VALOR UNITÁRIO, DOCUMENTAÇÃO, ACUMULADO, QTD): nunca colar por cima** — por isso a
+colagem é em três blocos (B–G, K, M). DESCRIÇÃO DA JOIA (H) e Nº CONTROLE EMBALAGEM (N) o
+portal ainda não tem; ideia: vir das Informações complementares da NF no Bling. Cancelada sai
+como "OPERAÇÃO CANCELADA" + NF (instrução 3 da Aurora). `exceljs` (no lugar do SheetJS) e
+`fflate` são carregados só no clique. `npm audit` acusa o `uuid` antigo dentro do exceljs
+(moderado, só v3/v5/v6 com `buf`; o exceljs não usa assim).
+
 **Exceção (29/09/2026): Edge Functions do Bling.** `supabase/functions/bling-autorizacao` e
 `bling-notas` vivem aqui porque só Dex Gold e L'Femme usam Bling — decisão do usuário. Um
 aplicativo **privado** por conta Bling; Client ID/Secret nos secrets `BLING_<chave>_CLIENT_ID` /
@@ -141,6 +162,9 @@ ou venda (saída) **sem clique**:
   canceladas) chamam `fn_bling_cancelar_nota`, que cancela a compra/venda da chave. O
   título é cancelado e a baixa automática sai; ela fica na lista como cancelada. Baixa à mão,
   conciliação ou leva recusam: fica `erro` em Integrações até o operador desfazer.
+  Compra já cancelada à mão fica registrada como "já estava cancelada aqui" (`9058`). A varredura
+  só volta 3 dias; para rever um período antigo, POST em `bling-sincronizar` com `{"de": "AAAA-MM-DD"}`.
+  **Compra cancelada não baixa DANFE** (06/11/2026): sem botão em Compras, e `bling-notas` recusa.
 - **Peso e teor da venda** (`9056`, 30/10/2026): o teor sai da descrição do item ("18k",
   "PRATA"); o peso da unidade do item (GR/KG), do "(7 GR)" da descrição ou, no item "1 UN",
   do `pesoLiquido` que o Bling copia do cadastro do produto para o `GET /nfe/{id}` (o escopo

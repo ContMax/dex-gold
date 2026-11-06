@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowDownUp, FileDown, Loader2, Search } from "lucide-react";
+import { ArrowDownUp, ClipboardCopy, FileArchive, FileDown, FileSpreadsheet, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
@@ -10,7 +10,7 @@ import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
 import { usePeriodo } from "@/hooks/usePeriodo";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
-import { brl, data as fmtData, documento, num } from "@/lib/format";
+import { brl, data as fmtData, documento, hoje, num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,6 +22,9 @@ import { ResumoTeores, TeorDialog, useTeoresPeriodo, useValoresPeriodo } from "@
 import { ComprasPorCliente } from "@/client/ComprasPorCliente";
 import { marcaDaEmpresa } from "@/client/marca";
 import { empresaDaMarca, rotuloEntidadeCompleto } from "@/lib/entidade";
+import { ColarNaAurora } from "@/client/aurora/ColarNaAurora";
+import { linhasAurora, temDanfe, vendeParaAurora } from "@/client/aurora/linhas";
+import { VerificarEnviadas } from "@/client/aurora/VerificarEnviadas";
 
 type Compra = Views<"vw_compra">;
 
@@ -30,6 +33,9 @@ const composicaoBr = (v: string | null) => v?.replace(/(\d)\.(\d)/g, "$1,$2") ??
 // Rascunho não entra na aba (05/11/2026): o foco são as confirmadas.
 const SITUACOES = { confirmada: "Confirmadas", cancelada: "Canceladas", todas: "Todas" } as const;
 type FiltroSituacao = keyof typeof SITUACOES;
+// "Enviado" = já informado à Aurora (06/11/2026).
+const ENVIADO = { todas: "Enviadas ou não", nao: "Não enviadas", sim: "Enviadas" } as const;
+type FiltroEnviado = keyof typeof ENVIADO;
 const VAZIO: Record<FiltroSituacao, string> = { confirmada: " confirmada", cancelada: " cancelada", todas: "" };
 
 // Busca sem acento e sem caixa; com dígitos, procura também no CPF.
@@ -45,6 +51,10 @@ export default function Compras() {
   const [busca, setBusca] = useState("");
   const [modo, setModo] = useState<"data" | "cliente">("data");
   const [recentesPrimeiro, setRecentesPrimeiro] = useState(true);
+  const [filtroEnviado, setFiltroEnviado] = useState<FiltroEnviado>("todas");
+  // Compras marcadas na lista por data. Trocar de empresa ou período começa do zero.
+  const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
+  useEffect(() => setSelecionadas(new Set()), [entidadeId, de, ate]);
   const compras = useQuery({
     queryKey: ["compras", entidadeId, de, ate],
     enabled: !!entidadeId,
@@ -89,6 +99,7 @@ export default function Compras() {
   const termoDigitos = digitos(busca);
   const linhas = (compras.data ?? [])
     .filter((c) => situacao === "todas" || c.situacao === situacao)
+    .filter((c) => filtroEnviado === "todas" || !!c.enviado === (filtroEnviado === "sim"))
     .filter((c) => !termo || normalizar(c.pessoa_nome).includes(termo) || (termoDigitos.length > 0 && digitos(c.cpf).includes(termoDigitos)));
   // A query vem da mais nova para a mais antiga; a outra ordem é só inverter.
   const ordenadas = recentesPrimeiro ? linhas : [...linhas].reverse();
@@ -97,6 +108,106 @@ export default function Compras() {
   const validas = linhas.filter((c) => situacao === "cancelada" || c.situacao !== "cancelada");
   const totalValor = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const totalPeso = validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0);
+
+  // Alvo das ações (relatório, Aurora, planilha, DANFEs, enviado): as marcadas
+  // que continuam na lista ou, sem marcação, a lista inteira — o relatório "geral".
+  const marcadas = linhas.filter((c) => selecionadas.has(c.id!));
+  const alvo = marcadas.length ? marcadas : linhas;
+  const alvoValidas = alvo.filter((c) => situacao === "cancelada" || c.situacao !== "cancelada");
+  const alvoValor = alvoValidas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
+  const alvoPeso = alvoValidas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0);
+  const todasMarcadas = linhas.length > 0 && marcadas.length === linhas.length;
+  const cabecalhoRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (cabecalhoRef.current) cabecalhoRef.current.indeterminate = marcadas.length > 0 && !todasMarcadas;
+  });
+  const handleMarcar = (id: string) =>
+    setSelecionadas((s) => {
+      const n = new Set(s);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+  const handleMarcarTodas = () => setSelecionadas(todasMarcadas ? new Set() : new Set(linhas.map((c) => c.id!)));
+
+  const entidadeAtual = entidades.find((e) => e.id === entidadeId);
+  const nomeEmpresa = entidadeAtual ? rotuloEntidadeCompleto(entidadeAtual) : "";
+  // Copiar, .xlsx e Verificar enviadas são da Aurora: só para quem vende a ela.
+  const aurora = vendeParaAurora(entidadeAtual?.documento);
+  const logoEmpresa = marcaDaEmpresa(empresaDaMarca(entidades, entidadeId ?? "")?.documento).logo;
+
+  const marcarEnviadas = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { error } = await supabase.from("compra").update({ enviado: true }).in("id", ids);
+      if (error) throw error;
+      return ids.length;
+    },
+    onSuccess: (n) => {
+      toast.success(n === 1 ? "1 compra marcada como enviada." : `${n} compras marcadas como enviadas.`);
+      queryClient.invalidateQueries({ queryKey: ["compras"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  // Depois de levar as selecionadas para a Aurora, oferece marcar como enviadas.
+  // Em lote, só por aqui (sempre selecionadas) ou pelo "Verificar enviadas".
+  const oferecerEnviado = (compras: Compra[]) => {
+    const ids = compras.filter((c) => !c.enviado && c.situacao !== "cancelada").map((c) => c.id!);
+    if (somenteLeitura || !ids.length) return;
+    toast(ids.length === 1 ? "Marcar esta compra como enviada à Aurora?" : `Marcar as ${ids.length} compras como enviadas à Aurora?`, {
+      duration: 15000,
+      action: { label: "Marcar enviadas", onClick: () => marcarEnviadas.mutate(ids) },
+    });
+  };
+
+  const [colarDe, setColarDe] = useState<Compra[] | null>(null);
+  const [acao, setAcao] = useState<"pdf" | "xlsx" | "zip" | null>(null);
+  const [progressoZip, setProgressoZip] = useState<[number, number] | null>(null);
+  const descricaoAlvo = `${de && ate ? `Período: ${fmtData(de)} a ${fmtData(ate)}` : "Todo o período"} · ${
+    marcadas.length ? `${marcadas.length} selecionada${marcadas.length === 1 ? "" : "s"}` : "todas da lista"
+  }`;
+
+  const handleRelatorioCompras = async () => {
+    setAcao("pdf");
+    try {
+      const { baixarRelatorioCompras } = await import("@/client/relatorioCompras");
+      await baixarRelatorioCompras({ compras: alvo, empresa: nomeEmpresa, logoEmpresa, descricao: descricaoAlvo, hoje: hoje() });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setAcao(null);
+    }
+  };
+  const handlePlanilha = async () => {
+    setAcao("xlsx");
+    try {
+      const { baixarPlanilhaAurora } = await import("@/client/aurora/planilhaAurora");
+      await baixarPlanilhaAurora({ linhas: linhasAurora(marcadas), empresa: nomeEmpresa, hoje: hoje() });
+      oferecerEnviado(marcadas);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setAcao(null);
+    }
+  };
+  const comDanfe = alvo.filter(temDanfe).length;
+  const handleDanfes = async () => {
+    setAcao("zip");
+    try {
+      const { baixarDanfesZip } = await import("@/client/aurora/danfesZip");
+      const { baixadas, falhas } = await baixarDanfesZip({
+        compras: alvo,
+        nome: `danfes-${hoje()}`,
+        onProgresso: (f, t) => setProgressoZip([f, t]),
+      });
+      const msg = `${baixadas} DANFE${baixadas === 1 ? "" : "s"} no zip`;
+      if (falhas.length) toast.warning(`${msg}; ${falhas.length} não ${falhas.length === 1 ? "veio" : "vieram"} do Bling (lista no LEIA-ME.txt).`);
+      else toast.success(`${msg}.`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setAcao(null);
+      setProgressoZip(null);
+    }
+  };
 
   // Relatório em PDF: o mesmo resumo por quilate da tela, sem as %. O PDF sempre
   // mostra datas; em "Todo o período", da primeira à última compra carregada.
@@ -147,6 +258,12 @@ export default function Compras() {
               {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
             </SelectContent>
           </Select>
+          <Select value={filtroEnviado} onValueChange={(v) => setFiltroEnviado(v as FiltroEnviado)}>
+            <SelectTrigger className="w-44" aria-label="Enviado à Aurora"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(Object.keys(ENVIADO) as FiltroEnviado[]).map((k) => <SelectItem key={k} value={k}>{ENVIADO[k]}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <Button variant="outline" onClick={handleRelatorio} disabled={gerando || !teores.data?.length || !valores.data || !relDe}>
             {gerando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Baixar relatório
@@ -178,6 +295,57 @@ export default function Compras() {
           </Button>
         )}
       </div>
+      {compras.isSuccess && linhas.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
+          <div className="mr-auto text-sm tabular-nums" aria-live="polite">
+            <b>{marcadas.length ? `Selecionadas (${marcadas.length})` : `Todas da lista (${linhas.length})`}</b>
+            <span className="text-muted-foreground"> · {brl(alvoValor)}{alvoPeso > 0 && <> · {num(alvoPeso, 1)} g</>}</span>
+            {marcadas.length > 0 && (
+              <button type="button" className="ml-2 text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={() => setSelecionadas(new Set())}>
+                limpar seleção
+              </button>
+            )}
+          </div>
+          <Button size="sm" variant="outline" onClick={handleRelatorioCompras} disabled={acao !== null}>
+            {acao === "pdf" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+            Relatório PDF
+          </Button>
+          {/* O que vai para a Aurora é sempre escolhido linha a linha. */}
+          {aurora && <>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setColarDe(marcadas)}
+            disabled={acao !== null || marcadas.length === 0}
+            title={marcadas.length === 0 ? "Selecione as compras que vão para a Aurora" : undefined}
+          >
+            <ClipboardCopy className="mr-2 h-4 w-4" />
+            Copiar para a Aurora
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handlePlanilha}
+            disabled={acao !== null || marcadas.length === 0}
+            title={marcadas.length === 0 ? "Selecione as compras que vão para a Aurora" : undefined}
+          >
+            {acao === "xlsx" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
+            Planilha .xlsx
+          </Button>
+          </>}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleDanfes}
+            disabled={acao !== null || comDanfe === 0}
+            title={comDanfe === 0 ? "Nenhuma compra com NF-e para baixar" : undefined}
+          >
+            {acao === "zip" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileArchive className="mr-2 h-4 w-4" />}
+            {progressoZip ? `DANFEs ${progressoZip[0]} de ${progressoZip[1]}` : "DANFEs (.zip)"}
+          </Button>
+          {aurora && !somenteLeitura && <VerificarEnviadas entidadeId={entidadeId} />}
+        </div>
+      )}
       <div className="rounded-md border bg-background">
         {modo === "cliente" ? (
           compras.isLoading ? (
@@ -195,6 +363,17 @@ export default function Compras() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10 pr-0">
+                <input
+                  ref={cabecalhoRef}
+                  type="checkbox"
+                  className="h-4 w-4 cursor-pointer align-middle accent-foreground"
+                  checked={todasMarcadas}
+                  onChange={handleMarcarTodas}
+                  disabled={linhas.length === 0}
+                  aria-label={todasMarcadas ? "Desmarcar todas" : "Marcar todas as compras da lista"}
+                />
+              </TableHead>
               <TableHead>Data</TableHead>
               <TableHead>Cliente</TableHead>
               <TableHead>Forma</TableHead>
@@ -208,16 +387,34 @@ export default function Compras() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {compras.isLoading && <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
+            {compras.isLoading && <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
             {!compras.isLoading && linhas.length === 0 && (
               <TableRow>
-                <TableCell colSpan={10} className="text-center text-muted-foreground">
+                <TableCell colSpan={11} className="text-center text-muted-foreground">
                   {termo ? `Nenhuma compra de “${busca.trim()}” ${frase}.` : `Nenhuma compra${VAZIO[situacao]} desta empresa ${frase}.`}
                 </TableCell>
               </TableRow>
             )}
             {ordenadas.map((c) => (
-              <TableRow key={c.id}>
+              <TableRow
+                key={c.id}
+                data-state={selecionadas.has(c.id!) ? "selected" : undefined}
+                className="cursor-pointer"
+                onClick={(e) => {
+                  // Botões da linha (teor, DANFE, enviado) fazem a coisa deles, não marcam.
+                  if ((e.target as HTMLElement).closest("button, a, input")) return;
+                  handleMarcar(c.id!);
+                }}
+              >
+                <TableCell className="w-10 pr-0">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 cursor-pointer align-middle accent-foreground"
+                    checked={selecionadas.has(c.id!)}
+                    onChange={() => handleMarcar(c.id!)}
+                    aria-label={`Selecionar compra de ${c.pessoa_nome ?? "cliente"} em ${fmtData(c.data)}`}
+                  />
+                </TableCell>
                 <TableCell>{fmtData(c.data)}</TableCell>
                 <TableCell>
                   <div>{c.pessoa_nome}</div>
@@ -245,7 +442,8 @@ export default function Compras() {
                 <TableCell className="font-mono text-xs">
                   <div className="flex items-center gap-1">
                     {c.nf_entrada ?? "—"}
-                    {c.nf_entrada_chave && (
+                    {/* Nota cancelada não tem DANFE para baixar. */}
+                    {c.nf_entrada_chave && c.situacao !== "cancelada" && (
                       <Button
                         type="button"
                         variant="ghost"
@@ -287,6 +485,12 @@ export default function Compras() {
         </Table>
         )}
       </div>
+      <ColarNaAurora
+        linhas={linhasAurora(colarDe ?? [])}
+        aberto={colarDe !== null}
+        onOpenChange={(aberto) => !aberto && setColarDe(null)}
+        onCopiouTudo={() => colarDe && oferecerEnviado(colarDe)}
+      />
       <TeorDialog compra={teorDe} onOpenChange={(aberto) => !aberto && setTeorDe(null)} />
     </div>
   );

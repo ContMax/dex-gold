@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
-import { lerOfx, type OfxDescartada } from "@/lib/ofx";
+import { contaConfere, lerOfx, type OfxDescartada } from "@/lib/ofx";
 import { useEntidade } from "@/hooks/useEntidade";
 import { usePeriodo } from "@/hooks/usePeriodo";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
@@ -94,6 +94,12 @@ export default function Conciliacao() {
   const importar = useMutation({
     mutationFn: async (arquivo: File) => {
       const ofx = await lerOfx(arquivo);
+      // Arquivo de outra conta não entra: recusa antes de gravar qualquer linha.
+      const conta = contas.data?.find((c) => c.id === contaId);
+      if (conta && !contaConfere(conta.numero, ofx.conta)) {
+        const banco = ofx.conta.banco ? ` (banco ${ofx.conta.banco})` : "";
+        throw new Error(`Este arquivo é da conta ${ofx.conta.numero}${banco}; a conta escolhida é ${conta.nome}. Escolha a conta certa no seletor e importe de novo.`);
+      }
       if (ofx.transacoes.length === 0) {
         throw new Error(ofx.descartadas.length
           ? `Nenhuma transação legível: ${ofx.descartadas.length} linha(s) ignorada(s) (${resumoDescartadas(ofx.descartadas)}).`

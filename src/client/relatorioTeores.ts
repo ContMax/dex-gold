@@ -2,8 +2,7 @@
 // (fn_teores_periodo, só compras confirmadas desde a 9057), sem porcentagens. O
 // período sai sempre em datas. jsPDF entra por import() dinâmico, só no clique.
 
-import { format } from "date-fns";
-import { marca } from "@/client/marca";
+import { cabecalho, MARGEM, nomeDeArquivo, rodape } from "@/client/pdf";
 import type { LinhaTeor, ValoresPeriodo } from "@/client/TeorCompra";
 import { brl, data as fmtData, num } from "@/lib/format";
 
@@ -16,58 +15,16 @@ type Opcoes = {
   ate: string;
 };
 
-type Imagem = { url: string; largura: number; altura: number };
-
-// jsPDF não lê SVG nem WebP: passa pelo canvas e sai PNG. Logo que não carrega
-// não impede o relatório.
-function carregarImagem(src: string): Promise<Imagem | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext("2d");
-      if (!ctx || !canvas.width) return resolve(null);
-      ctx.drawImage(img, 0, 0);
-      resolve({ url: canvas.toDataURL("image/png"), largura: canvas.width, altura: canvas.height });
-    };
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
-
-const arquivo = (texto: string) =>
-  texto.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
-
 export async function baixarRelatorioTeores({ linhas, valores, empresa, logoEmpresa, de, ate }: Opcoes) {
-  const [{ jsPDF }, { autoTable }, logoPlataforma, logoCliente] = await Promise.all([
-    import("jspdf"),
-    import("jspdf-autotable"),
-    carregarImagem(marca.logoPlataforma),
-    carregarImagem(logoEmpresa),
-  ]);
+  const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
 
   const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const largura = doc.internal.pageSize.getWidth();
-  const margem = 16;
-
-  // Cabeçalho: Administra360 à esquerda, a empresa à direita, 12 mm de altura.
-  const ALTURA_LOGO = 12;
-  const desenhar = (img: Imagem | null, direita: boolean) => {
-    if (!img) return;
-    const w = Math.min((img.largura / img.altura) * ALTURA_LOGO, 50);
-    const h = (img.altura / img.largura) * w;
-    doc.addImage(img.url, "PNG", direita ? largura - margem - w : margem, 12 + (ALTURA_LOGO - h) / 2, w, h);
-  };
-  desenhar(logoPlataforma, false);
-  desenhar(logoCliente, true);
-
-  doc.setFont("helvetica", "bold").setFontSize(15).setTextColor(30);
-  doc.text("Relatório de compras por quilate", margem, 36);
-  doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(90);
-  doc.text(empresa, margem, 43);
-  doc.text(`Período: ${fmtData(de)} a ${fmtData(ate)}`, margem, 49);
+  const margem = MARGEM;
+  const inicio = await cabecalho(doc, {
+    logoEmpresa,
+    titulo: "Relatório de compras por quilate",
+    linhas: [empresa, `Período: ${fmtData(de)} a ${fmtData(ate)}`],
+  });
 
   const ouro = linhas.filter((l) => l.metal === "ouro");
   const naoOuro = linhas.filter((l) => l.teor_id != null && l.metal !== "ouro");
@@ -88,7 +45,7 @@ export async function baixarRelatorioTeores({ linhas, valores, empresa, logoEmpr
   if (semTeor) corpo.push(["Sem teor (não informado)", g(semTeor.gramas_brutas, 1), "—", String(semTeor.compras), "—"]);
 
   autoTable(doc, {
-    startY: 56,
+    startY: inicio,
     margin: { left: margem, right: margem },
     head: [["Quilate", "Bruto", "Ouro puro", "Compras", "Valor pago"]],
     body: corpo,
@@ -113,16 +70,7 @@ export async function baixarRelatorioTeores({ linhas, valores, empresa, logoEmpr
     },
   });
 
-  // Rodapé em todas as páginas.
-  const gerado = `Gerado em ${format(new Date(), "dd/MM/yyyy 'às' HH:mm")} · ${marca.plataforma}`;
-  const paginas = doc.getNumberOfPages();
-  const altura = doc.internal.pageSize.getHeight();
-  for (let p = 1; p <= paginas; p++) {
-    doc.setPage(p);
-    doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(130);
-    doc.text(gerado, margem, altura - 10);
-    doc.text(`página ${p} de ${paginas}`, largura - margem, altura - 10, { align: "right" });
-  }
+  rodape(doc);
 
-  doc.save(`relatorio-quilates-${arquivo(empresa)}-${de}_${ate}.pdf`);
+  doc.save(`relatorio-quilates-${nomeDeArquivo(empresa)}-${de}_${ate}.pdf`);
 }

@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
 
 async function danfe(db: ReturnType<typeof supabaseAdmin>, usuario: { id: string; papel: Papel }, compraId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(compraId)) return erro("Informe a compra.");
-  const { data: compra, error } = await db.from("compra").select("entidade_id, data, nf_entrada_chave").eq("id", compraId).maybeSingle();
+  const { data: compra, error } = await db.from("compra").select("entidade_id, data, nf_entrada_chave, situacao").eq("id", compraId).maybeSingle();
   if (error) return erro(error.message, 502);
   if (!compra) return erro("Compra não encontrada.", 404);
 
@@ -114,6 +114,8 @@ async function danfe(db: ReturnType<typeof supabaseAdmin>, usuario: { id: string
     if (ea) return erro(ea.message, 502);
     if (!alcance) return erro("Compra não encontrada.", 404);
   }
+  // Nota cancelada não tem DANFE válida: a tela nem mostra o botão, e aqui recusa (06/11/2026).
+  if (compra.situacao === "cancelada") return erro("Compra cancelada: a DANFE não fica disponível.", 409);
   const chave = compra.nf_entrada_chave as string | null;
   if (!chave) return erro("Compra sem chave de NF-e.");
 

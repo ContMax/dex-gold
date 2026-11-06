@@ -103,6 +103,10 @@ passa por `fn_bling_cancelar_nota`. A função cancela a compra ou a venda da ch
 motivo "NF n cancelada no Bling", e grava `cancelada` em `integracao.bling_nota`. Se o banco
 recusar, grava `erro` com o motivo, e a varredura tenta de novo. A compra ou venda continua na
 lista, marcada como cancelada, e sai dos totais, do saldo e do DRE.
+Desde a `9058` (06/11/2026), se a compra ou venda da chave já estava cancelada (à mão, antes da
+`9055`), o registro fica `cancelada` com "já estava cancelada aqui", ligado a ela, sem tocar no
+motivo gravado. Compra cancelada não oferece o PDF da DANFE: a tela esconde o botão e a ação
+`danfe` de `bling-notas` recusa com 409.
 
 **Painel por período (`9033`).** `fn_painel_periodo(entidade, de, ate)` devolve numa chamada o
 Painel inteiro do período escolhido (nulos = tudo): compras e vendas com data no período;
