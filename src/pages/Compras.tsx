@@ -245,7 +245,8 @@ export default function Compras() {
                 <TableCell className="font-mono text-xs">
                   <div className="flex items-center gap-1">
                     {c.nf_entrada ?? "—"}
-                    {c.nf_entrada_chave && (
+                    {/* Nota cancelada não tem DANFE para baixar. */}
+                    {c.nf_entrada_chave && c.situacao !== "cancelada" && (
                       <Button
                         type="button"
                         variant="ghost"

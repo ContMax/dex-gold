@@ -141,6 +141,9 @@ ou venda (saída) **sem clique**:
   canceladas) chamam `fn_bling_cancelar_nota`, que cancela a compra/venda da chave. O
   título é cancelado e a baixa automática sai; ela fica na lista como cancelada. Baixa à mão,
   conciliação ou leva recusam: fica `erro` em Integrações até o operador desfazer.
+  Compra já cancelada à mão fica registrada como "já estava cancelada aqui" (`9058`). A varredura
+  só volta 3 dias; para rever um período antigo, POST em `bling-sincronizar` com `{"de": "AAAA-MM-DD"}`.
+  **Compra cancelada não baixa DANFE** (06/11/2026): sem botão em Compras, e `bling-notas` recusa.
 - **Peso e teor da venda** (`9056`, 30/10/2026): o teor sai da descrição do item ("18k",
   "PRATA"); o peso da unidade do item (GR/KG), do "(7 GR)" da descrição ou, no item "1 UN",
   do `pesoLiquido` que o Bling copia do cadastro do produto para o `GET /nfe/{id}` (o escopo
