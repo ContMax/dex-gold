@@ -15,8 +15,9 @@ export type Dias = (typeof JANELAS)[number];
 export type Periodo =
   | { tipo: "mes"; mes: string }
   | { tipo: "dias"; dias: Dias }
-  | { tipo: "intervalo"; de: string; ate: string }
-  | { tipo: "tudo" };
+  | { tipo: "intervalo"; de: string; ate: string };
+// Sem "Todo o período" desde 06/11/2026: com o histórico do Bling, a tela sem corte
+// de data puxava tudo de uma vez. Quem precisa de mais, escolhe as datas.
 
 // `frase` completa uma oração: "Nenhuma compra {frase}." → "nos últimos 30 dias".
 export type Intervalo = { de: string | null; ate: string | null; rotulo: string; frase: string };
@@ -24,12 +25,12 @@ export type Intervalo = { de: string | null; ate: string | null; rotulo: string;
 const KEY = "dexgold.periodo";
 const mesAtual = (): Periodo => ({ tipo: "mes", mes: format(new Date(), "yyyy-MM") });
 
-/** "mes:2026-09" · "dias:30" · "intervalo:2026-10-12:2026-10-18" · "tudo" — o valor do Select. */
+/** "mes:2026-09" · "dias:30" · "intervalo:2026-10-12:2026-10-18" — o valor do Select. */
 export const serializar = (p: Periodo) =>
-  p.tipo === "mes" ? `mes:${p.mes}` : p.tipo === "dias" ? `dias:${p.dias}` : p.tipo === "intervalo" ? `intervalo:${p.de}:${p.ate}` : "tudo";
+  p.tipo === "mes" ? `mes:${p.mes}` : p.tipo === "dias" ? `dias:${p.dias}` : `intervalo:${p.de}:${p.ate}`;
 
 export function desserializar(v: string | null): Periodo | null {
-  if (v === "tudo") return { tipo: "tudo" };
+  // "tudo" guardado na aba antes da mudança cai no padrão (null).
   const mes = v?.match(/^mes:(\d{4}-\d{2})$/);
   if (mes) return { tipo: "mes", mes: mes[1] };
   const dias = Number(v?.match(/^dias:(\d+)$/)?.[1]);
@@ -50,10 +51,9 @@ export const rotuloMes = (mes: string) => {
 export const rotuloIntervalo = (de: string, ate: string) =>
   de === ate ? fmtData(de) : `${de.slice(0, 4) === ate.slice(0, 4) ? format(parseISO(de), "dd/MM") : fmtData(de)} a ${fmtData(ate)}`;
 
-/** Datas inclusivas (aaaa-mm-dd). "Tudo" não corta: de e ate nulos. */
+/** Datas inclusivas (aaaa-mm-dd). */
 export function intervalo(p: Periodo): Intervalo {
   const iso = (d: Date) => format(d, "yyyy-MM-dd");
-  if (p.tipo === "tudo") return { de: null, ate: null, rotulo: "Todo o período", frase: "em todo o período" };
   if (p.tipo === "dias") {
     const hoje = new Date();
     return { de: iso(subDays(hoje, p.dias - 1)), ate: iso(hoje), rotulo: `Últimos ${p.dias} dias`, frase: `nos últimos ${p.dias} dias` };

@@ -55,6 +55,8 @@ export function situacaoCompra(n: NotaLida, entidade: EntidadeNota | undefined, 
   if (outra) return outra;
   if (!n.destDocumento || ![11, 14].includes(n.destDocumento.length)) return { pronta: false, rotulo: "Destinatário sem CPF ou CNPJ" };
   if (!n.destNome) return { pronta: false, rotulo: "Sem nome do cliente" };
+  if (n.finalidade === "4") return { pronta: false, rotulo: "Não é compra", detalhe: "Nota de devolução." };
+  if (ehOutraOperacao(n, /^[12]9/)) return outraOperacao(n, "compra");
   if (!n.valor || n.valor <= 0) return { pronta: false, rotulo: "Sem valor" };
   if (!n.dataEmissao) return { pronta: false, rotulo: "Sem data de emissão" };
   return { pronta: true, rotulo: "Pronta" };
@@ -96,6 +98,13 @@ export function pesoDaDescricao(descricao: string): number | null {
 }
 export type Mapeada = { itens: ItemVenda[]; total: number; aPrazo: boolean; vencimento: string | null; avisos: string[] };
 export type CondicaoVenda = { forma: FormaRecebimentoNota; aPrazo: boolean; vencimento: string | null };
+
+// CFOP 5.9xx/6.9xx (saída) e 1.9xx/2.9xx (entrada) são "outras operações": remessa e
+// retorno em consignação, conserto, demonstração, industrialização. Não são venda nem
+// compra: a venda da consignada vem depois, em nota própria (5.102 "remet. antes em consig.").
+const ehOutraOperacao = (n: NotaLida, prefixo: RegExp) => n.cfops.length > 0 && n.cfops.every((c) => prefixo.test(c));
+const outraOperacao = (n: NotaLida, tipo: string): Situacao =>
+  ({ pronta: false, rotulo: `Não é ${tipo}`, detalhe: `${n.natOp ?? "Outra operação"} (CFOP ${n.cfops.join(", ")}).` });
 
 const FINALIDADE: Record<string, string> = { "2": "complementar", "3": "de ajuste", "4": "de devolução", "5": "de crédito", "6": "de débito" };
 const arred2 = (n: number) => Math.round(n * 100) / 100;
@@ -155,6 +164,7 @@ export function situacaoVenda(n: NotaLida, m: Mapeada, c: Pick<CondicaoVenda, "a
     return { pronta: false, rotulo: "Não é venda", detalhe: "Nota complementar só de imposto: sem valor de produto." };
   }
   if (n.finalidade && n.finalidade !== "1" && n.finalidade !== "2") return { pronta: false, rotulo: "Não é venda", detalhe: `Nota ${FINALIDADE[n.finalidade] ?? `de finalidade ${n.finalidade}`}.` };
+  if (ehOutraOperacao(n, /^[56]9/)) return outraOperacao(n, "venda");
   if (!m.itens.length) return { pronta: false, rotulo: "Sem itens" };
   if (!n.valor || n.valor <= 0) return { pronta: false, rotulo: "Sem valor" };
   if (!n.dataEmissao) return { pronta: false, rotulo: "Sem data de emissão" };

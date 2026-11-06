@@ -164,6 +164,14 @@ ou venda (saída) **sem clique**:
   conciliação ou leva recusam: fica `erro` em Integrações até o operador desfazer.
   Compra já cancelada à mão fica registrada como "já estava cancelada aqui" (`9058`). A varredura
   só volta 3 dias; para rever um período antigo, POST em `bling-sincronizar` com `{"de": "AAAA-MM-DD"}`.
+- **Carga histórica (06/11/2026):** `bling-sincronizar` aceita `{entidade_id, de, ate, modo}`.
+  `modo: "simular"` é o levantamento (Bling × portal por mês, faltantes e divergências) e **não
+  grava nada**. `modo: "historico"` importa/cancela só as notas do período, 60 por chamada
+  (`restantes` diz quanto falta), sem a fila de refazer, sem completar vendas e sem avançar
+  `ultima_varredura_em`. Chamada pelo banco: `net.http_post` com a URL e o `x-cron-secret` do
+  Vault (como `fn_bling_disparar_varredura`), resposta em `net._http_response`. Alertas de compras
+  antigas (< 01/08/2026, a `data_inicial` das contas) são marcados como tratados com
+  "Importação histórica do Bling". Vendas a prazo antigas ficam em aberto até os OFX históricos.
   **Compra cancelada não baixa DANFE** (06/11/2026): sem botão em Compras, e `bling-notas` recusa.
 - **Peso e teor da venda** (`9056`, 30/10/2026): o teor sai da descrição do item ("18k",
   "PRATA"); o peso da unidade do item (GR/KG), do "(7 GR)" da descrição ou, no item "1 UN",
