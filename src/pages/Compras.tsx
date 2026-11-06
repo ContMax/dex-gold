@@ -23,7 +23,7 @@ import { ComprasPorCliente } from "@/client/ComprasPorCliente";
 import { marcaDaEmpresa } from "@/client/marca";
 import { empresaDaMarca, rotuloEntidadeCompleto } from "@/lib/entidade";
 import { ColarNaAurora } from "@/client/aurora/ColarNaAurora";
-import { linhasAurora, temDanfe } from "@/client/aurora/linhas";
+import { linhasAurora, temDanfe, vendeParaAurora } from "@/client/aurora/linhas";
 import { VerificarEnviadas } from "@/client/aurora/VerificarEnviadas";
 
 type Compra = Views<"vw_compra">;
@@ -131,6 +131,8 @@ export default function Compras() {
 
   const entidadeAtual = entidades.find((e) => e.id === entidadeId);
   const nomeEmpresa = entidadeAtual ? rotuloEntidadeCompleto(entidadeAtual) : "";
+  // Copiar, .xlsx e Verificar enviadas são da Aurora: só para quem vende a ela.
+  const aurora = vendeParaAurora(entidadeAtual?.documento);
   const logoEmpresa = marcaDaEmpresa(empresaDaMarca(entidades, entidadeId ?? "")?.documento).logo;
 
   const marcarEnviadas = useMutation({
@@ -309,6 +311,7 @@ export default function Compras() {
             Relatório PDF
           </Button>
           {/* O que vai para a Aurora é sempre escolhido linha a linha. */}
+          {aurora && <>
           <Button
             size="sm"
             variant="outline"
@@ -329,6 +332,7 @@ export default function Compras() {
             {acao === "xlsx" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
             Planilha .xlsx
           </Button>
+          </>}
           <Button
             size="sm"
             variant="outline"
@@ -339,7 +343,7 @@ export default function Compras() {
             {acao === "zip" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileArchive className="mr-2 h-4 w-4" />}
             {progressoZip ? `DANFEs ${progressoZip[0]} de ${progressoZip[1]}` : "DANFEs (.zip)"}
           </Button>
-          {!somenteLeitura && <VerificarEnviadas entidadeId={entidadeId} />}
+          {aurora && !somenteLeitura && <VerificarEnviadas entidadeId={entidadeId} />}
         </div>
       )}
       <div className="rounded-md border bg-background">

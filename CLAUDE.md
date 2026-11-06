@@ -122,7 +122,9 @@ ao lado da situação). **Verificar enviadas** (`src/client/aurora/VerificarEnvi
 planilha da Aurora é uma só e cumulativa, então ele lê a planilha **baixada** (CSV ou .xlsx;
 o portal não acessa o SharePoint), pega as NFs da coluna NOTA FISCAL (COMPRA) e compara com
 **todas** as compras da empresa: NF na planilha = Sim, fora = Não. Mostra a prévia e só grava
-ao aplicar. Não há "marcar todas" em lote fora disso. Formato da Aurora em
+ao aplicar. Não há "marcar todas" em lote fora disso. **Só a Dex Gold vende para a Aurora:**
+Copiar, .xlsx e Verificar enviadas só aparecem com ela selecionada (`vendeParaAurora`, pelo
+CNPJ, em `linhas.ts`); a L'FEMME vê só Relatório PDF e DANFEs. Formato da Aurora em
 `src/client/aurora/linhas.ts`. ⚠ **A planilha da Aurora tem fórmula em I, J, L, O e P
 (PESO NF, VALOR UNITÁRIO, DOCUMENTAÇÃO, ACUMULADO, QTD): nunca colar por cima** — por isso a
 colagem é em três blocos (B–G, K, M). DESCRIÇÃO DA JOIA (H) e Nº CONTROLE EMBALAGEM (N) o
