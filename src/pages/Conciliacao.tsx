@@ -180,7 +180,11 @@ export default function Conciliacao() {
               <b className="tabular-nums">{fora.length}</b> {fora.length === 1 ? "linha pendente fica" : "linhas pendentes ficam"} fora do período
               {" "}({fmtData(foraDatas[0])} a {fmtData(foraDatas[foraDatas.length - 1])}).
             </span>
-            <Button size="sm" variant="outline" className="h-7 border-amber-300 bg-white" onClick={() => setPeriodo({ tipo: "tudo" })}>Ver todo o período</Button>
+            <Button size="sm" variant="outline" className="h-7 border-amber-300 bg-white" onClick={() => setPeriodo({
+              tipo: "intervalo",
+              de: de && de < foraDatas[0] ? de : foraDatas[0],
+              ate: ate && ate > foraDatas[foraDatas.length - 1] ? ate : foraDatas[foraDatas.length - 1],
+            })}>Incluir essas datas</Button>
           </div>
         )}
       </div>

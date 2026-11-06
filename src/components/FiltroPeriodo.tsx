@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-// Um Select só: datas livres, janelas de 7/30/60/90 dias, "Tudo" e mês a mês (os 3 últimos).
+// Um Select só: datas livres, janelas de 7/30/60/90 dias e mês a mês (os 3 últimos).
 // Abaixo, as datas exatas — para não haver dúvida do que está e do que não está na tela.
 
 const MESES = 3;
@@ -48,7 +48,6 @@ export function FiltroPeriodo() {
           <SelectGroup>
             <Grupo>Janela</Grupo>
             {JANELAS.map((d) => <SelectItem key={d} value={`dias:${d}`}>Últimos {d} dias</SelectItem>)}
-            <SelectItem value="tudo">Todo o período</SelectItem>
           </SelectGroup>
           <SelectGroup>
             <Grupo>Mês</Grupo>
