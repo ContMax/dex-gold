@@ -491,6 +491,7 @@ export type Database = {
           ativa: boolean
           codigo: string
           created_at: string
+          escopo: string
           id: string
           natureza: Database["public"]["Enums"]["natureza_lancamento"]
           nome: string
@@ -501,6 +502,7 @@ export type Database = {
           ativa?: boolean
           codigo: string
           created_at?: string
+          escopo?: string
           id?: string
           natureza: Database["public"]["Enums"]["natureza_lancamento"]
           nome: string
@@ -511,6 +513,7 @@ export type Database = {
           ativa?: boolean
           codigo?: string
           created_at?: string
+          escopo?: string
           id?: string
           natureza?: Database["public"]["Enums"]["natureza_lancamento"]
           nome?: string
@@ -524,6 +527,82 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "categoria"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      categoria_regra: {
+        Row: {
+          ativa: boolean
+          categoria_id: string
+          created_at: string
+          criado_por: string | null
+          entidade_id: string | null
+          id: string
+          padrao: string
+          prioridade: number
+        }
+        Insert: {
+          ativa?: boolean
+          categoria_id: string
+          created_at?: string
+          criado_por?: string | null
+          entidade_id?: string | null
+          id?: string
+          padrao: string
+          prioridade?: number
+        }
+        Update: {
+          ativa?: boolean
+          categoria_id?: string
+          created_at?: string
+          criado_por?: string | null
+          entidade_id?: string | null
+          id?: string
+          padrao?: string
+          prioridade?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categoria_regra_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "categoria"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "categoria_regra_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "categoria_regra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "categoria_regra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "categoria_regra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "categoria_regra_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
         ]
       }
@@ -1915,9 +1994,11 @@ export type Database = {
           entidade_id: string
           fornecedor_id: string | null
           id: string
+          modelo_id: string | null
           natureza: Database["public"]["Enums"]["natureza_lancamento"]
           parcela: number
           parcela_total: number
+          pelo_extrato: boolean
           pessoa_id: string | null
           transferencia_par_id: string | null
           updated_at: string
@@ -1946,9 +2027,11 @@ export type Database = {
           entidade_id: string
           fornecedor_id?: string | null
           id?: string
+          modelo_id?: string | null
           natureza: Database["public"]["Enums"]["natureza_lancamento"]
           parcela?: number
           parcela_total?: number
+          pelo_extrato?: boolean
           pessoa_id?: string | null
           transferencia_par_id?: string | null
           updated_at?: string
@@ -1977,9 +2060,11 @@ export type Database = {
           entidade_id?: string
           fornecedor_id?: string | null
           id?: string
+          modelo_id?: string | null
           natureza?: Database["public"]["Enums"]["natureza_lancamento"]
           parcela?: number
           parcela_total?: number
+          pelo_extrato?: boolean
           pessoa_id?: string | null
           transferencia_par_id?: string | null
           updated_at?: string
@@ -2144,6 +2229,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "lancamento_modelo_id_fkey"
+            columns: ["modelo_id"]
+            isOneToOne: false
+            referencedRelation: "lancamento_modelo"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "lancamento_pessoa_id_fkey"
             columns: ["pessoa_id"]
             isOneToOne: false
@@ -2191,6 +2283,125 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "venda"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      lancamento_modelo: {
+        Row: {
+          ativo: boolean
+          categoria_id: string
+          conta_id: string | null
+          created_at: string
+          criado_por: string | null
+          descricao: string
+          dia: number
+          entidade_id: string
+          id: string
+          padrao: string | null
+          updated_at: string
+          valor_previsto: number
+          valor_variavel: boolean
+        }
+        Insert: {
+          ativo?: boolean
+          categoria_id: string
+          conta_id?: string | null
+          created_at?: string
+          criado_por?: string | null
+          descricao: string
+          dia: number
+          entidade_id: string
+          id?: string
+          padrao?: string | null
+          updated_at?: string
+          valor_previsto: number
+          valor_variavel?: boolean
+        }
+        Update: {
+          ativo?: boolean
+          categoria_id?: string
+          conta_id?: string | null
+          created_at?: string
+          criado_por?: string | null
+          descricao?: string
+          dia?: number
+          entidade_id?: string
+          id?: string
+          padrao?: string | null
+          updated_at?: string
+          valor_previsto?: number
+          valor_variavel?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lancamento_modelo_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "categoria"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_modelo_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "conta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_modelo_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_saldo_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "lancamento_modelo_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_conta_id"]
+          },
+          {
+            foreignKeyName: "lancamento_modelo_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_conta_id"]
+          },
+          {
+            foreignKeyName: "lancamento_modelo_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_modelo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamento_modelo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_modelo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "lancamento_modelo_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
           },
         ]
       }
@@ -4154,6 +4365,23 @@ export type Database = {
         Args: { p_motivo: string; p_transferencia: string }
         Returns: undefined
       }
+      fn_categorizar_extrato: {
+        Args: { p_conta: string }
+        Returns: {
+          categoria_id: string
+          data: string
+          extrato_item_id: string
+          fixa_descricao: string
+          fixa_id: string
+          natureza: Database["public"]["Enums"]["natureza_lancamento"]
+          sugestao_confianca: string
+          sugestao_ids: string[]
+          sugestao_texto: string
+          sugestao_tipo: string
+          texto: string
+          valor: number
+        }[]
+      }
       fn_conciliar_automatico: {
         Args: { p_conta: string; p_tolerancia_dias?: number }
         Returns: number
@@ -4194,6 +4422,10 @@ export type Database = {
         Args: { p_competencia?: string; p_modelo?: string }
         Returns: number
       }
+      fn_gerar_lancamentos_fixos: {
+        Args: { p_competencia?: string; p_modelo?: string }
+        Returns: number
+      }
       fn_hoje_brasilia: { Args: never; Returns: string }
       fn_importar_compra_nfe: {
         Args: { p_compra: Json; p_entidade: string; p_vendedor: Json }
@@ -4220,6 +4452,7 @@ export type Database = {
           nf_de: number
         }[]
       }
+      fn_lancar_pelo_extrato: { Args: { p_itens: Json }; Returns: number }
       fn_nome_usuario: { Args: { p_id: string }; Returns: string }
       fn_painel_diario: {
         Args: { p_ate?: string; p_de?: string; p_entidade: string }
@@ -4279,6 +4512,10 @@ export type Database = {
           papel: Database["public"]["Enums"]["papel_usuario"]
         }[]
       }
+      fn_pf_resumo: {
+        Args: { p_ate: string; p_de: string; p_entidade: string }
+        Returns: Json
+      }
       fn_pode_executar: { Args: never; Returns: boolean }
       fn_pode_ler: { Args: never; Returns: boolean }
       fn_pode_ver_demanda: { Args: { p_demanda: string }; Returns: boolean }
@@ -4302,6 +4539,14 @@ export type Database = {
         }[]
       }
       fn_promover_admins_iniciais: { Args: never; Returns: number }
+      fn_regra_categoria: {
+        Args: {
+          p_entidade: string
+          p_natureza: Database["public"]["Enums"]["natureza_lancamento"]
+          p_texto: string
+        }
+        Returns: string
+      }
       fn_rotulo_situacao_demanda: { Args: { p: string }; Returns: string }
       fn_sugestoes_extrato: {
         Args: { p_conta: string }

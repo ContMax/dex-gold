@@ -375,6 +375,34 @@ responsável por id, a visibilidade garantida pelo banco e uma linha do tempo.
 - No front: `Notificacoes.tsx` (sino, consulta a cada 60 s) abre `/demandas?abrir=<id>`.
   A caixinha `CheckConcluir` (lista e Fixas; o quadro saiu em 29/10/2026) conclui com um clique e oferece Desfazer.
 
+## Pessoa física: gastos por categoria (`9059`–`9061`, 11/11/2026)
+
+A PF (Gabriel, Laura) não usa aging nem saldo de banco: o extrato é importado à mão,
+então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e com o quê**.
+
+- **Modelo:** toda linha do extrato da PF vira lançamento + baixa + conciliação
+  (`fn_lancar_pelo_extrato`). A categoria mora no lançamento, como em todo o resto: não há
+  categoria paralela no `extrato_item`. `lancamento.pelo_extrato` (`9060`) separa o gasto
+  realizado (veio do extrato) da conta a pagar (fixa ou lançada à mão).
+- **Categorias:** `categoria.escopo` (`pj` | `pf` | `ambos`). PF: `6.x` entradas por origem
+  (Retirada Dex Gold, Retirada L'FEMME, Outras) e `7.x` gastos (Igreja e doações, Moradia,
+  Alimentação, Carro, Saúde, Funcionários da casa, Laura, Cartão de crédito, Outros,
+  **Não identificado** `7.99`). Transferência entre contas próprias (`3.3`/`3.4`, `ambos`) fica
+  fora do entrou/saiu.
+- **Regras:** `categoria_regra` (trecho do extrato, sem acento e maiúsculo → categoria). Só
+  sugerem; o operador confere em Gastos → A classificar e pode criar regra ("Sempre assim").
+  O próprio nome da PF vira transferência entre contas; o nome da Laura, a categoria Laura.
+- **Contas fixas:** `lancamento_modelo` no desenho da `demanda_modelo`. Gera o título do mês
+  corrente e do seguinte (pg_cron `lancamentos-fixos`, 06:10 de Brasília, e ao criar/reativar),
+  idempotente por `unique (modelo_id, competencia)`. Com `valor_variavel`, a baixa pelo extrato
+  ajusta o valor do título ao que foi pago. Desativar cancela os títulos futuros sem baixa.
+- **Leitura:** `fn_pf_resumo` e `fn_categorizar_extrato` são *security invoker* (o RLS filtra) e
+  guardam com `pode_consultar()`. ⚠ `fn_pode_ler()` **não** serve em função invoker: ela só é
+  executável dentro de *security definer* — foi o erro corrigido pela `9061`.
+- **Tela:** com entidade PF, `/lancamentos` vira **Gastos** (`src/client/pf/`) e o painel PF
+  mostra entrou/saiu, "para onde foi o dinheiro" e as contas do mês, com o aviso "extrato até"
+  por conta (independe do filtro de período).
+
 ## Próximos passos
 
 1. Trocar os placeholders e calibrar os parâmetros com o histórico.

@@ -21,6 +21,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 import { LancamentoDialog } from "@/components/LancamentoDialog";
 import { Textarea } from "@/components/ui/textarea";
+import { FiltroPeriodo } from "@/components/FiltroPeriodo";
+import { usePeriodo } from "@/hooks/usePeriodo";
+import { GastosPessoaFisica } from "@/client/pf/GastosPessoaFisica";
+import { categoriasDoEscopo } from "@/client/pf/dados";
 
 type Lanc = Views<"vw_lancamento">;
 type Natureza = "pagar" | "receber";
@@ -43,8 +47,17 @@ const FAIXAS: { key: string; label: string; de: (h: Date) => string | null; ate:
   { key: "vencido_90_mais", label: "+90", de: () => null, ate: (h) => format(subDays(h, 91), "yyyy-MM-dd") },
 ];
 
+// A pessoa física não tem aging nem "a pagar / a receber": vê para onde foi o
+// dinheiro (Gastos, 9059). A empresa continua com a tela de títulos.
 export default function Lancamentos() {
+  const { entidades, entidadeId } = useEntidade();
+  const ehPF = entidades.find((e) => e.id === entidadeId)?.tipo === "pf";
+  return ehPF ? <GastosPessoaFisica /> : <LancamentosEmpresa />;
+}
+
+function LancamentosEmpresa() {
   const { entidadeId } = useEntidade();
+  const periodo = usePeriodo();
   const { userId, somenteLeitura } = useAuth();
   const [natureza, setNatureza] = useState<Natureza>("pagar");
   const [situacao, setSituacao] = useState("abertos");
@@ -59,16 +72,20 @@ export default function Lancamentos() {
 
   const categorias = useCategorias();
 
+  // O card de aging, quando clicado, manda no vencimento; senão vale o período do filtro.
+  const de = faixa ? vencDe : periodo.de ?? "";
+  const ate = faixa ? vencAte : periodo.ate ?? "";
+
   const lancamentos = useQuery({
-    queryKey: ["lancamentos", entidadeId, natureza, situacao, vencDe, vencAte, categoria],
+    queryKey: ["lancamentos", entidadeId, natureza, situacao, de, ate, categoria],
     enabled: !!entidadeId,
     queryFn: () =>
       fetchAll<Lanc>((f, t) => {
         let q = supabase.from("vw_lancamento").select("*").eq("entidade_id", entidadeId).eq("natureza", natureza);
         const sits = SITUACOES[situacao];
         if (sits) q = q.in("situacao", sits);
-        if (vencDe) q = q.gte("vencimento", vencDe);
-        if (vencAte) q = q.lte("vencimento", vencAte);
+        if (de) q = q.gte("vencimento", de);
+        if (ate) q = q.lte("vencimento", ate);
         if (categoria !== "todas") q = q.eq("categoria_id", categoria);
         return q.order("vencimento").order("id").range(f, t);
       }),
@@ -137,7 +154,7 @@ export default function Lancamentos() {
         })}
       </div>
 
-      <div className="flex flex-wrap items-end gap-3 rounded-md border bg-background p-3">
+      <div className="flex flex-wrap items-start gap-3 rounded-md border bg-background p-3">
         <div className="space-y-1">
           <Label>Situação</Label>
           <Select value={situacao} onValueChange={setSituacao}>
@@ -145,21 +162,28 @@ export default function Lancamentos() {
             <SelectContent>{Object.keys(SITUACOES).map((k) => <SelectItem key={k} value={k}>{SIT_LABEL[k]}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <div className="space-y-1"><Label>Vencimento de</Label><Input type="date" value={vencDe} onChange={(e) => { setVencDe(e.target.value); setFaixa(null); }} /></div>
-        <div className="space-y-1"><Label>até</Label><Input type="date" value={vencAte} onChange={(e) => { setVencAte(e.target.value); setFaixa(null); }} /></div>
+        <div className="space-y-1">
+          <Label>Vencimento</Label>
+          {faixa ? (
+            <div className="flex h-9 items-center gap-2 text-sm">
+              <span>{FAIXAS.find((f) => f.key === faixa)?.label}</span>
+              <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => clicarFaixa(faixa)}>usar o período</Button>
+            </div>
+          ) : <FiltroPeriodo />}
+        </div>
         <div className="space-y-1">
           <Label>Categoria</Label>
           <Select value={categoria} onValueChange={setCategoria}>
             <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todas">Todas</SelectItem>
-              {(categorias.data ?? []).filter((c) => c.natureza === natureza).map((c) => (
+              {categoriasDoEscopo(categorias.data, false).filter((c) => c.natureza === natureza).map((c) => (
                 <SelectItem key={c.id} value={c.id}>{c.codigo} · {c.nome}</SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        <span className="ml-auto text-sm text-muted-foreground">{linhas.length} lançamento(s)</span>
+        <span className="ml-auto self-end text-sm text-muted-foreground">{linhas.length} lançamento(s)</span>
       </div>
 
       <div className="rounded-md border bg-background">
