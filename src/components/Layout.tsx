@@ -16,11 +16,14 @@ import Notificacoes from "@/client/demandas/Notificacoes";
 export default function Layout() {
   const { session, papel, somenteLeitura } = useAuth();
   // Quem só lê (dono) começa pelo Dashboard, não pelo Painel de operação.
-  const rotas = menu
-    .filter((r) => pode(papel, r.papeis))
-    .map((r) => (r.to === "/" && somenteLeitura ? { ...r, label: "Dashboard" } : r));
   const { data: minhasAbertas } = useMinhasAbertas();
   const { entidades, entidadeId, setEntidadeId } = useEntidade();
+  // Na pessoa física, "Pagar / Receber" é a tela de gastos (9059).
+  const ehPF = entidades.find((e) => e.id === entidadeId)?.tipo === "pf";
+  const rotas = menu
+    .filter((r) => pode(papel, r.papeis))
+    .map((r) => (r.to === "/" && somenteLeitura ? { ...r, label: "Dashboard" }
+      : r.to === "/lancamentos" && ehPF ? { ...r, label: "Gastos" } : r));
   const { pathname } = useLocation();
   const navRef = useRef<HTMLElement>(null);
   // O cabeçalho veste a marca da empresa escolhida (src/client/marca.ts). Numa PF,

@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BuscaCadastro, type ItemBusca } from "@/components/BuscaCadastro";
+import { useEntidade } from "@/hooks/useEntidade";
+import { categoriasDoEscopo } from "@/client/pf/dados";
 
 type Natureza = "pagar" | "receber";
 type Repeticao = "unica" | "parcelado" | "recorrente";
@@ -67,6 +69,8 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
   const editando = !!lancamentoId;
   const categorias = useCategorias();
   const contas = useContas(entidadeId);
+  const { entidades } = useEntidade();
+  const ehPF = entidades.find((e) => e.id === entidadeId)?.tipo === "pf";
 
   const [descricao, setDescricao] = useState("");
   const [categoriaId, setCategoriaId] = useState("");
@@ -134,7 +138,9 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
     if (!competenciaTocada && v) setCompetenciaMes(mesDe(v));
   }
 
-  const categoriasDaNatureza = (categorias.data ?? []).filter((c) => c.natureza === natureza);
+  // Só as categorias do tipo da entidade (9059); a atual fica, mesmo de outro escopo, para a edição não perdê-la.
+  const doEscopo = new Set(categoriasDoEscopo(categorias.data, ehPF).map((c) => c.id));
+  const categoriasDaNatureza = (categorias.data ?? []).filter((c) => c.natureza === natureza && (doEscopo.has(c.id) || c.id === categoriaId));
   const valorNum = Number(valor) || 0;
   const n = repeticao === "unica" ? 1 : Math.max(2, Math.min(60, Math.trunc(Number(vezes) || 0)));
   const parcelas = useMemo(
