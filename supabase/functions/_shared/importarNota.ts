@@ -10,7 +10,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.114.0";
 import { AUTORIZADA, CANCELADA, notaPorId, pesosDaNota, xmlDaChave, type NotaBling } from "./bling.ts";
 import { lerXmlNfe } from "./nfe/xml.ts";
 import {
-  argumentosVenda, completarPesos, condicaoPadraoVenda, formaPadraoCompra, itensParaBanco, mapearVenda, situacaoCompra, situacaoVenda,
+  argumentosVenda, completarPesos, condicaoPadraoVenda, ehDevolucaoDeCompra, formaPadraoCompra, itensParaBanco, mapearVenda, situacaoCompra, situacaoVenda,
   type EntidadeNota, type ItemVenda, type Situacao,
 } from "./nfe/regras.ts";
 
@@ -108,6 +108,20 @@ async function importar(ctx: Contexto, resumo: NotaBling): Promise<Resultado> {
     if (error) throw new Error(error.message);
     const r = data as { compra_id: string; situacao: string; mensagem: string | null };
     return { ...lida, estado: r.situacao === "confirmada" ? "importada" : "rascunho", mensagem: r.mensagem, compraId: r.compra_id };
+  }
+
+  if (nota.tipo === "saida" && ehDevolucaoDeCompra(nota)) {
+    // Devolução de compra (9064): cancela a compra da nota devolvida, não vira venda.
+    if (!nota.referencias.length) return { ...lida, estado: "ignorada", mensagem: "Devolução de compra sem a chave da nota devolvida (NFref)." };
+    const { data, error } = await ctx.db.rpc("fn_bling_devolver_compra", {
+      p_entidade: ctx.entidade.id,
+      p_numero: nota.numero ?? resumo.numero,
+      p_valor: nota.valor,
+      p_chaves: nota.referencias,
+    });
+    if (error) throw new Error(error.message);
+    const r = data as { estado: "importada" | "ignorada" | "erro"; mensagem: string; compra_id: string | null };
+    return { ...lida, estado: r.estado, mensagem: r.mensagem, compraId: r.compra_id };
   }
 
   if (nota.tipo === "saida") {

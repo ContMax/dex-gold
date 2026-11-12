@@ -153,6 +153,14 @@ export function condicaoPadraoVenda(n: NotaLida, m: Mapeada = mapearVenda(n)): C
   return { forma, aPrazo, vencimento };
 }
 
+/**
+ * Devolução de compra (9064, 12/11/2026): a entrada que já não pode ser cancelada
+ * é desfeita por uma NF de saída de devolução (CFOP 5503/6503, finalidade 4) que
+ * aponta a chave da original em NFref. A importação cancela a compra dessa chave.
+ */
+export const ehDevolucaoDeCompra = (n: NotaLida) =>
+  n.tipo === "saida" && (n.finalidade === "4" || (n.cfops.length > 0 && n.cfops.every((c) => /^[56]503$/.test(c))));
+
 /** A nota em si serve de venda para esta empresa, com esta condição? */
 export function situacaoVenda(n: NotaLida, m: Mapeada, c: Pick<CondicaoVenda, "aPrazo" | "vencimento">, entidade: EntidadeNota | undefined, entidades: EntidadeNota[]): Situacao {
   if (!n.chave) return { pronta: false, rotulo: "Sem chave de acesso" };
