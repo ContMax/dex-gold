@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { compararEnviadas, nfsDaPlanilha, type Comparacao } from "@/client/aurora/enviadasAurora";
 
-type Compra = Pick<Views<"vw_compra">, "id" | "nf_entrada" | "enviado" | "pessoa_nome" | "data">;
+type Compra = Pick<Views<"vw_compra">, "id" | "nf_entrada" | "enviado" | "pessoa_nome" | "data" | "situacao">;
 
 const LOTE = 100;
 
@@ -49,7 +49,7 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
       const planilha = await nfsDaPlanilha(arquivo);
       if (!planilha.nfs.size) throw new Error("Não achei nenhuma NF na coluna NOTA FISCAL (COMPRA) desse arquivo.");
       const compras = await fetchAll<Compra>((f, t) =>
-        supabase.from("vw_compra").select("id, nf_entrada, enviado, pessoa_nome, data")
+        supabase.from("vw_compra").select("id, nf_entrada, enviado, pessoa_nome, data, situacao")
           .eq("entidade_id", entidadeId).not("nf_entrada", "is", null)
           .order("data").order("id").range(f, t),
       );
@@ -99,7 +99,7 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
             <DialogTitle>Verificar enviadas</DialogTitle>
             <DialogDescription>
               {resultado?.nfs} NFs em <b className="text-foreground">{resultado?.arquivo}</b>, comparadas com todas as compras
-              desta empresa (qualquer período).
+              desta empresa (qualquer período). Compra cancelada nunca fica enviada.
               {resultado && !resultado.achouCabecalho && " Não achei o cabeçalho NOTA FISCAL (COMPRA); usei a coluna M."}
             </DialogDescription>
           </DialogHeader>
