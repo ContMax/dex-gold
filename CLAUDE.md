@@ -169,6 +169,12 @@ ou venda (saída) **sem clique**:
   conciliação ou leva recusam: fica `erro` em Integrações até o operador desfazer.
   Compra já cancelada à mão fica registrada como "já estava cancelada aqui" (`9058`). A varredura
   só volta 3 dias; para rever um período antigo, POST em `bling-sincronizar` com `{"de": "AAAA-MM-DD"}`.
+- **Devolução de compra** (`9064`, 12/11/2026): entrada que já não dá para cancelar é desfeita
+  por uma NF de **saída** de devolução (CFOP 5503/6503 ou finalidade 4) com a chave da original em
+  NFref. A importação (`ehDevolucaoDeCompra`) chama `fn_bling_devolver_compra`, que cancela a
+  compra daquela chave ("Devolvida pela NF …"). Valor diferente (devolução parcial) ou baixa à
+  mão/conciliação/leva: fica `erro` em Integrações para o operador. A reemissão segue confirmada
+  e herda o "Sim" da Aurora (Verificar enviadas).
 - **Nota excluída no Bling** (`9063`, 12/11/2026): GET `/nfe/{id}` com 404 vira estado
   `excluida` ("Excluída no Bling") em vez de `erro`, e sai da fila de refazer. As 4 da L'FEMME
   (000143, 000151, 000152, 000158) foram confirmadas pelo levantamento e marcadas assim.
