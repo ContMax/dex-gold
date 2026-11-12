@@ -5,10 +5,11 @@
 // fonte da verdade: o que está lá vira Sim; o que não está, Não.
 // Exceção (12/11/2026): compra cancelada nunca é enviada, mesmo com a NF na
 // planilha (a Aurora lista "OPERAÇÃO CANCELADA" + NF). Fica Não; o banco garante (9062).
+// Se ela foi reemitida, a nova NF herda o Sim (acharReemissoes, abaixo).
 
 import type { Views } from "@/integrations/supabase/client";
 
-type Compra = Pick<Views<"vw_compra">, "id" | "nf_entrada" | "enviado" | "pessoa_nome" | "data" | "situacao">;
+type Compra = Pick<Views<"vw_compra">, "id" | "nf_entrada" | "enviado" | "pessoa_nome" | "data" | "situacao" | "pessoa_id" | "valor_pago">;
 
 const normalizar = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
 const COLUNA_M = 12; // índice 0: A=0 … M=12
@@ -88,16 +89,61 @@ export async function nfsDaPlanilha(arquivo: File): Promise<NfsDaPlanilha> {
   return extrair(colunaNf(porPontoVirgula).achouCabecalho ? porPontoVirgula : porVirgula);
 }
 
+export type Reemissao = { cancelada: Compra; nova: Compra };
+
 export type Comparacao = {
   paraSim: Compra[];
   paraNao: Compra[];
   iguais: number;
   naoEncontradas: string[];
+  /** NF da planilha que foi cancelada no Bling e reemitida: a nova herda o envio. */
+  reemitidas: Reemissao[];
 };
 
 const chave = (nf: string | null | undefined) => (nf ?? "").replace(/\D/g, "").replace(/^0+/, "");
 
+// NF reemitida (12/11/2026): a Dex informou à Aurora as NFs 63990324–63990341 e
+// depois as cancelou e reemitiu no Bling (05/11, 63990342–63990363). A planilha
+// continua com o número antigo, que aqui é compra cancelada; a reemissão é a
+// compra não cancelada do mesmo cliente, até 15 dias depois e com NF maior — a
+// de mesmo valor, senão a de NF mais próxima; cada uma usada uma vez só.
+const PRAZO_REEMISSAO = 15;
+const ateDias = (iso: string, dias: number) => {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+};
+
+function acharReemissoes(compras: Compra[], nfs: Set<string>): Reemissao[] {
+  const canceladas = compras
+    .filter((c) => c.situacao === "cancelada" && nfs.has(chave(c.nf_entrada)))
+    .sort((a, b) => Number(chave(a.nf_entrada)) - Number(chave(b.nf_entrada)));
+  const candidatas = compras
+    .filter((c) => c.situacao !== "cancelada" && !nfs.has(chave(c.nf_entrada)))
+    .sort((a, b) => Number(chave(a.nf_entrada)) - Number(chave(b.nf_entrada)));
+  const usadas = new Set<string>();
+  const reemitidas: Reemissao[] = [];
+  for (const cancelada of canceladas) {
+    if (!cancelada.pessoa_id || !cancelada.data) continue;
+    const doCliente = candidatas.filter((c) =>
+      !usadas.has(c.id!) &&
+      c.pessoa_id === cancelada.pessoa_id &&
+      !!c.data && c.data >= cancelada.data! && c.data <= ateDias(cancelada.data!, PRAZO_REEMISSAO) &&
+      Number(chave(c.nf_entrada)) > Number(chave(cancelada.nf_entrada)));
+    // Mesmo valor primeiro; senão a seguinte do cliente — às vezes a nota foi
+    // cancelada justamente pelo valor errado (NF 63990333: R$ 1.500 → 63990354:
+    // R$ 14.989,49, o valor da planilha).
+    const nova = doCliente.find((c) => Number(c.valor_pago) === Number(cancelada.valor_pago)) ?? doCliente[0];
+    if (!nova) continue;
+    usadas.add(nova.id!);
+    reemitidas.push({ cancelada, nova });
+  }
+  return reemitidas;
+}
+
 export function compararEnviadas(compras: Compra[], nfs: Set<string>): Comparacao {
+  const reemitidas = acharReemissoes(compras, nfs);
+  const herdam = new Set(reemitidas.map((r) => r.nova.id));
   const paraSim: Compra[] = [];
   const paraNao: Compra[] = [];
   let iguais = 0;
@@ -106,10 +152,10 @@ export function compararEnviadas(compras: Compra[], nfs: Set<string>): Comparaca
     const k = chave(c.nf_entrada);
     if (!k) continue;
     doPortal.add(k);
-    const naPlanilha = nfs.has(k) && c.situacao !== "cancelada";
+    const naPlanilha = (nfs.has(k) && c.situacao !== "cancelada") || herdam.has(c.id);
     if (naPlanilha === !!c.enviado) iguais++;
     else (naPlanilha ? paraSim : paraNao).push(c);
   }
   const naoEncontradas = [...nfs].filter((n) => !doPortal.has(n)).sort();
-  return { paraSim, paraNao, iguais, naoEncontradas };
+  return { paraSim, paraNao, iguais, naoEncontradas, reemitidas };
 }

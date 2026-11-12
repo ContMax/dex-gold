@@ -123,7 +123,9 @@ planilha da Aurora é uma só e cumulativa, então ele lê a planilha **baixada*
 o portal não acessa o SharePoint), pega as NFs da coluna NOTA FISCAL (COMPRA) e compara com
 **todas** as compras da empresa: NF na planilha = Sim, fora = Não. **Compra cancelada nunca é
 enviada** (a planilha lista "OPERAÇÃO CANCELADA" + NF, e isso não conta): trigger da `9062` zera
-`enviado` em toda cancelada, e a tela mostra "—" no lugar do botão. Mostra a prévia e só grava
+`enviado` em toda cancelada, e a tela mostra "—" no lugar do botão. **NF cancelada e reemitida**
+(12/11/2026): a planilha fica com o número antigo; a compra do mesmo cliente, até 15 dias depois e
+com NF maior (de preferência o mesmo valor), herda o Sim — 63990324–341 viraram 63990342–363. Mostra a prévia e só grava
 ao aplicar. Não há "marcar todas" em lote fora disso. **Só a Dex Gold vende para a Aurora:**
 Copiar, .xlsx e Verificar enviadas só aparecem com ela selecionada (`vendeParaAurora`, pelo
 CNPJ, em `linhas.ts`); a L'FEMME vê só Relatório PDF e DANFEs. Formato da Aurora em

@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { compararEnviadas, nfsDaPlanilha, type Comparacao } from "@/client/aurora/enviadasAurora";
 
-type Compra = Pick<Views<"vw_compra">, "id" | "nf_entrada" | "enviado" | "pessoa_nome" | "data" | "situacao">;
+type Compra = Pick<Views<"vw_compra">, "id" | "nf_entrada" | "enviado" | "pessoa_nome" | "data" | "situacao" | "pessoa_id" | "valor_pago">;
 
 const LOTE = 100;
 
@@ -49,7 +49,7 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
       const planilha = await nfsDaPlanilha(arquivo);
       if (!planilha.nfs.size) throw new Error("Não achei nenhuma NF na coluna NOTA FISCAL (COMPRA) desse arquivo.");
       const compras = await fetchAll<Compra>((f, t) =>
-        supabase.from("vw_compra").select("id, nf_entrada, enviado, pessoa_nome, data, situacao")
+        supabase.from("vw_compra").select("id, nf_entrada, enviado, pessoa_nome, data, situacao, pessoa_id, valor_pago")
           .eq("entidade_id", entidadeId).not("nf_entrada", "is", null)
           .order("data").order("id").range(f, t),
       );
@@ -112,6 +112,18 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
               </ul>
               <Lista titulo={`Ver as ${resultado.paraSim.length} que passam para Sim`} compras={resultado.paraSim} />
               <Lista titulo={`Ver as ${resultado.paraNao.length} que voltam para Não`} compras={resultado.paraNao} />
+              {resultado.reemitidas.length > 0 && (
+                <details className="rounded border px-3 py-2 text-sm">
+                  <summary className="cursor-pointer">
+                    {resultado.reemitidas.length} NF{resultado.reemitidas.length === 1 ? "" : "s"} da planilha cancelada{resultado.reemitidas.length === 1 ? "" : "s"} e reemitida{resultado.reemitidas.length === 1 ? "" : "s"}: a nova conta como enviada
+                  </summary>
+                  <ul className="mt-2 max-h-40 space-y-0.5 overflow-auto text-xs tabular-nums text-muted-foreground">
+                    {resultado.reemitidas.map((r) => (
+                      <li key={r.nova.id}>NF {r.cancelada.nf_entrada} → {r.nova.nf_entrada} · {r.nova.pessoa_nome}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {resultado.naoEncontradas.length > 0 && (
                 <details className="rounded border px-3 py-2 text-sm">
                   <summary className="cursor-pointer">
