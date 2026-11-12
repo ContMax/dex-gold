@@ -125,7 +125,8 @@ o portal não acessa o SharePoint), pega as NFs da coluna NOTA FISCAL (COMPRA) e
 ao aplicar. Não há "marcar todas" em lote fora disso. **Só a Dex Gold vende para a Aurora:**
 Copiar, .xlsx e Verificar enviadas só aparecem com ela selecionada (`vendeParaAurora`, pelo
 CNPJ, em `linhas.ts`); a L'FEMME vê só Relatório PDF e DANFEs. Formato da Aurora em
-`src/client/aurora/linhas.ts`. ⚠ **A planilha da Aurora tem fórmula em I, J, L, O e P
+`src/client/aurora/linhas.ts`. Linha enviada = fundo #2F5D6A (cor da Alpha Minerals) e a logo
+`public/client/logo-alpha-minerals.png` no lugar do "Sim" (12/11/2026). ⚠ **A planilha da Aurora tem fórmula em I, J, L, O e P
 (PESO NF, VALOR UNITÁRIO, DOCUMENTAÇÃO, ACUMULADO, QTD): nunca colar por cima** — por isso a
 colagem é em três blocos (B–G, K, M). DESCRIÇÃO DA JOIA (H) e Nº CONTROLE EMBALAGEM (N) o
 portal ainda não tem; ideia: vir das Informações complementares da NF no Bling. Cancelada sai
