@@ -167,6 +167,9 @@ ou venda (saída) **sem clique**:
   conciliação ou leva recusam: fica `erro` em Integrações até o operador desfazer.
   Compra já cancelada à mão fica registrada como "já estava cancelada aqui" (`9058`). A varredura
   só volta 3 dias; para rever um período antigo, POST em `bling-sincronizar` com `{"de": "AAAA-MM-DD"}`.
+- **Nota excluída no Bling** (`9063`, 12/11/2026): GET `/nfe/{id}` com 404 vira estado
+  `excluida` ("Excluída no Bling") em vez de `erro`, e sai da fila de refazer. As 4 da L'FEMME
+  (000143, 000151, 000152, 000158) foram confirmadas pelo levantamento e marcadas assim.
 - **Carga histórica (06/11/2026):** `bling-sincronizar` aceita `{entidade_id, de, ate, modo}`.
   `modo: "simular"` é o levantamento (Bling × portal por mês, faltantes e divergências) e **não
   grava nada**. `modo: "historico"` importa/cancela só as notas do período, 60 por chamada
