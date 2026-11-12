@@ -16,10 +16,10 @@ import {
 
 export type Contexto = { db: SupabaseClient; token: string; entidade: EntidadeNota; entidades: EntidadeNota[] };
 export type Origem = "webhook" | "varredura";
-export type Estado = "importada" | "rascunho" | "ignorada" | "pendente" | "erro" | "cancelada" | "repetida";
+export type Estado = "importada" | "rascunho" | "ignorada" | "pendente" | "erro" | "cancelada" | "excluida" | "repetida";
 
 type Resultado = {
-  estado: Exclude<Estado, "repetida" | "cancelada">;
+  estado: Exclude<Estado, "repetida" | "cancelada" | "excluida">;
   mensagem?: string | null;
   tipo?: number;
   numero?: string | null;
@@ -154,11 +154,18 @@ export async function processarNota(ctx: Contexto, blingId: number, origem: Orig
     try {
       nota = await notaPorId(ctx.token, blingId);
     } catch (e) {
-      // Sem a nota não há o que decidir: registra o erro pelo caminho de sempre.
+      // Sem a nota não há o que decidir. 404 = a nota foi excluída no Bling (9063):
+      // registra como excluída, e ela sai da fila de refazer. Outro erro, o de sempre.
       const { data: aberta } = await ctx.db.rpc("fn_bling_nota_receber", { p_entidade: ctx.entidade.id, p_bling_id: blingId, p_origem: origem });
       if (!aberta) return "repetida";
-      await ctx.db.rpc("fn_bling_nota_resultado", { p_entidade: ctx.entidade.id, p_bling_id: blingId, p_estado: "erro", p_mensagem: (e as Error).message });
-      return "erro";
+      const excluida = /^Bling 404 em \/nfe\/\d+:/.test((e as Error).message);
+      await ctx.db.rpc("fn_bling_nota_resultado", {
+        p_entidade: ctx.entidade.id,
+        p_bling_id: blingId,
+        p_estado: excluida ? "excluida" : "erro",
+        p_mensagem: excluida ? "Nota excluída no Bling (não existe mais lá)." : (e as Error).message,
+      });
+      return excluida ? "excluida" : "erro";
     }
   }
   if (nota.situacao === CANCELADA) return await cancelarNota(ctx, nota, origem);

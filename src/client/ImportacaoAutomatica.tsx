@@ -16,6 +16,7 @@ const ESTADOS: Record<string, { rotulo: string; cls: string }> = {
   ignorada: { rotulo: "Ignorada", cls: "text-muted-foreground" },
   erro: { rotulo: "Erro", cls: "text-rose-700" },
   cancelada: { rotulo: "Cancelada no Bling", cls: "text-muted-foreground" }, // 9055
+  excluida: { rotulo: "Excluída no Bling", cls: "text-muted-foreground" }, // 9063
 };
 
 // Linha de fn_bling_importacoes (9042). Tipada aqui até o types.ts ser regenerado

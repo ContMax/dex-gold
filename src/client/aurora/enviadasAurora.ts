@@ -3,10 +3,12 @@
 // (COMPRA). O portal não lê o SharePoint (outro domínio, pede sessão Microsoft),
 // então lê a planilha baixada (CSV ou .xlsx) e compara pelas NFs. A planilha é a
 // fonte da verdade: o que está lá vira Sim; o que não está, Não.
+// Exceção (12/11/2026): compra cancelada nunca é enviada, mesmo com a NF na
+// planilha (a Aurora lista "OPERAÇÃO CANCELADA" + NF). Fica Não; o banco garante (9062).
 
 import type { Views } from "@/integrations/supabase/client";
 
-type Compra = Pick<Views<"vw_compra">, "id" | "nf_entrada" | "enviado" | "pessoa_nome" | "data">;
+type Compra = Pick<Views<"vw_compra">, "id" | "nf_entrada" | "enviado" | "pessoa_nome" | "data" | "situacao">;
 
 const normalizar = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
 const COLUNA_M = 12; // índice 0: A=0 … M=12
@@ -104,7 +106,7 @@ export function compararEnviadas(compras: Compra[], nfs: Set<string>): Comparaca
     const k = chave(c.nf_entrada);
     if (!k) continue;
     doPortal.add(k);
-    const naPlanilha = nfs.has(k);
+    const naPlanilha = nfs.has(k) && c.situacao !== "cancelada";
     if (naPlanilha === !!c.enviado) iguais++;
     else (naPlanilha ? paraSim : paraNao).push(c);
   }

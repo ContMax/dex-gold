@@ -482,7 +482,10 @@ export default function Compras() {
                 <TableCell className="text-xs text-muted-foreground">{c.numero_controle ? `#${c.numero_controle}` : "—"}</TableCell>
                 <TableCell><SituacaoBadge situacao={c.situacao} /></TableCell>
                 <TableCell className="text-xs">
-                  {somenteLeitura ? (
+                  {/* Cancelada nunca é enviada à Aurora (9062): nem marca nem botão. */}
+                  {c.situacao === "cancelada" ? (
+                    <span className="text-muted-foreground">—</span>
+                  ) : somenteLeitura ? (
                     c.enviado ? (
                       <span className="inline-flex items-center gap-1.5 font-medium" title="Enviada à Aurora (Alpha Minerals)">
                         <img src={LOGO_ALPHA} alt="" className="h-5 w-auto brightness-0 invert" />
