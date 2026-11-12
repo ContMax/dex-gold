@@ -5,3 +5,6 @@ dist
 supabase/.branches
 supabase/.temp
 .DS_Store
+
+# Snapshots e telas do Playwright MCP: têm dados reais de produção
+.playwright-mcp/

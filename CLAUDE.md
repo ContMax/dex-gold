@@ -125,7 +125,8 @@ o portal não acessa o SharePoint), pega as NFs da coluna NOTA FISCAL (COMPRA) e
 ao aplicar. Não há "marcar todas" em lote fora disso. **Só a Dex Gold vende para a Aurora:**
 Copiar, .xlsx e Verificar enviadas só aparecem com ela selecionada (`vendeParaAurora`, pelo
 CNPJ, em `linhas.ts`); a L'FEMME vê só Relatório PDF e DANFEs. Formato da Aurora em
-`src/client/aurora/linhas.ts`. ⚠ **A planilha da Aurora tem fórmula em I, J, L, O e P
+`src/client/aurora/linhas.ts`. Linha enviada = fundo #2F5D6A (cor da Alpha Minerals) e a logo
+`public/client/logo-alpha-minerals.png` no lugar do "Sim" (12/11/2026). ⚠ **A planilha da Aurora tem fórmula em I, J, L, O e P
 (PESO NF, VALOR UNITÁRIO, DOCUMENTAÇÃO, ACUMULADO, QTD): nunca colar por cima** — por isso a
 colagem é em três blocos (B–G, K, M). DESCRIÇÃO DA JOIA (H) e Nº CONTROLE EMBALAGEM (N) o
 portal ainda não tem; ideia: vir das Informações complementares da NF no Bling. Cancelada sai
@@ -185,6 +186,14 @@ ou venda (saída) **sem clique**:
   ações criado + atualizado. No Supabase: o secret `BLING_CRON_SECRET` e, no Vault,
   `bling_sincronizar_url` e `bling_cron_secret` (ver o cabeçalho da `9042`). Sem os do Vault, a
   varredura não dispara, e nada quebra.
+
+**Pessoa física = Gastos (11/11/2026, `9059`–`9061`).** Com Gabriel/Laura selecionados,
+"Pagar / Receber" vira **Gastos** (`src/client/pf/`): entrou/saiu, por categoria PF, contas do
+mês, "A classificar" (linha do extrato → lançamento + baixa + conciliação, com categoria
+sugerida por `categoria_regra`) e contas fixas (`lancamento_modelo`, pg_cron
+`lancamentos-fixos`). Sem aging e sem saldo de banco na PF. Ver `SCHEMA.md`.
+⚠ Função *security invoker* guarda com `pode_consultar()`, não com `fn_pode_ler()` (essa só
+roda dentro de *security definer*; dá "permission denied" para o usuário logado).
 
 ## Comandos
 

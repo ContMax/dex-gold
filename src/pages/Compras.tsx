@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowDownUp, ClipboardCopy, FileArchive, FileDown, FileSpreadsheet, Loader2, Search } from "lucide-react";
@@ -37,6 +37,21 @@ type FiltroSituacao = keyof typeof SITUACOES;
 const ENVIADO = { todas: "Enviadas ou não", nao: "Não enviadas", sim: "Enviadas" } as const;
 type FiltroEnviado = keyof typeof ENVIADO;
 const VAZIO: Record<FiltroSituacao, string> = { confirmada: " confirmada", cancelada: " cancelada", todas: "" };
+
+// Compra já informada à Aurora (12/11/2026): a linha inteira na cor da Alpha Minerals
+// (#2F5D6A = 193 39% 30%). As variáveis de cor são redefinidas no próprio <tr> para que
+// text-muted-foreground, hover:text-foreground, border e o checkbox (accent-foreground) das
+// células fiquem legíveis no fundo escuro sem mexer célula por célula. Cores opacas porque o
+// Tailwind aplica opacidade por cima de hsl(var(--x)).
+const LINHA_ENVIADA =
+  "bg-[#2F5D6A] text-white hover:bg-[#2F5D6A]/90 data-[state=selected]:bg-[#244A55]";
+const CORES_ENVIADA = {
+  "--foreground": "0 0% 100%",
+  "--muted-foreground": "193 25% 82%",
+  "--muted": "193 39% 38%",
+  "--border": "193 30% 42%",
+} as CSSProperties;
+const LOGO_ALPHA = "/client/logo-alpha-minerals.png";
 
 // Busca sem acento e sem caixa; com dígitos, procura também no CPF.
 const normalizar = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -399,7 +414,8 @@ export default function Compras() {
               <TableRow
                 key={c.id}
                 data-state={selecionadas.has(c.id!) ? "selected" : undefined}
-                className="cursor-pointer"
+                className={c.enviado ? `cursor-pointer ${LINHA_ENVIADA}` : "cursor-pointer"}
+                style={c.enviado ? CORES_ENVIADA : undefined}
                 onClick={(e) => {
                   // Botões da linha (teor, DANFE, enviado) fazem a coisa deles, não marcam.
                   if ((e.target as HTMLElement).closest("button, a, input")) return;
@@ -432,7 +448,11 @@ export default function Compras() {
                     <button
                       type="button"
                       onClick={() => setTeorDe(c)}
-                      className={c.composicao ? "text-left hover:underline" : "rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
+                      className={c.composicao
+                        ? "text-left hover:underline"
+                        : c.enviado
+                          ? "rounded border border-dashed border-amber-200/70 px-1.5 py-0.5 text-amber-200 hover:bg-white/10"
+                          : "rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
                     >
                       {composicaoBr(c.composicao) ?? "Informar teor"}
                     </button>
@@ -463,19 +483,32 @@ export default function Compras() {
                 <TableCell><SituacaoBadge situacao={c.situacao} /></TableCell>
                 <TableCell className="text-xs">
                   {somenteLeitura ? (
-                    <span className={c.enviado ? "font-medium text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}>{c.enviado ? "Sim" : "Não"}</span>
+                    c.enviado ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium" title="Enviada à Aurora (Alpha Minerals)">
+                        <img src={LOGO_ALPHA} alt="" className="h-5 w-auto brightness-0 invert" />
+                        <span className="sr-only">Sim, enviada à Aurora</span>
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Não</span>
+                    )
                   ) : (
                     <button
                       type="button"
                       onClick={() => enviado.mutate(c)}
                       disabled={enviado.isPending && enviado.variables?.id === c.id}
                       aria-pressed={!!c.enviado}
-                      title={c.enviado ? "Marcar como não enviado" : "Marcar como enviado"}
+                      title={c.enviado ? "Enviada à Aurora (Alpha Minerals) — clique para desmarcar" : "Marcar como enviado"}
                       className={c.enviado
-                        ? "rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
+                        ? "inline-flex items-center whitespace-nowrap rounded border border-white/40 px-1.5 py-0.5 font-medium text-white hover:bg-white/10"
                         : "rounded border px-2 py-0.5 text-muted-foreground hover:bg-muted"}
                     >
-                      {c.enviado ? "Sim" : "Não"}
+                      {/* Enviada: a logo da Alpha é o "Sim" (o texto fica para leitor de tela). */}
+                      {c.enviado ? (
+                        <>
+                          <img src={LOGO_ALPHA} alt="" className="h-5 w-auto brightness-0 invert" />
+                          <span className="sr-only">Sim, enviada à Aurora</span>
+                        </>
+                      ) : "Não"}
                     </button>
                   )}
                 </TableCell>
