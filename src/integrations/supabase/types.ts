@@ -4156,6 +4156,7 @@ export type Database = {
           saldo_extrato: number | null
           saldo_inicial: number | null
           saldo_sistema: number | null
+          saldo_sistema_no_extrato: number | null
           ultimo_extrato: string | null
         }
         Relationships: [

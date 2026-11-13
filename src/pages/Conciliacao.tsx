@@ -5,8 +5,6 @@ import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { contaConfere, lerOfx, type OfxDescartada } from "@/lib/ofx";
 import { useEntidade } from "@/hooks/useEntidade";
-import { usePeriodo } from "@/hooks/usePeriodo";
-import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { useAuth } from "@/hooks/useAuth";
 import { useContas } from "@/hooks/useCadastros";
 import { invalidarFinanceiro } from "@/lib/queryClient";
@@ -26,7 +24,6 @@ type Baixa = Views<"vw_baixa_pendente">;
 
 export default function Conciliacao() {
   const { entidadeId } = useEntidade();
-  const { de, ate, setPeriodo } = usePeriodo();
   const { userId } = useAuth();
   const contas = useContas(entidadeId);
   const [contaSel, setContaSel] = useState("");
@@ -141,13 +138,9 @@ export default function Conciliacao() {
 
   const s = saldo.data;
 
-  // O período corta a lista do extrato (pela data do banco). O que ficou de fora
-  // não some: o aviso abaixo conta e leva até lá.
-  const noPeriodo = (d: string | null | undefined) => !!d && (!de || d >= de) && (!ate || d <= ate);
+  // Sem corte de período (13/11/2026): as linhas pendentes são poucas, e o filtro
+  // escondia as de agosto atrás de "76 linhas fora do período".
   const extratoTodo = extrato.data ?? [];
-  const extratoVisivel = extratoTodo.filter((e) => noPeriodo(e.data));
-  const fora = extratoTodo.filter((e) => !noPeriodo(e.data));
-  const foraDatas = fora.map((e) => e.data!).sort();
 
   // Até quando o extrato foi importado e que meses faltam (13/11/2026: o da Dex
   // parava em 31/08 e as compras de set–nov pareciam "sem extrato" sem explicação).
@@ -183,34 +176,34 @@ export default function Conciliacao() {
         </Button>
       </div>
 
-      {/* Posição da conta hoje: uma linha só, a diferença em destaque. */}
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-md border bg-background px-4 py-3 text-sm">
-        <span className="text-muted-foreground">Saldo no sistema <b className="text-base text-foreground tabular-nums">{brl(s?.saldo_sistema)}</b></span>
-        <span className="text-muted-foreground">Saldo no banco <b className="text-base text-foreground tabular-nums">{brl(s?.saldo_extrato)}</b></span>
-        <span className={cn("rounded px-2 py-0.5", (s?.diferenca ?? 0) !== 0 ? "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400")}>
-          Diferença <b className="text-base tabular-nums">{brl(s?.diferenca)}</b>
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-end gap-3">
-        <FiltroPeriodo datasAcima />
-        {fora.length > 0 && (
-          <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            <span>
-              <b className="tabular-nums">{fora.length}</b> {fora.length === 1 ? "linha fica" : "linhas ficam"} fora do período
-              {" "}({fmtData(foraDatas[0])} a {fmtData(foraDatas[foraDatas.length - 1])}).
-            </span>
-            <Button size="sm" variant="outline" className="h-7" onClick={() => setPeriodo({
-              tipo: "intervalo",
-              de: de && de < foraDatas[0] ? de : foraDatas[0],
-              ate: ate && ate > foraDatas[foraDatas.length - 1] ? ate : foraDatas[foraDatas.length - 1],
-            })}>Incluir essas datas</Button>
-          </div>
+      {/* Saldo do banco e do sistema NA MESMA DATA (a do último extrato): comparar o
+          sistema de hoje com o banco de agosto dava uma diferença sem sentido. */}
+      <div className="rounded-md border bg-background px-4 py-3 text-sm">
+        {s?.ultimo_extrato ? (() => {
+          const dif = Math.round(((s.saldo_extrato ?? 0) - (s.saldo_sistema_no_extrato ?? 0)) * 100) / 100;
+          return (
+            <>
+              <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+                <span className="font-medium">Em {fmtData(s.ultimo_extrato)}</span>
+                <span className="text-muted-foreground">Banco <b className="text-base text-foreground tabular-nums">{brl(s.saldo_extrato)}</b></span>
+                <span className="text-muted-foreground">Sistema <b className="text-base text-foreground tabular-nums">{brl(s.saldo_sistema_no_extrato)}</b></span>
+                <span className={cn("rounded px-2 py-0.5", dif !== 0 ? "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400")}>
+                  {dif === 0 ? "Batem" : <>Diferença <b className="text-base tabular-nums">{brl(dif)}</b></>}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Banco = o saldo que o extrato mostra no último dia importado. Sistema = o que foi lançado nesta conta até esse dia.
+                {dif !== 0 && " A diferença fecha conforme as linhas abaixo forem confirmadas ou lançadas."}
+              </p>
+            </>
+          );
+        })() : (
+          <span className="text-muted-foreground">Saldo no sistema hoje <b className="text-base text-foreground tabular-nums">{brl(s?.saldo_sistema)}</b> · sem extrato para comparar.</span>
         )}
       </div>
 
       {contaId && (
-        <SugestoesExtrato contaId={contaId} entidadeId={entidadeId} extrato={extratoVisivel} totalPendentes={extratoTodo.length} baixas={pendentesBanco}
+        <SugestoesExtrato contaId={contaId} entidadeId={entidadeId} extrato={extratoTodo} totalPendentes={extratoTodo.length} baixas={pendentesBanco}
           onMudou={invalidarFinanceiro} onIgnorar={setIgnorar} />
       )}
 

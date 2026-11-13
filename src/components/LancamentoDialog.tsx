@@ -65,6 +65,8 @@ type Props = {
   onClose: () => void;
 };
 
+const CATEGORIAS_DESPESA_PJ = ["2", "2.9"];
+
 export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, onClose }: Props) {
   const editando = !!lancamentoId;
   const categorias = useCategorias();
@@ -76,7 +78,8 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
   const [categoriaId, setCategoriaId] = useState("");
   const [documentoNum, setDocumentoNum] = useState("");
   const [emissao, setEmissao] = useState(hoje());
-  const [vencimento, setVencimento] = useState(hoje());
+  // Vazio de propósito: com hoje nas duas datas, emissão e vencimento saíam iguais (13/11/2026).
+  const [vencimento, setVencimento] = useState("");
   const [competenciaMes, setCompetenciaMes] = useState(mesDe(hoje()));
   const [competenciaTocada, setCompetenciaTocada] = useState(false);
   const [valor, setValor] = useState("");
@@ -139,8 +142,17 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
   }
 
   // Só as categorias do tipo da entidade (9059); a atual fica, mesmo de outro escopo, para a edição não perdê-la.
-  const doEscopo = new Set(categoriasDoEscopo(categorias.data, ehPF).map((c) => c.id));
+  // Despesa da PJ: só "Custos e despesas" e "Outros" (13/11/2026, 9069).
+  const enxuta = !ehPF && natureza === "pagar";
+  const doEscopo = new Set(categoriasDoEscopo(categorias.data, ehPF)
+    .filter((c) => !enxuta || CATEGORIAS_DESPESA_PJ.includes(c.codigo)).map((c) => c.id));
   const categoriasDaNatureza = (categorias.data ?? []).filter((c) => c.natureza === natureza && (doEscopo.has(c.id) || c.id === categoriaId));
+
+  // Conta prevista: com uma conta só, é ela; com mais, começa na primeira e dá para trocar.
+  const listaContas = contas.data ?? [];
+  useEffect(() => {
+    if (!editando && contaPrevista === SEM_CONTA && listaContas.length > 0) setContaPrevista(listaContas[0].id);
+  }, [editando, contaPrevista, listaContas]);
   const valorNum = Number(valor) || 0;
   const n = repeticao === "unica" ? 1 : Math.max(2, Math.min(60, Math.trunc(Number(vezes) || 0)));
   const parcelas = useMemo(
@@ -226,7 +238,7 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
                 <SelectTrigger><SelectValue placeholder="Escolha a categoria" /></SelectTrigger>
                 <SelectContent>
                   {categoriasDaNatureza.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.codigo} · {c.nome}{c.operacional ? "" : " (fora do DRE)"}</SelectItem>
+                    <SelectItem key={c.id} value={c.id}>{enxuta ? c.nome : `${c.codigo} · ${c.nome}`}{c.operacional ? "" : " (fora do DRE)"}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -247,14 +259,18 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
 
             <div className="space-y-1"><Label>Documento</Label><Input value={documentoNum} onChange={(e) => setDocumentoNum(e.target.value)} placeholder="NF, boleto, contrato" /></div>
             <div className="space-y-1">
-              <Label>Conta prevista</Label>
-              <Select value={contaPrevista} onValueChange={setContaPrevista}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={SEM_CONTA}>Nenhuma</SelectItem>
-                  {(contas.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}{c.banco ? ` · ${c.banco}` : ""}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <Label>Conta</Label>
+              {listaContas.length === 1 && contaPrevista === listaContas[0].id ? (
+                <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm">{listaContas[0].nome}{listaContas[0].banco ? ` · ${listaContas[0].banco}` : ""}</div>
+              ) : (
+                <Select value={contaPrevista} onValueChange={setContaPrevista}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={SEM_CONTA}>Nenhuma</SelectItem>
+                    {listaContas.map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}{c.banco ? ` · ${c.banco}` : ""}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             <div className="space-y-1"><Label>Emissão</Label><Input type="date" value={emissao} onChange={(e) => handleEmissao(e.target.value)} /></div>
@@ -262,7 +278,11 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
               <Label>Competência</Label>
               <Input type="month" value={competenciaMes} onChange={(e) => { setCompetenciaMes(e.target.value); setCompetenciaTocada(true); }} />
             </div>
-            <div className="space-y-1"><Label>{!editando && repeticao !== "unica" ? "1º vencimento" : "Vencimento"}</Label><Input type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} /></div>
+            <div className="space-y-1">
+              <Label>{!editando && repeticao !== "unica" ? "1º vencimento" : "Vencimento"}</Label>
+              <Input type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} aria-describedby="ajuda-vencimento" />
+              <p id="ajuda-vencimento" className="text-xs text-muted-foreground">Quando vence o boleto ou a conta.</p>
+            </div>
             <div className="space-y-1">
               <Label>{!editando && repeticao === "parcelado" ? "Valor total" : !editando && repeticao === "recorrente" ? "Valor por mês" : "Valor"}</Label>
               <Input type="number" step="0.01" min="0.01" value={valor} onChange={(e) => setValor(e.target.value)} />

@@ -440,6 +440,12 @@ então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e
   só mostra a própria linha, e Pagar / Receber precisa dizer "lançado por Contmax Financeiro em
   28/10". Só para `pode_consultar()` e empresa visível (`fn_pode_ver_entidade`).
 
+## Outros e saldo na data do extrato (`9069`, 13/11/2026)
+
+- Categoria **2.9 Outros** (pagar, PJ): com "2 Custos e despesas", as duas únicas do Novo lançamento a pagar da PJ.
+- `vw_saldo_conta.saldo_sistema_no_extrato`: saldo inicial + baixas até `ultimo_extrato`. A Conciliação compara
+  banco e sistema nessa data (na Dex, 31/08: −5.822,84), não o sistema de hoje contra o banco de agosto (−233 mil).
+
 ## Próximos passos
 
 1. Trocar os placeholders e calibrar os parâmetros com o histórico.

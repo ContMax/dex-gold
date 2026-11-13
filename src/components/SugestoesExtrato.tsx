@@ -129,7 +129,7 @@ export function SugestoesExtrato({ contaId, entidadeId, extrato, totalPendentes,
       {sugestoes.isLoading && <p className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> Procurando no sistema…</p>}
       {sugestoes.isError && <p className="px-4 py-6 text-sm text-destructive">{(sugestoes.error as Error).message}</p>}
       {sugestoes.isSuccess && filtradas.length === 0 && (
-        <p className="px-4 py-6 text-center text-sm text-muted-foreground">{busca.trim() ? "Nada encontrado." : "Nenhuma linha do extrato para conferir neste período."}</p>
+        <p className="px-4 py-6 text-center text-sm text-muted-foreground">{busca.trim() ? "Nada encontrado." : "Nenhuma linha do extrato para conferir."}</p>
       )}
 
       <ul className="divide-y">
