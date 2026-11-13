@@ -6,6 +6,8 @@ export const CONTMAX: Papel[] = ["admin", "operador"];
 export const LEITORES: Papel[] = ["admin", "operador", "dono"];
 export const SO_ADMIN: Papel[] = ["admin"];
 export const TODOS: Papel[] = ["admin", "operador", "dono", "funcionario"];
+// Documentos da remessa à Aurora (9065): ContMax e o funcionário da Dex anexam.
+export const ANEXA_REMESSA: Papel[] = ["admin", "operador", "funcionario"];
 
 export const menu: { to: string; label: string; papeis: Papel[] }[] = [
   { to: "/", label: "Painel", papeis: LEITORES },
@@ -15,6 +17,7 @@ export const menu: { to: string; label: string; papeis: Papel[] }[] = [
   { to: "/vendas", label: "Vendas", papeis: LEITORES },
   { to: "/relatorios", label: "Relatórios", papeis: LEITORES },
   { to: "/demandas", label: "Demandas", papeis: TODOS },
+  { to: "/remessa", label: "Documentos da remessa", papeis: ["funcionario"] },
   { to: "/cadastros", label: "Cadastros", papeis: SO_ADMIN },
 ];
 

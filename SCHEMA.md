@@ -403,6 +403,25 @@ então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e
   mostra entrou/saiu, "para onde foi o dinheiro" e as contas do mês, com o aviso "extrato até"
   por conta (independe do filtro de período).
 
+## Remessa à Aurora (`9065`, 13/11/2026)
+
+- **Arquivos da compra em `documento`** (tabela do MVP que o front nunca usou): `identidade`,
+  `foto_balanca`, `danfe_entrada` (NF anexada à mão), `comprovante_pagamento`; coluna `nome` (nome
+  original). Constraint: `storage_path` começa por `compra_id/`. Bucket privado `remessa` com
+  `allowed_mime_types` PNG/JPG/PDF e 20 MB.
+- **Quem anexa:** `fn_pode_anexar_compra` = `pode_operar()` ou funcionário com
+  `fn_pode_ver_entidade` da empresa da compra. As policies `documento_*_func` e `remessa_*` do storage
+  somam isso às policies gerais (dono lê por `pode_consultar`). Funcionário remove só o que enviou.
+- **O que falta:** `fn_compra_faltando` (interna) — Documento, Balança, Nota Fiscal (sem anexo **e**
+  sem chave para buscar a DANFE no Bling), Comprovante. Não é `vw_dossie.completo`, que exige ficha.
+- **Lista sem valor:** `fn_remessa_pendencias(entidade, de, ate, compras[])`, só compras
+  confirmadas; o funcionário não lê `compra`, então é por aqui que a tela dele lista.
+- **Histórico:** `remessa` (nº sequencial por empresa) + `remessa_compra` (com o `faltando` da hora).
+  Só leitura pela API; grava-se por `fn_registrar_remessa` (operador), que recusa cancelada/rascunho/
+  outra empresa e marca `enviado = true`. `fn_remessas` lista para a tela.
+- ⚠ Função nova em `public` recebe EXECUTE de `anon` pelos default privileges do Supabase, não só
+  de `public`: as três RPCs da remessa revogam `from public, anon`.
+
 ## Próximos passos
 
 1. Trocar os placeholders e calibrar os parâmetros com o histórico.

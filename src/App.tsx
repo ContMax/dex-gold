@@ -4,8 +4,9 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { queryClient } from "@/lib/queryClient";
 import { AuthProvider, useAuth, type Papel } from "@/hooks/useAuth";
-import { CONTMAX, LEITORES, SO_ADMIN, TODOS, pode } from "@/client/acesso";
+import { ANEXA_REMESSA, CONTMAX, LEITORES, SO_ADMIN, TODOS, pode } from "@/client/acesso";
 import Demandas from "@/client/demandas/Demandas";
+import DocumentosRemessa from "@/client/remessa/DocumentosRemessa";
 import SemAcesso from "@/client/SemAcesso";
 import { EntidadeProvider } from "@/hooks/useEntidade";
 import { PeriodoProvider } from "@/hooks/usePeriodo";
@@ -72,6 +73,7 @@ export default function App() {
               <Route path="/relatorios" element={<Exige papeis={LEITORES}><Relatorios /></Exige>} />
               <Route path="/cadastros" element={<Exige papeis={SO_ADMIN}><Cadastros /></Exige>} />
               <Route path="/demandas" element={<Exige papeis={TODOS}><Demandas /></Exige>} />
+              <Route path="/remessa" element={<Exige papeis={ANEXA_REMESSA}><DocumentosRemessa /></Exige>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
