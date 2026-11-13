@@ -18,7 +18,9 @@ const Grupo = ({ children }: { children: string }) => (
   <div className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">{children}</div>
 );
 
-export function FiltroPeriodo() {
+// `datasAcima`: as datas vão em cima do botão, para o botão alinhar com os outros
+// filtros de uma linha alinhada por baixo (Pagar / Receber, 13/11/2026).
+export function FiltroPeriodo({ datasAcima = false }: { datasAcima?: boolean } = {}) {
   const { periodo, setPeriodo, de, ate } = usePeriodo();
   const [escolhendo, setEscolhendo] = useState(false);
   const hoje = new Date();
@@ -30,8 +32,15 @@ export function FiltroPeriodo() {
     if (p) setPeriodo(p);
   };
 
+  const datas = (
+    <span className="text-xs tabular-nums text-muted-foreground">
+      {de && ate ? `${fmtData(de)} a ${fmtData(ate)}` : "Sem corte de data"}
+    </span>
+  );
+
   return (
-    <div className="flex flex-col items-start gap-1 sm:items-end">
+    <div className={datasAcima ? "flex flex-col items-start gap-1" : "flex flex-col items-start gap-1 sm:items-end"}>
+      {datasAcima && datas}
       <Select value={serializar(periodo)} onValueChange={handleSelecionar}>
         <SelectTrigger className="h-9 w-56" aria-label="Período">
           <CalendarDays className="mr-2 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -59,9 +68,7 @@ export function FiltroPeriodo() {
           </SelectGroup>
         </SelectContent>
       </Select>
-      <span className="text-xs tabular-nums text-muted-foreground">
-        {de && ate ? `${fmtData(de)} a ${fmtData(ate)}` : "Sem corte de data"}
-      </span>
+      {!datasAcima && datas}
       {escolhendo && (
         <EscolherDatas
           de={de ?? format(hoje, "yyyy-MM-01")}

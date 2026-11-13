@@ -196,7 +196,7 @@ function NovaTransferencia({ entidadeId, entidades, onClose }: { entidadeId: str
         </DialogHeader>
 
         {!contas.isLoading && daEmpresa.length === 0 ? (
-          <p className="text-sm text-amber-700">Esta empresa não tem conta bancária ativa. Cadastre em Cadastros › Contas.</p>
+          <p className="text-sm text-amber-700">Esta empresa não tem conta bancária ativa. Cadastre em Cadastros › Contas bancárias.</p>
         ) : (
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1">

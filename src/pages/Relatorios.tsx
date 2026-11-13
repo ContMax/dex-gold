@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { addMonths, endOfMonth, format, parseISO, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Printer } from "lucide-react";
+import { Printer, Wrench } from "lucide-react";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
@@ -15,13 +15,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SituacaoBadge } from "@/components/SituacaoBadge";
 
-type Dre = Views<"vw_dre">;
 type Resultado = Views<"vw_resultado_mensal">;
 type Fluxo = Views<"vw_fluxo_caixa">;
-type Lanc = Views<"vw_lancamento">;
 
 // Os números vêm prontos das views (vw_dre, vw_resultado_mensal, vw_fluxo_caixa).
 // Aqui só se agrupa por mês para exibir — nenhum saldo é calculado no cliente.
@@ -48,7 +44,26 @@ const colunaPresa = "sticky left-0 z-10 bg-background";
 // Período próprio da aba (não mexe no de Compras/Vendas), começando nos últimos 12 meses.
 const ultimos12Meses = (): Periodo => ({ tipo: "intervalo", de: format(subMonths(new Date(), 11), "yyyy-MM-01"), ate: hoje() });
 
+// Relatórios em pausa (13/11/2026): a página mostra só o aviso, para todos. Os
+// relatórios ficam em RelatoriosCompletos (sem DRE; Fluxo de caixa só para PJ),
+// prontos para voltar trocando o default export.
 export default function Relatorios() {
+  return (
+    <div className="space-y-4">
+      <h1 className="titulo-pagina">Relatórios</h1>
+      <div className="flex flex-col items-center gap-3 rounded-md border bg-background px-6 py-16 text-center">
+        <Wrench className="size-8 text-muted-foreground" aria-hidden />
+        <p className="text-lg font-medium">Página em desenvolvimento / atualização</p>
+        <p className="max-w-md text-sm text-muted-foreground">
+          Os relatórios estão sendo refeitos e voltam em breve. Enquanto isso, os números do dia a dia estão no Painel,
+          em Pagar / Receber e em Compras.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function RelatoriosCompletos() {
   return (
     <PeriodoProvider chave="dexgold.periodo.relatorios" inicial={ultimos12Meses}>
       <PaginaRelatorios />
@@ -77,7 +92,10 @@ function PaginaRelatorios() {
   const deMes = de ? de.slice(0, 7) : [(primeira.data ?? hoje()).slice(0, 7), ateMes].sort()[0];
   const meses = useMemo(() => mesesEntre(deMes, ateMes), [deMes, ateMes]);
   const mesParcial = !!de && !!ate && (!de.endsWith("-01") || ate !== format(endOfMonth(parseISO(ate)), "yyyy-MM-dd"));
-  const entidadeNome = entidades.find((e) => e.id === entidadeId)?.nome ?? "";
+  const entidade = entidades.find((e) => e.id === entidadeId);
+  const entidadeNome = entidade?.nome ?? "";
+  // Fluxo de caixa é de empresa: pessoa física não tem (13/11/2026).
+  const ehPJ = entidade?.tipo === "pj";
 
   return (
     <div className="space-y-4">
@@ -102,170 +120,16 @@ function PaginaRelatorios() {
       {!meses.length ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : (
-        <Tabs defaultValue="dre">
+        <Tabs defaultValue="resultado" key={ehPJ ? "pj" : "pf"}>
           <TabsList className="flex w-full print:hidden sm:inline-flex sm:w-auto">
-            <TabsTrigger value="dre" className="flex-1 sm:flex-none">DRE</TabsTrigger>
             <TabsTrigger value="resultado" className="flex-1 sm:flex-none">Resultado mensal</TabsTrigger>
-            <TabsTrigger value="fluxo" className="flex-1 sm:flex-none">Fluxo de caixa</TabsTrigger>
+            {ehPJ && <TabsTrigger value="fluxo" className="flex-1 sm:flex-none">Fluxo de caixa</TabsTrigger>}
           </TabsList>
-          <TabsContent value="dre"><DreTab entidadeId={entidadeId} meses={meses} /></TabsContent>
           <TabsContent value="resultado"><ResultadoTab entidadeId={entidadeId} meses={meses} /></TabsContent>
-          <TabsContent value="fluxo"><FluxoTab entidadeId={entidadeId} meses={meses} /></TabsContent>
+          {ehPJ && <TabsContent value="fluxo"><FluxoTab entidadeId={entidadeId} meses={meses} /></TabsContent>}
         </Tabs>
       )}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------- DRE
-
-type Linha = { codigo: string; nome: string; natureza: string; porMes: Record<string, number>; total: number };
-type Detalhe = { codigo: string; nome: string; natureza: string; mes: string };
-
-function DreTab({ entidadeId, meses }: { entidadeId: string; meses: string[] }) {
-  const [detalhe, setDetalhe] = useState<Detalhe | null>(null);
-  const de = `${meses[0]}-01`;
-  const ate = `${meses[meses.length - 1]}-01`;
-
-  const dre = useQuery({
-    queryKey: ["dre", entidadeId, de, ate],
-    enabled: !!entidadeId,
-    queryFn: () =>
-      fetchAll<Dre>((f, t) =>
-        supabase.from("vw_dre").select("*").eq("entidade_id", entidadeId).gte("competencia", de).lte("competencia", ate)
-          .order("competencia").order("categoria_codigo").order("natureza").range(f, t)),
-  });
-
-  const { receitas, despesas, totReceitas, totDespesas } = useMemo(() => {
-    const mapa = new Map<string, Linha>();
-    for (const r of dre.data ?? []) {
-      const chave = `${r.natureza}|${r.categoria_codigo}`;
-      const l = mapa.get(chave) ?? { codigo: r.categoria_codigo ?? "", nome: r.categoria_nome ?? "", natureza: r.natureza ?? "", porMes: {}, total: 0 };
-      const mes = (r.competencia ?? "").slice(0, 7);
-      l.porMes[mes] = (l.porMes[mes] ?? 0) + (r.valor ?? 0);
-      l.total += r.valor ?? 0;
-      mapa.set(chave, l);
-    }
-    const linhas = [...mapa.values()].sort((a, b) => a.codigo.localeCompare(b.codigo, "pt-BR", { numeric: true }));
-    const soma = (ls: Linha[]) => {
-      const porMes: Record<string, number> = {};
-      for (const l of ls) for (const [m, v] of Object.entries(l.porMes)) porMes[m] = (porMes[m] ?? 0) + v;
-      return { porMes, total: ls.reduce((s, l) => s + l.total, 0) };
-    };
-    const receitas = linhas.filter((l) => l.natureza === "receber");
-    const despesas = linhas.filter((l) => l.natureza === "pagar");
-    return { receitas, despesas, totReceitas: soma(receitas), totDespesas: soma(despesas) };
-  }, [dre.data]);
-
-  const resultado = (m?: string) =>
-    m ? (totReceitas.porMes[m] ?? 0) - (totDespesas.porMes[m] ?? 0) : totReceitas.total - totDespesas.total;
-
-  const celula = (key: string, v: number | undefined, onClick?: () => void) => (
-    <TableCell key={key} className={cn("whitespace-nowrap text-right tabular-nums", onClick && v && "cursor-pointer hover:underline")} onClick={v ? onClick : undefined}>
-      {v ? brl(v) : <span className="text-muted-foreground">—</span>}
-    </TableCell>
-  );
-
-  const bloco = (titulo: string, ls: Linha[], tot: { porMes: Record<string, number>; total: number }) => (
-    <>
-      <TableRow className="bg-muted/50 font-medium">
-        <TableCell className="sticky left-0 bg-muted/50">{titulo}</TableCell>
-        {meses.map((m) => <TableCell key={m} className="whitespace-nowrap text-right tabular-nums">{brl(tot.porMes[m] ?? 0)}</TableCell>)}
-        <TableCell className="whitespace-nowrap text-right tabular-nums">{brl(tot.total)}</TableCell>
-      </TableRow>
-      {ls.map((l) => (
-        <TableRow key={`${l.natureza}${l.codigo}`}>
-          {/* No celular a categoria quebra linha: presa à esquerda e sem quebra, ela sozinha ocupava a tela. */}
-          <TableCell className="sticky left-0 min-w-[9rem] max-w-[11rem] bg-background pl-6 text-muted-foreground sm:max-w-none sm:whitespace-nowrap">{l.codigo} · {l.nome}</TableCell>
-          {meses.map((m) => celula(m, l.porMes[m], () => setDetalhe({ codigo: l.codigo, nome: l.nome, natureza: l.natureza, mes: m })))}
-          {celula("total", l.total)}
-        </TableRow>
-      ))}
-    </>
-  );
-
-  return (
-    <Card>
-      <CardHeader className={recuo}>
-        <CardTitle className="text-lg">DRE por competência</CardTitle>
-        <CardDescription>
-          Pelo mês a que o fato pertence, não pela data do pagamento. Transferências, aporte e retirada do sócio ficam fora — movem caixa, não são resultado. Clique num valor para ver os lançamentos.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className={recuo}>
-        {dre.isLoading ? <p className="text-sm text-muted-foreground">Carregando…</p> : (
-          <div className="overflow-x-auto rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="sticky left-0 bg-background">Categoria</TableHead>
-                  {meses.map((m) => <TableHead key={m} className="text-right capitalize">{rotuloMes(m)}</TableHead>)}
-                  <TableHead className="text-right">Total</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {bloco("Receitas", receitas, totReceitas)}
-                {bloco("Despesas", despesas, totDespesas)}
-                <TableRow className="border-t-2 font-semibold">
-                  <TableCell className="sticky left-0 bg-background">Resultado</TableCell>
-                  {meses.map((m) => (
-                    <TableCell key={m} className={cn("whitespace-nowrap text-right tabular-nums", resultado(m) < 0 && "text-rose-700")}>{brl(resultado(m))}</TableCell>
-                  ))}
-                  <TableCell className={cn("whitespace-nowrap text-right tabular-nums", resultado() < 0 && "text-rose-700")}>{brl(resultado())}</TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </CardContent>
-      {detalhe && <DetalheDialog entidadeId={entidadeId} detalhe={detalhe} onClose={() => setDetalhe(null)} />}
-    </Card>
-  );
-}
-
-function DetalheDialog({ entidadeId, detalhe, onClose }: { entidadeId: string; detalhe: Detalhe; onClose: () => void }) {
-  const lancs = useQuery({
-    queryKey: ["dre_detalhe", entidadeId, detalhe],
-    queryFn: () =>
-      fetchAll<Lanc>((f, t) =>
-        supabase.from("vw_lancamento").select("*").eq("entidade_id", entidadeId).eq("categoria_codigo", detalhe.codigo)
-          .eq("natureza", detalhe.natureza as "pagar" | "receber").eq("competencia", `${detalhe.mes}-01`).eq("cancelado", false)
-          .order("vencimento").order("id").range(f, t)),
-  });
-  const linhas = lancs.data ?? [];
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{detalhe.codigo} · {detalhe.nome} — <span className="capitalize">{rotuloMes(detalhe.mes)}</span></DialogTitle>
-          <DialogDescription>{linhas.length} lançamento(s) · {brl(linhas.reduce((s, l) => s + (l.valor ?? 0), 0))}</DialogDescription>
-        </DialogHeader>
-        <div className="max-h-[60vh] overflow-y-auto rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Descrição</TableHead>
-                <TableHead>Vencimento</TableHead>
-                <TableHead className="text-right">Valor</TableHead>
-                <TableHead>Situação</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {lancs.isLoading && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
-              {linhas.map((l) => (
-                <TableRow key={l.id}>
-                  <TableCell>{l.descricao}{(l.parcela_total ?? 1) > 1 && <span className="text-xs text-muted-foreground"> · {l.parcela}/{l.parcela_total}</span>}</TableCell>
-                  <TableCell>{fmtData(l.vencimento)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{brl(l.valor)}</TableCell>
-                  <TableCell><SituacaoBadge situacao={l.situacao} /></TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 
