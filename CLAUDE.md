@@ -407,7 +407,7 @@ Dono: Clientes (só leitura) e Usuários. Clientes é paginado no banco (50 por 
 **Pagar / Receber e Conciliação simplificados (13/11/2026, `9067`/`9068`):** abas A pagar · A receber ·
 Transferências (`/transferencias` redireciona para `/lancamentos?aba=transferencias`). Sem cartões de aging: a data de vencimento muda de cor (vencido vermelho, até 7 dias âmbar). Situação
 **Em aberto** (tudo que não foi pago, **sem corte de período**, vencido e a vencer) e **Pagos/Recebidos**
-(período pela data do pagamento) e **Todos** (sem período). **Compra de ouro paga não aparece** (`compra_id` quitado): não é conta
+(período pela data do pagamento) e **Todos**. O filtro de período (o mesmo das outras telas) vale nas três: Em aberto e Todos pela **emissão** (em Em aberto, o vencido aparece sempre), Pagos pela data do pagamento. **Compra de ouro paga não aparece** (`compra_id` quitado): não é conta
 a pagar, está em Compras. Colunas: vencimento, descrição (com "lançado por … em …" ou "gerado pelo
 sistema"), categoria, valor, situação. Filtro de categoria só com as que estão na lista. Venda à Aurora
 em **1.3 Venda Aurora**. Conciliação: uma lista das linhas do extrato com o que cada uma é no sistema

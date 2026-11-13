@@ -76,14 +76,17 @@ function LancamentosEmpresa() {
     setCategoria("todas"); setBusca("");
   }
 
-  // Em aberto = o que ainda não foi pago, vencido ou a vencer, sem corte de data
+  // Período (o mesmo das outras telas, 13/11/2026): Em aberto e Todos pela data de
+  // emissão — a NF da Aurora de 09/11 aparece em novembro, mesmo vencendo em dezembro;
+  // em Em aberto, o que já venceu aparece sempre, de qualquer mês. Antes: Em aberto
+  // = o que ainda não foi pago, vencido ou a vencer, sem corte de data
   // (13/11/2026: as NFs da Aurora de novembro vencem em dezembro e sumiam).
   // Pagos = pela data do pagamento, no período escolhido.
   // Compra de ouro paga na hora não é conta a pagar: está em Compras. Só volta
   // aqui se ainda estiver em aberto.
   const pagos = situacao === "pagos";
   const lancamentos = useQuery({
-    queryKey: ["lancamentos", entidadeId, natureza, situacao, pagos ? periodo.de : null, pagos ? periodo.ate : null],
+    queryKey: ["lancamentos", entidadeId, natureza, situacao, periodo.de, periodo.ate],
     enabled: !!entidadeId && aba !== "transferencias",
     queryFn: () =>
       fetchAll<Lanc>((f, t) => {
@@ -96,10 +99,14 @@ function LancamentosEmpresa() {
         }
         if (situacao === "todos") {
           // Tudo menos cancelado; compra de ouro paga continua fora.
-          return q.neq("situacao", "cancelado").or("compra_id.is.null,saldo.gt.0")
-            .order("vencimento", { ascending: false }).order("id").range(f, t);
+          q = q.neq("situacao", "cancelado").or("compra_id.is.null,saldo.gt.0");
+          if (periodo.de) q = q.gte("emissao", periodo.de);
+          if (periodo.ate) q = q.lte("emissao", periodo.ate);
+          return q.order("vencimento", { ascending: false }).order("id").range(f, t);
         }
-        return q.in("situacao", ABERTOS).order("vencimento").order("id").range(f, t);
+        q = q.in("situacao", ABERTOS);
+        if (periodo.de && periodo.ate) q = q.or(`and(emissao.gte.${periodo.de},emissao.lte.${periodo.ate}),vencimento.lt.${hoje()}`);
+        return q.order("vencimento").order("id").range(f, t);
       }),
   });
 
@@ -164,7 +171,7 @@ function LancamentosEmpresa() {
             <SelectItem value="todos">Todos</SelectItem>
           </SelectContent>
         </Select>
-        {pagos && <FiltroPeriodo datasAcima />}
+        <FiltroPeriodo datasAcima />
         <Select value={categoria} onValueChange={setCategoria}>
           <SelectTrigger className="w-56" aria-label="Categoria"><SelectValue /></SelectTrigger>
           <SelectContent>
