@@ -99,15 +99,30 @@ Deno.serve(async (req) => {
     const ativo = corpo.ativo !== false;
     const { data: alvo } = await db.from("usuario").select("id, papel").eq("id", id).maybeSingle();
     if (!alvo) return erro("Usuário não encontrado.", 404);
+    // Nome, papel e ativo valem para o portal inteiro: o dono só mexe neles se TODAS
+    // as empresas do alvo forem dele. Alvo que também é de outra empresa (ex.: o
+    // dono das quatro) ele só liga ou desliga das empresas dele — o resto fica.
+    let soVinculos = false;
     if (quem.papel === "dono") {
       if (!DO_CLIENTE(alvo.papel as Papel)) return erro("O dono não altera usuários da ContMax.", 403);
       if (id !== quem.id) {
         const { data: dele } = await db.from("usuario_entidade").select("entidade_id").eq("usuario_id", id);
-        if (!(dele ?? []).some((x) => minhas!.includes(x.entidade_id))) return erro("Este usuário não é das suas empresas.", 403);
+        const empresas = (dele ?? []).map((x) => x.entidade_id as string);
+        if (!empresas.some((e) => minhas!.includes(e))) return erro("Este usuário não é das suas empresas.", 403);
+        soVinculos = empresas.some((e) => !minhas!.includes(e));
+      } else if (papel !== alvo.papel || !ativo) {
+        return erro("Você não muda o próprio papel nem se desativa.", 403);
       }
     }
-    const { error } = await db.from("usuario").update({ nome, papel, ativo }).eq("id", id);
-    if (error) return erro(error.message, 400);
+    if (soVinculos) {
+      const { data: atual } = await db.from("usuario").select("nome, papel, ativo").eq("id", id).single();
+      if (atual && (atual.nome !== nome || atual.papel !== papel || atual.ativo !== ativo)) {
+        return erro("Este usuário também é de outra empresa: você só pode marcar ou desmarcar as suas empresas.", 403);
+      }
+    } else {
+      const { error } = await db.from("usuario").update({ nome, papel, ativo }).eq("id", id);
+      if (error) return erro(error.message, 400);
+    }
     try {
       await gravarEmpresas(id);
     } catch (e) {
