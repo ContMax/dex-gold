@@ -330,6 +330,8 @@ function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | n
   const [desconto, setDesconto] = useState("0");
 
   const conta = contaId || contas.data?.[0]?.id || "";
+  // Recebimento sem juros nem desconto (13/11/2026): a Aurora paga o valor da NF.
+  const comAcrescimos = lanc.natureza === "pagar";
 
   const salvar = useMutation({
     mutationFn: async () => {
@@ -338,8 +340,8 @@ function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | n
         conta_id: conta,
         data,
         valor: Number(valor),
-        juros: Number(juros) || 0,
-        desconto: Number(desconto) || 0,
+        juros: comAcrescimos ? Number(juros) || 0 : 0,
+        desconto: comAcrescimos ? Number(desconto) || 0 : 0,
         criado_por: userId,
       });
       if (error) throw error;
@@ -378,10 +380,12 @@ function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | n
           </div>
           <div className="space-y-1"><Label>Data</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
           <div className="space-y-1"><Label>Valor</Label><Input type="number" step="0.01" min="0.01" value={valor} onChange={(e) => setValor(e.target.value)} /></div>
-          <div className="space-y-1"><Label>Juros</Label><Input type="number" step="0.01" min="0" value={juros} onChange={(e) => setJuros(e.target.value)} /></div>
-          <div className="space-y-1"><Label>Desconto</Label><Input type="number" step="0.01" min="0" value={desconto} onChange={(e) => setDesconto(e.target.value)} /></div>
+          {comAcrescimos && <>
+            <div className="space-y-1"><Label>Juros</Label><Input type="number" step="0.01" min="0" value={juros} onChange={(e) => setJuros(e.target.value)} /></div>
+            <div className="space-y-1"><Label>Desconto</Label><Input type="number" step="0.01" min="0" value={desconto} onChange={(e) => setDesconto(e.target.value)} /></div>
+          </>}
         </div>
-        <p className="text-xs text-muted-foreground">O que quita o lançamento é valor − juros + desconto. Juros e desconto entram no caixa, não no principal.</p>
+        {comAcrescimos && <p className="text-xs text-muted-foreground">O que quita o lançamento é valor − juros + desconto. Juros e desconto entram no caixa, não no principal.</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
           <Button disabled={!conta || !data || Number(valor) <= 0 || salvar.isPending} onClick={() => salvar.mutate()}>Confirmar baixa</Button>
