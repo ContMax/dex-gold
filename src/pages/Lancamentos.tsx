@@ -339,8 +339,8 @@ function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | n
               <p className="text-xs text-amber-700">
                 Nenhuma conta bancária ativa nesta empresa — sem ela não há de onde baixar.{" "}
                 {ehAdmin
-                  ? <><Link to="/cadastros?aba=contas" className="underline">Cadastre em Cadastros › Contas</Link>.</>
-                  : "Peça a um administrador para cadastrar em Cadastros › Contas."}
+                  ? <><Link to="/cadastros?aba=contas" className="underline">Cadastre em Cadastros › Contas bancárias</Link>.</>
+                  : "Peça a um administrador para cadastrar em Cadastros › Contas bancárias."}
               </p>
             )}
           </div>

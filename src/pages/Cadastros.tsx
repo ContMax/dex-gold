@@ -428,7 +428,7 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
 // Admin: o que sobrou. Dono: Clientes (só leitura) e Usuários.
 const ABAS: { valor: string; rotulo: string; papeis: string[] }[] = [
   { valor: "entidades", rotulo: "Empresas e sócios", papeis: ["admin"] },
-  { valor: "contas", rotulo: "Contas", papeis: ["admin"] },
+  { valor: "contas", rotulo: "Contas bancárias", papeis: ["admin"] },
   { valor: "clientes", rotulo: "Clientes", papeis: ["admin", "dono"] },
   { valor: "integracoes", rotulo: "Integrações", papeis: ["admin"] },
   { valor: "usuarios", rotulo: "Usuários", papeis: ["admin", "dono"] },
