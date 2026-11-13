@@ -440,7 +440,7 @@ export default function Compras() {
               <TableHead>
                 <FiltroCabecalho rotulo="Situação" valor={situacao} padrao="confirmada" opcoes={SITUACOES_CAB} onChange={(v) => setSituacao(v as FiltroSituacao)} />
               </TableHead>
-              {aurora && <TableHead>Remessa</TableHead>}
+              {aurora && <TableHead>Documentos</TableHead>}
               <TableHead>
                 <FiltroCabecalho rotulo="Enviado" valor={filtroEnviado} padrao="todas" opcoes={ENVIADO_CAB} onChange={(v) => setFiltroEnviado(v as FiltroEnviado)} />
               </TableHead>
