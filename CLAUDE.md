@@ -116,7 +116,7 @@ nota tem um valor só, então a mista com ouro conta inteira no ouro; por quilat
 AURORA MINERALS, informa a origem numa planilha deles no SharePoint ("OPERAÇÕES - REC JOIAS
 VAREJO"). Em Compras (lista por data) há checkbox por linha e uma barra que age sobre as
 **selecionadas ou, sem seleção, a lista inteira**: Relatório PDF (`src/client/relatorioCompras.ts`)
-e DANFEs (.zip). **Copiar para a Aurora e Planilha .xlsx exigem seleção** (o que vai para a
+e DANFEs (.zip) — na Dex, **Baixar ZIP para Remessa** (ver abaixo). **Copiar para a Aurora e Planilha .xlsx exigem seleção** (o que vai para a
 Aurora é escolhido linha a linha). `compra.enviado` = já informado à Aurora (filtro "Enviado"
 ao lado da situação). **Verificar enviadas** (`src/client/aurora/VerificarEnviadas.tsx`): a
 planilha da Aurora é uma só e cumulativa, então ele lê a planilha **baixada** (CSV ou .xlsx;
@@ -125,10 +125,26 @@ o portal não acessa o SharePoint), pega as NFs da coluna NOTA FISCAL (COMPRA) e
 enviada** (a planilha lista "OPERAÇÃO CANCELADA" + NF, e isso não conta): trigger da `9062` zera
 `enviado` em toda cancelada, e a tela mostra "—" no lugar do botão. **NF cancelada e reemitida**
 (12/11/2026): a planilha fica com o número antigo; a compra do mesmo cliente, até 15 dias depois e
-com NF maior (de preferência o mesmo valor), herda o Sim — 63990324–341 viraram 63990342–363. Mostra a prévia e só grava
+com NF maior (de preferência o mesmo valor), herda o Sim — 63990324–341 viraram 63990342–363. Desde
+13/11 segue a cadeia (reemitida que também foi cancelada → a seguinte) e, sem candidata do mesmo
+cliente, aceita a de **mesmo valor de outro cliente**, marcada "confira" na prévia (63990323 JORGE →
+337 ELISABETH → 349). Mostra a prévia e só grava
 ao aplicar. Não há "marcar todas" em lote fora disso. **Só a Dex Gold vende para a Aurora:**
 Copiar, .xlsx e Verificar enviadas só aparecem com ela selecionada (`vendeParaAurora`, pelo
-CNPJ, em `linhas.ts`); a L'FEMME vê só Relatório PDF e DANFEs. Formato da Aurora em
+CNPJ, em `linhas.ts`); a L'FEMME vê só Relatório PDF e DANFEs.
+
+**Remessa à Aurora (13/11/2026, `9065`, `src/client/remessa/`).** Além da planilha, a Aurora
+recebe um ZIP com uma pasta por compra: documento do cliente (frente/verso, vários arquivos), foto
+da balança, Nota Fiscal e comprovante de pagamento. Os arquivos ficam na tabela `documento`
+(tipos `identidade`, `foto_balanca`, `danfe_entrada`, `comprovante_pagamento`) e no bucket privado
+`remessa` (`{compra_id}/{uuid}-{nome}`, só PNG/JPG/PDF, 20 MB). Em Compras (só Dex): coluna
+**Remessa** ("3/4", abre os arquivos), **Baixar ZIP para Remessa** (avisa o que falta e deixa gerar
+mesmo assim; a NF vem do Bling quando não há uma anexada; falta e falha vão para o LEIA-ME.txt) e
+**Remessas** (histórico, com "baixar de novo"). Gerar o ZIP chama `fn_registrar_remessa`, que grava
+`remessa`/`remessa_compra` (com o que faltava na hora) e **marca as compras como enviadas**; se o
+ZIP falhar, nada é gravado. **Quem anexa:** ContMax e o **funcionário** da empresa da compra
+(`fn_pode_anexar_compra`, por `usuario_entidade`), na tela "Documentos da remessa" (`/remessa`,
+sem valores: lista de `fn_remessa_pendencias`); funcionário só remove o que ele enviou; dono só lê. Formato da Aurora em
 `src/client/aurora/linhas.ts`. Linha enviada = fundo #2F5D6A (cor da Alpha Minerals) e a logo
 `public/client/logo-alpha-minerals.png` no lugar do "Sim" (12/11/2026). ⚠ **A planilha da Aurora tem fórmula em I, J, L, O e P
 (PESO NF, VALOR UNITÁRIO, DOCUMENTAÇÃO, ACUMULADO, QTD): nunca colar por cima** — por isso a
@@ -374,11 +390,23 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
   por trigger em `demanda_evento` e pelo pg_cron `demandas-prazos` (06:05). Responsável e
   criador recebem, menos quem agiu. Pela API só se marca `lida_em`.
 
-**Criar um login (fluxo pelo Supabase):**
-1. **Authentication → Users → Add user → Create new user** (e-mail, senha, *Auto Confirm User*).
-   O trigger `trg_usuario_de_login` cria a linha em `usuario` sozinho, como **funcionario**.
-2. No portal, **Cadastros → Usuários**: escolher o papel e, para dono/funcionário, as empresas.
-3. **Desativar** (sem apagar histórico): desmarcar *Ativo* na mesma tela.
+**Criar um login (13/11/2026, `9066`):** no portal, **Cadastros → Usuários → Novo usuário**
+(nome, e-mail, senha gerada, papel, empresas). A Edge Function `usuarios` cria o login no Auth já
+confirmado (o trigger `trg_usuario_de_login` põe a linha em `usuario`) e grava papel e empresas;
+se falhar no meio, apaga o login. **Admin** cadastra qualquer papel; **dono** só funcionário ou dono,
+das empresas dele (`fn_empresas_do_usuario`: as de `usuario_entidade`; dono sem nenhuma = todas),
+e só altera quem é funcionário/dono dessas empresas — vínculos com outras empresas ficam.
+`fn_usuarios()` lista para o dono só esses. **Desativar** (sem apagar histórico): desmarcar *Ativo*.
+Deploy: `npx supabase functions deploy usuarios --project-ref rjkbqfchdisrxtuqojfh` (`verify_jwt = false`;
+a função valida o JWT, como as do Bling).
+
+**Cadastros por papel (13/11/2026):** Categorias, Fornecedores, Cotação do ouro e Parâmetros saíram
+do front (as tabelas ficam). Admin: Empresas e sócios, Contas, Clientes, Integrações, Usuários.
+Dono: Clientes (só leitura) e Usuários. Clientes é paginado no banco (50 por página, com busca).
+
+**Relatórios em pausa (13/11/2026):** a página mostra "Página em desenvolvimento / atualização" para
+todos. O código fica em `RelatoriosCompletos` (`src/pages/Relatorios.tsx`), sem DRE e com Fluxo de
+caixa só para PJ; para reabrir, trocar o default export.
 
 ## Pendências deste repo
 

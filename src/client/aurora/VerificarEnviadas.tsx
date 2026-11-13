@@ -119,7 +119,14 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
                   </summary>
                   <ul className="mt-2 max-h-40 space-y-0.5 overflow-auto text-xs tabular-nums text-muted-foreground">
                     {resultado.reemitidas.map((r) => (
-                      <li key={r.nova.id}>NF {r.cancelada.nf_entrada} → {r.nova.nf_entrada} · {r.nova.pessoa_nome}</li>
+                      <li key={r.nova.id}>
+                        NF {[r.cancelada, ...r.via, r.nova].map((c) => c.nf_entrada).join(" → ")} · {r.nova.pessoa_nome}
+                        {r.outroCliente && (
+                          <span className="ml-1 font-medium text-amber-700 dark:text-amber-400">
+                            (reemitida para outro cliente — confira; antes: {r.cancelada.pessoa_nome})
+                          </span>
+                        )}
+                      </li>
                     ))}
                   </ul>
                 </details>
