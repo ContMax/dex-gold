@@ -326,12 +326,9 @@ function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | n
   const [contaId, setContaId] = useState("");
   const [data, setData] = useState(hoje());
   const [valor, setValor] = useState(String(lanc.saldo ?? 0));
-  const [juros, setJuros] = useState("0");
-  const [desconto, setDesconto] = useState("0");
 
   const conta = contaId || contas.data?.[0]?.id || "";
-  // Recebimento sem juros nem desconto (13/11/2026): a Aurora paga o valor da NF.
-  const comAcrescimos = lanc.natureza === "pagar";
+  // Sem juros nem desconto na tela (13/11/2026, pedido do usuário): a baixa é o valor pago.
 
   const salvar = useMutation({
     mutationFn: async () => {
@@ -340,8 +337,6 @@ function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | n
         conta_id: conta,
         data,
         valor: Number(valor),
-        juros: comAcrescimos ? Number(juros) || 0 : 0,
-        desconto: comAcrescimos ? Number(desconto) || 0 : 0,
         criado_por: userId,
       });
       if (error) throw error;
@@ -380,12 +375,7 @@ function BaixaDialog({ lanc, userId, onClose }: { lanc: Lanc; userId: string | n
           </div>
           <div className="space-y-1"><Label>Data</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
           <div className="space-y-1"><Label>Valor</Label><Input type="number" step="0.01" min="0.01" value={valor} onChange={(e) => setValor(e.target.value)} /></div>
-          {comAcrescimos && <>
-            <div className="space-y-1"><Label>Juros</Label><Input type="number" step="0.01" min="0" value={juros} onChange={(e) => setJuros(e.target.value)} /></div>
-            <div className="space-y-1"><Label>Desconto</Label><Input type="number" step="0.01" min="0" value={desconto} onChange={(e) => setDesconto(e.target.value)} /></div>
-          </>}
         </div>
-        {comAcrescimos && <p className="text-xs text-muted-foreground">O que quita o lançamento é valor − juros + desconto. Juros e desconto entram no caixa, não no principal.</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
           <Button disabled={!conta || !data || Number(valor) <= 0 || salvar.isPending} onClick={() => salvar.mutate()}>Confirmar baixa</Button>
