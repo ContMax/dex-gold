@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useCategorias } from "@/hooks/useCadastros";
+import { categoriasDoEscopo } from "@/client/pf/dados";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 // "Baixar pelo extrato" (9034). O banco propõe o que cada linha pendente é
@@ -21,7 +24,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 type Extrato = Views<"vw_extrato_pendente">;
 type Baixa = Views<"vw_baixa_pendente">;
 type Sugestao = { extrato_item_id: string; tipo: string | null; confianca: string | null; ids: string[] | null; descricao: string | null; candidatos: number };
-type Filtro = "certa" | "provavel" | "nada";
 type Titulo = { id: string; descricao: string; vencimento: string; saldo: number; situacao: string };
 
 const ABERTO = ["aberto", "parcial", "vencido", "parcial_vencido"];
@@ -33,8 +35,9 @@ async function aceitar(extratoId: string, tipo: string, ids: string[]) {
   if (error) throw new Error(mensagemErro(error));
 }
 
-// `extrato` já vem cortado pelo período da tela; `totalPendentes` (a conta inteira) é o
-// que decide quando refazer as sugestões — trocar o período só filtra o que se vê.
+// Lista única da Conciliação (13/11/2026): cada linha do extrato com o que ela é
+// no sistema. Com par: Confirmar. Sem par: Lançar (vira lançamento já pago e
+// conciliado, fn_lancar_pelo_extrato), Escolher à mão ou Ignorar.
 export function SugestoesExtrato({ contaId, entidadeId, extrato, totalPendentes, baixas, onMudou, onIgnorar }: {
   contaId: string;
   entidadeId: string;
@@ -44,11 +47,13 @@ export function SugestoesExtrato({ contaId, entidadeId, extrato, totalPendentes,
   onMudou: () => void;
   onIgnorar: (e: Extrato) => void;
 }) {
-  const [filtro, setFiltro] = useState<Filtro>("certa");
+  const [busca, setBusca] = useState("");
+  const [qtd, setQtd] = useState(LOTE);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [lote, setLote] = useState<{ feitas: number; total: number } | null>(null);
   const [confirmarLote, setConfirmarLote] = useState(false);
   const [escolher, setEscolher] = useState<Extrato | null>(null);
+  const [lancar, setLancar] = useState<Extrato | null>(null);
 
   const sugestoes = useQuery({
     queryKey: ["conciliacao", "sugestoes", contaId, totalPendentes, baixas.length],
@@ -60,21 +65,19 @@ export function SugestoesExtrato({ contaId, entidadeId, extrato, totalPendentes,
     },
   });
 
-  const porLinha = useMemo(() => new Map(extrato.map((e) => [e.extrato_item_id!, e])), [extrato]);
-  const linhas = (sugestoes.data ?? [])
-    .map((s) => ({ s, e: porLinha.get(s.extrato_item_id) }))
-    .filter((x): x is { s: Sugestao; e: Extrato } => !!x.e)
+  const porLinha = useMemo(() => new Map((sugestoes.data ?? []).map((s) => [s.extrato_item_id, s])), [sugestoes.data]);
+  const linhas = extrato
+    .map((e) => ({ e, s: porLinha.get(e.extrato_item_id!) }))
     .sort((a, b) => (a.e.data ?? "").localeCompare(b.e.data ?? ""));
-  const grupo = (f: Filtro) => linhas.filter(({ s }) => (f === "nada" ? !s.tipo : s.confianca === f));
-  const certas = grupo("certa");
+  const certas = linhas.filter((x): x is { e: Extrato; s: Sugestao } => !!x.s?.tipo && x.s.confianca === "certa");
+  const filtradas = linhas.filter(({ e, s }) => casaBusca(busca, [e.descricao, e.memo, s?.descricao], e.valor));
   const soma = (xs: { e: Extrato }[]) => xs.reduce((t, x) => t + Math.abs(x.e.valor ?? 0), 0);
-  const visiveis = grupo(filtro);
 
   async function handleAceitar(s: Sugestao) {
     setOcupado(s.extrato_item_id);
     try {
       await aceitar(s.extrato_item_id, s.tipo!, s.ids!);
-      toast.success(s.tipo === "titulos" ? "Títulos baixados e conciliados." : "Conciliado com a baixa.");
+      toast.success("Confirmado.");
       onMudou();
     } catch (e) {
       toast.error((e as Error).message);
@@ -99,100 +102,96 @@ export function SugestoesExtrato({ contaId, entidadeId, extrato, totalPendentes,
     }
     setLote(null);
     onMudou();
-    if (erros.length) toast.warning(`${alvo.length - erros.length} de ${alvo.length} aceitas. ${erros.length} com erro: ${erros[0]}`);
-    else toast.success(`${alvo.length} linha(s) conciliada(s).`);
+    if (erros.length) toast.warning(`${alvo.length - erros.length} de ${alvo.length} confirmadas. ${erros.length} com erro: ${erros[0]}`);
+    else toast.success(`${alvo.length} linha(s) confirmada(s).`);
   }
 
-  const abas: { f: Filtro; rotulo: string }[] = [
-    { f: "certa", rotulo: "Certas" },
-    { f: "provavel", rotulo: "Prováveis" },
-    { f: "nada", rotulo: "Sem correspondência" },
-  ];
-
   return (
-    <section aria-labelledby="sugestoes-titulo" className="rounded-md border bg-background">
+    <section aria-labelledby="extrato-titulo" className="rounded-md border bg-background">
       <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
         <div className="mr-auto">
-          <h2 id="sugestoes-titulo" className="font-semibold">Sugestões do extrato</h2>
+          <h2 id="extrato-titulo" className="font-semibold">
+            Linhas do extrato para conferir <span className="ml-1 rounded-full bg-muted px-2 text-xs font-normal tabular-nums">{linhas.length}</span>
+          </h2>
           <p className="text-xs text-muted-foreground">
-            O sistema propõe; você confere e aceita. Aceitar baixa os títulos na data do extrato, ou casa com a baixa que já existe.
+            Cada movimento do banco precisa ter o seu registro no sistema. Onde o sistema achou, confirme; onde não achou, lance ou ignore.
           </p>
         </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2 top-2.5 size-4 text-muted-foreground" aria-hidden />
+          <Input className="h-9 w-48 pl-8" placeholder="Buscar texto ou valor" aria-label="Buscar no extrato" value={busca} onChange={(e) => { setBusca(e.target.value); setQtd(LOTE); }} />
+        </div>
         <Button disabled={!certas.length || !!lote || !!ocupado} onClick={() => setConfirmarLote(true)}>
-          {lote ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Aceitando {lote.feitas} de {lote.total}…</> : `Aceitar ${certas.length} certa(s)`}
+          {lote ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Confirmando {lote.feitas} de {lote.total}…</> : `Confirmar ${certas.length} certa(s)`}
         </Button>
       </div>
 
-      <div role="tablist" aria-label="Filtrar sugestões" className="flex flex-wrap gap-1 border-b px-3 py-2">
-        {abas.map(({ f, rotulo }) => {
-          const n = grupo(f).length;
+      {sugestoes.isLoading && <p className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> Procurando no sistema…</p>}
+      {sugestoes.isError && <p className="px-4 py-6 text-sm text-destructive">{(sugestoes.error as Error).message}</p>}
+      {sugestoes.isSuccess && filtradas.length === 0 && (
+        <p className="px-4 py-6 text-center text-sm text-muted-foreground">{busca.trim() ? "Nada encontrado." : "Nenhuma linha do extrato para conferir neste período."}</p>
+      )}
+
+      <ul className="divide-y">
+        {sugestoes.isSuccess && filtradas.slice(0, qtd).map(({ e, s }) => {
+          const entrada = (e.valor ?? 0) > 0;
           return (
-            <button key={f} role="tab" aria-selected={filtro === f} onClick={() => setFiltro(f)}
-              className={cn("rounded-md px-3 py-1.5 text-sm transition-colors",
-                filtro === f ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-              {rotulo} <span className="tabular-nums opacity-80">{n}</span>
-            </button>
+            <li key={e.extrato_item_id} className="grid gap-2 px-4 py-3 text-sm md:grid-cols-[5.5rem_minmax(0,1fr)_8rem] md:items-start md:gap-x-4">
+              <span className="tabular-nums text-muted-foreground">{fmtData(e.data)}</span>
+              <div className="min-w-0">
+                <div className="truncate" title={`${e.descricao ?? ""} ${e.memo ?? ""}`}>{e.descricao} <span className="text-muted-foreground">{e.memo}</span></div>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  {s?.tipo ? (
+                    <>
+                      <span className="min-w-0 flex-1 text-muted-foreground">
+                        <span aria-hidden>→ </span>
+                        {s.tipo === "baixa" ? "Já está no sistema: " : entrada ? "Recebimento de " : "Pagamento de "}
+                        <span className="text-foreground">{s.descricao}</span>
+                        {s.confianca !== "certa" && <Badge variant="outline" className="ml-2 border-amber-200 bg-amber-100 text-amber-800">confira</Badge>}
+                        {s.candidatos > 1 && <span> · {s.candidatos} opções</span>}
+                      </span>
+                      <span className="flex gap-1">
+                        <Button size="sm" disabled={!!ocupado || !!lote} onClick={() => handleAceitar(s)}>
+                          {ocupado === s.extrato_item_id ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} Confirmar
+                        </Button>
+                        <Button size="sm" variant="ghost" disabled={!!lote} onClick={() => setEscolher(e)}>Outro</Button>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex-1 text-muted-foreground">→ Não achei no sistema. {entrada ? "Uma entrada" : "Uma saída"} sem registro: lance, escolha à mão ou ignore.</span>
+                      <span className="flex gap-1">
+                        <Button size="sm" variant="outline" disabled={!!lote} onClick={() => setLancar(e)}>Lançar</Button>
+                        <Button size="sm" variant="ghost" disabled={!!lote} onClick={() => setEscolher(e)}>Escolher</Button>
+                        <Button size="sm" variant="ghost" onClick={() => onIgnorar(e)}>Ignorar</Button>
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+              <span className={cn("font-medium tabular-nums md:text-right", entrada ? "text-emerald-700" : "text-rose-700")}>{brl(e.valor)}</span>
+            </li>
           );
         })}
-        <span className="ml-auto self-center text-xs tabular-nums text-muted-foreground">{brl(soma(visiveis))}</span>
-      </div>
-
-      <div className="max-h-[50vh] overflow-auto">
-        {sugestoes.isLoading && <p className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> Procurando correspondências…</p>}
-        {sugestoes.isError && <p className="px-4 py-6 text-sm text-destructive">{(sugestoes.error as Error).message}</p>}
-        {sugestoes.isSuccess && visiveis.length === 0 && (
-          <p className="px-4 py-6 text-sm text-muted-foreground">
-            {filtro === "certa" ? "Nenhuma sugestão certa agora." : filtro === "provavel" ? "Nenhuma sugestão provável." : "Toda linha pendente tem alguma sugestão."}
-          </p>
-        )}
-        <ul className="divide-y">
-          {visiveis.map(({ s, e }) => (
-            <li key={s.extrato_item_id} className="grid gap-2 px-4 py-3 text-sm md:grid-cols-[5.5rem_minmax(0,1fr)_8rem_minmax(0,1.4fr)_auto] md:items-center md:gap-4">
-              <span className="tabular-nums text-muted-foreground">{fmtData(e.data)}</span>
-              <span className="truncate" title={`${e.descricao ?? ""} ${e.memo ?? ""}`}>{e.descricao} <span className="text-muted-foreground">{e.memo}</span></span>
-              <span className={cn("font-medium tabular-nums md:text-right", (e.valor ?? 0) < 0 ? "text-rose-700" : "text-emerald-700")}>{brl(e.valor)}</span>
-              <span className="min-w-0">
-                {s.tipo ? (
-                  <span className="flex items-start gap-2">
-                    <Badge variant="outline" className={cn("shrink-0 font-medium",
-                      s.confianca === "certa" ? "border-emerald-200 bg-emerald-100 text-emerald-800" : "border-amber-200 bg-amber-100 text-amber-800")}>
-                      {s.confianca === "certa" ? "Certa" : "Provável"}
-                    </Badge>
-                    <span className="line-clamp-2">{s.tipo === "titulos" ? "Baixar " : "Casar com "}{s.descricao}
-                      {s.candidatos > 1 && <span className="text-muted-foreground"> · {s.candidatos} alternativas</span>}
-                    </span>
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground">Nenhum título ou baixa com esse valor. Transferência, aporte ou tarifa? Lance e volte, ou ignore.</span>
-                )}
-              </span>
-              <span className="flex flex-wrap gap-2 md:justify-end">
-                {s.tipo && (
-                  <Button size="sm" disabled={!!ocupado || !!lote} onClick={() => handleAceitar(s)}>
-                    {ocupado === s.extrato_item_id ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} Aceitar
-                  </Button>
-                )}
-                <Button size="sm" variant="outline" disabled={!!lote} onClick={() => setEscolher(e)}>Escolher</Button>
-                {!s.tipo && <Button size="sm" variant="ghost" onClick={() => onIgnorar(e)}>Ignorar</Button>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      </ul>
+      {sugestoes.isSuccess && filtradas.length > qtd && (
+        <button type="button" className="w-full border-t px-3 py-2 text-sm text-muted-foreground hover:bg-accent" onClick={() => setQtd((v) => v + LOTE)}>
+          Mostrar mais ({filtradas.length - qtd} restantes)
+        </button>
+      )}
 
       <Dialog open={confirmarLote} onOpenChange={setConfirmarLote}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Aceitar {certas.length} sugestão(ões) certa(s)?</DialogTitle>
+            <DialogTitle>Confirmar {certas.length} linha(s)?</DialogTitle>
             <DialogDescription>
-              {certas.filter((x) => x.s.tipo === "titulos").length} entrada(s) baixam títulos em aberto na data do extrato;{" "}
-              {certas.filter((x) => x.s.tipo === "baixa").length} linha(s) casam com baixas já lançadas. Total de {brl(soma(certas))}.
+              {certas.filter((x) => x.s.tipo === "titulos").length} dão baixa em títulos em aberto na data do extrato;{" "}
+              {certas.filter((x) => x.s.tipo === "baixa").length} já estavam lançadas e só são ligadas ao banco. Total de {brl(soma(certas))}.
             </DialogDescription>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground">Dá para desfazer depois, linha a linha, apagando a conciliação e a baixa em Pagar / Receber.</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmarLote(false)}>Voltar</Button>
-            <Button onClick={handleAceitarCertas}>Aceitar todas</Button>
+            <Button onClick={handleAceitarCertas}>Confirmar todas</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -201,7 +200,70 @@ export function SugestoesExtrato({ contaId, entidadeId, extrato, totalPendentes,
         <EscolherDialog linha={escolher} entidadeId={entidadeId} baixas={baixas} onFechar={() => setEscolher(null)}
           onFeito={() => { setEscolher(null); onMudou(); }} />
       )}
+      {lancar && <LancarDialog linha={lancar} onFechar={() => setLancar(null)} onFeito={() => { setLancar(null); onMudou(); }} />}
     </section>
+  );
+}
+
+const LOTE = 30;
+// Compra de ouro nasce em Compras, nunca de uma linha do banco.
+const COMPRA = ["2.1", "2.6"];
+
+const semAcento = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Busca por texto ou por valor ("1200", "1.200,50"). */
+function casaBusca(busca: string, textos: (string | null | undefined)[], valor: number | null | undefined) {
+  const t = semAcento(busca.trim());
+  if (!t) return true;
+  if (textos.some((x) => semAcento(x).includes(t))) return true;
+  const n = Number(t.replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(n) && n !== 0 && Math.abs(Math.abs(valor ?? 0) - n) < 0.005;
+}
+
+/** Linha do banco sem registro (tarifa, imposto, despesa paga direto): vira lançamento já pago e conciliado. */
+function LancarDialog({ linha, onFechar, onFeito }: { linha: Extrato; onFechar: () => void; onFeito: () => void }) {
+  const natureza = (linha.valor ?? 0) > 0 ? "receber" : "pagar";
+  const categorias = useCategorias();
+  const opcoes = categoriasDoEscopo(categorias.data, false).filter((c) => c.natureza === natureza && c.codigo.includes(".") && !COMPRA.includes(c.codigo));
+  const [categoria, setCategoria] = useState("");
+  const [gravando, setGravando] = useState(false);
+
+  async function handleGravar() {
+    setGravando(true);
+    try {
+      const { error } = await supabase.rpc("fn_lancar_pelo_extrato", { p_itens: [{ extrato_item_id: linha.extrato_item_id, categoria_id: categoria }] });
+      if (error) throw new Error(mensagemErro(error));
+      toast.success("Lançado e conferido.");
+      onFeito();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setGravando(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onFechar()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Lançar {natureza === "pagar" ? "saída" : "entrada"} de {brl(linha.valor)}</DialogTitle>
+          <DialogDescription>{fmtData(linha.data)} · {linha.descricao} {linha.memo}</DialogDescription>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          Vira um lançamento {natureza === "pagar" ? "pago" : "recebido"} nesta data, já ligado a esta linha do banco.
+        </p>
+        <Select value={categoria} onValueChange={setCategoria}>
+          <SelectTrigger aria-label="Categoria"><SelectValue placeholder="Categoria" /></SelectTrigger>
+          <SelectContent>{opcoes.map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>)}</SelectContent>
+        </Select>
+        <DialogFooter>
+          <Button variant="outline" onClick={onFechar}>Cancelar</Button>
+          <Button disabled={!categoria || gravando} onClick={handleGravar}>
+            {gravando && <Loader2 className="size-4 animate-spin" aria-hidden />} Lançar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowRight } from "lucide-react";
 import { supabase, type Tables, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
+import { useAuth } from "@/hooks/useAuth";
 import { invalidarFinanceiro, queryClient } from "@/lib/queryClient";
 import { brl, data as fmtData, hoje } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -26,8 +26,10 @@ function atualizar() {
   queryClient.invalidateQueries({ queryKey: ["transferencias"] });
 }
 
-export default function Transferencias() {
+// Aba "Transferências" de Pagar / Receber (13/11/2026: era uma página à parte, sem volta).
+export function TransferenciasLista() {
   const { entidadeId, entidades } = useEntidade();
+  const { somenteLeitura } = useAuth();
   const [nova, setNova] = useState(false);
   const [cancelar, setCancelar] = useState<Transf | null>(null);
 
@@ -51,15 +53,11 @@ export default function Transferencias() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="titulo-pagina">Transferências</h1>
-          <p className="text-sm text-muted-foreground">
-            Entre contas da mesma empresa, entre empresas, e aporte ou retirada do sócio. Não entram no DRE.{" "}
-            <Link to="/lancamentos" className="underline">Voltar para Pagar / Receber</Link>
-          </p>
-        </div>
-        <Button onClick={() => setNova(true)} disabled={!entidadeId}>Nova transferência</Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Dinheiro entre contas da mesma empresa, entre empresas, e aporte ou retirada do sócio.
+        </p>
+        {!somenteLeitura && <Button onClick={() => setNova(true)} disabled={!entidadeId}>Nova transferência</Button>}
       </div>
 
       <div className="rounded-md border bg-background">
@@ -104,7 +102,7 @@ export default function Transferencias() {
                       : <Badge variant="outline">lançada</Badge>}
                   </TableCell>
                   <TableCell className="text-right">
-                    {!t.cancelada && !t.conciliada && (
+                    {!somenteLeitura && !t.cancelada && !t.conciliada && (
                       <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setCancelar(t)}>Cancelar</Button>
                     )}
                   </TableCell>

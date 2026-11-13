@@ -430,6 +430,16 @@ então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e
 - ⚠ Função nova em `public` recebe EXECUTE de `anon` pelos default privileges do Supabase, não só
   de `public`: as três RPCs da remessa revogam `from public, anon`.
 
+## Venda Aurora e autor do lançamento (`9067`, `9068`, 13/11/2026)
+
+- **`9067`:** categoria **1.3 Venda Aurora** (receber, filha de 1). `fn_categoria_da_venda(cliente)`
+  devolve 1.3 quando o cliente é a AURORA MINERALS (CNPJ 52285473000186) e 1.2 nos demais;
+  `fn_trg_venda_balcao_lancamento` passou a usá-la (o resto igual à 9016). As 18 vendas à Aurora
+  que já existiam foram para 1.3. A função não é RPC (revogada de `public`, `anon`, `authenticated`).
+- **`9068`:** `fn_autores_lancamentos(ids[])` → nome de quem lançou e quando. O RLS de `usuario`
+  só mostra a própria linha, e Pagar / Receber precisa dizer "lançado por Contmax Financeiro em
+  28/10". Só para `pode_consultar()` e empresa visível (`fn_pode_ver_entidade`).
+
 ## Próximos passos
 
 1. Trocar os placeholders e calibrar os parâmetros com o histórico.

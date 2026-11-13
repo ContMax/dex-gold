@@ -404,6 +404,16 @@ a função valida o JWT, como as do Bling).
 do front (as tabelas ficam). Admin: Empresas e sócios, Contas, Clientes, Integrações, Usuários.
 Dono: Clientes (só leitura) e Usuários. Clientes é paginado no banco (50 por página, com busca).
 
+**Pagar / Receber e Conciliação simplificados (13/11/2026, `9067`/`9068`):** abas A pagar · A receber ·
+Transferências (`/transferencias` redireciona para `/lancamentos?aba=transferencias`). Situação só
+**Em aberto** (tudo que não foi pago, **sem corte de período**, vencido e a vencer) e **Pagos/Recebidos**
+(período pela data do pagamento). **Compra de ouro paga não aparece** (`compra_id` quitado): não é conta
+a pagar, está em Compras. Colunas: vencimento, descrição (com "lançado por … em …" ou "gerado pelo
+sistema"), categoria, valor, situação. Filtro de categoria só com as que estão na lista. Venda à Aurora
+em **1.3 Venda Aurora**. Conciliação: uma lista das linhas do extrato com o que cada uma é no sistema
+(Confirmar / Lançar / Escolher / Ignorar, `SugestoesExtrato.tsx`), aviso de até quando o extrato foi
+importado e que meses faltam, e recolhido o que foi pago no sistema e ainda não apareceu no banco.
+
 **Relatórios em pausa (13/11/2026):** a página mostra "Página em desenvolvimento / atualização" para
 todos. O código fica em `RelatoriosCompletos` (`src/pages/Relatorios.tsx`), sem DRE e com Fluxo de
 caixa só para PJ; para reabrir, trocar o default export.

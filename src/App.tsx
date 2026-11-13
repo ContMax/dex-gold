@@ -23,7 +23,6 @@ import VendaNova from "@/pages/VendaNova";
 import VendaImportar from "@/pages/VendaImportar";
 import Cadastros from "@/pages/Cadastros";
 import Relatorios from "@/pages/Relatorios";
-import Transferencias from "@/pages/Transferencias";
 import Dashboard from "@/client/Dashboard";
 
 // Tela fora do papel volta para o início (mapa em src/client/acesso.ts). Mesmo que
@@ -69,7 +68,7 @@ export default function App() {
               <Route path="/vendas" element={<Exige papeis={LEITORES}><Vendas /></Exige>} />
               <Route path="/vendas/nova" element={<Exige papeis={CONTMAX}><VendaNova /></Exige>} />
               <Route path="/vendas/importar" element={<Exige papeis={CONTMAX}><VendaImportar /></Exige>} />
-              <Route path="/transferencias" element={<Exige papeis={CONTMAX}><Transferencias /></Exige>} />
+              <Route path="/transferencias" element={<Navigate to="/lancamentos?aba=transferencias" replace />} />
               <Route path="/relatorios" element={<Exige papeis={LEITORES}><Relatorios /></Exige>} />
               <Route path="/cadastros" element={<Exige papeis={CADASTROS}><Cadastros /></Exige>} />
               <Route path="/demandas" element={<Exige papeis={TODOS}><Demandas /></Exige>} />

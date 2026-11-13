@@ -4331,6 +4331,14 @@ export type Database = {
         }
         Returns: number
       }
+      fn_autores_lancamentos: {
+        Args: { p_ids: string[] }
+        Returns: {
+          autor: string
+          lancado_em: string
+          lancamento_id: string
+        }[]
+      }
       fn_avaliar_compra: { Args: { p_compra_id: string }; Returns: number }
       fn_avisar_prazos_demandas: { Args: never; Returns: number }
       fn_baixar_pelo_extrato: {
@@ -4494,6 +4502,7 @@ export type Database = {
         Args: { p_motivo: string; p_transferencia: string }
         Returns: undefined
       }
+      fn_categoria_da_venda: { Args: { p_cliente: string }; Returns: string }
       fn_categorizar_extrato: {
         Args: { p_conta: string }
         Returns: {
@@ -4536,6 +4545,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      fn_empresas_do_usuario: { Args: { p_usuario: string }; Returns: string[] }
       fn_exigir_operador: { Args: never; Returns: undefined }
       fn_extrato_para_conciliar: {
         Args: { p_extrato: string }
