@@ -197,7 +197,7 @@ function LancamentosEmpresa() {
           <div className="flex h-9 items-center gap-2 rounded-md border px-3 text-sm">
             Vencimento: <b>{FAIXAS.find((f) => f.key === faixa)?.label}</b>
           </div>
-        ) : <FiltroPeriodo />}
+        ) : <FiltroPeriodo datasAcima />}
         <Select value={categoria} onValueChange={setCategoria}>
           <SelectTrigger className="w-56" aria-label="Categoria"><SelectValue /></SelectTrigger>
           <SelectContent>
