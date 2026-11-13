@@ -5,16 +5,13 @@ import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { contaConfere, lerOfx, type OfxDescartada } from "@/lib/ofx";
 import { useEntidade } from "@/hooks/useEntidade";
-import { usePeriodo } from "@/hooks/usePeriodo";
-import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { useAuth } from "@/hooks/useAuth";
 import { useContas } from "@/hooks/useCadastros";
 import { invalidarFinanceiro } from "@/lib/queryClient";
-import { brl, data as fmtData, num } from "@/lib/format";
+import { brl, data as fmtData } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SugestoesExtrato } from "@/components/SugestoesExtrato";
@@ -27,13 +24,10 @@ type Baixa = Views<"vw_baixa_pendente">;
 
 export default function Conciliacao() {
   const { entidadeId } = useEntidade();
-  const { de, ate, frase, setPeriodo } = usePeriodo();
   const { userId } = useAuth();
   const contas = useContas(entidadeId);
   const [contaSel, setContaSel] = useState("");
   const contaId = contaSel || contas.data?.[0]?.id || "";
-  const [extSel, setExtSel] = useState<string | null>(null);
-  const [bxSel, setBxSel] = useState<string | null>(null);
   const [ignorar, setIgnorar] = useState<Extrato | null>(null);
   const [motivo, setMotivo] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -60,26 +54,22 @@ export default function Conciliacao() {
     queryFn: () => fetchAll<Baixa>((f, t) => supabase.from("vw_baixa_pendente").select("*").eq("conta_id", contaId).order("data").order("baixa_id").range(f, t)),
   });
 
-  const limpar = () => { setExtSel(null); setBxSel(null); invalidarFinanceiro(); };
+  const limpar = () => invalidarFinanceiro();
   const erro = (e: Error) => toast.error(e.message);
 
-  const automatico = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await supabase.rpc("fn_conciliar_automatico", { p_conta: contaId, p_tolerancia_dias: 3 });
-      if (error) throw error;
-      return data;
+  // Datas de todas as linhas já importadas (pendentes ou não): até quando veio e que meses faltam.
+  const cobertura = useQuery({
+    queryKey: ["conciliacao", "cobertura", contaId],
+    enabled: !!contaId,
+    queryFn: async () => {
+      const linhas = await fetchAll<{ data: string; id: string }>((f, t) =>
+        supabase.from("extrato_item").select("data, id").eq("conta_id", contaId).order("data").order("id").range(f, t));
+      return {
+        primeiro: linhas[0]?.data ?? null,
+        ultimo: linhas[linhas.length - 1]?.data ?? null,
+        meses: new Set(linhas.map((l) => l.data.slice(0, 7))),
+      };
     },
-    onSuccess: (n) => { toast.success(`${n} linha(s) conciliada(s) automaticamente.`); limpar(); },
-    onError: erro,
-  });
-
-  const manual = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase.from("conciliacao").insert({ extrato_item_id: extSel!, baixa_id: bxSel!, automatica: false, conciliado_por: userId });
-      if (error) throw error;
-    },
-    onSuccess: () => { toast.success("Conciliado."); limpar(); },
-    onError: erro, // conta, valor e sinal são validados pelo trigger; a mensagem dele é a que aparece
   });
 
   const ignorarLinha = useMutation({
@@ -148,126 +138,105 @@ export default function Conciliacao() {
 
   const s = saldo.data;
 
-  // O período corta o que se vê (extrato pela data do banco, baixa pela data dela).
-  // O que ficou de fora não some: o aviso abaixo conta e leva até lá.
-  const noPeriodo = (d: string | null | undefined) => !!d && (!de || d >= de) && (!ate || d <= ate);
+  // Sem corte de período (13/11/2026): as linhas pendentes são poucas, e o filtro
+  // escondia as de agosto atrás de "76 linhas fora do período".
   const extratoTodo = extrato.data ?? [];
-  const extratoVisivel = extratoTodo.filter((e) => noPeriodo(e.data));
-  const baixasVisiveis = (baixas.data ?? []).filter((b) => noPeriodo(b.data));
-  const fora = extratoTodo.filter((e) => !noPeriodo(e.data));
-  const foraDatas = fora.map((e) => e.data!).sort();
 
-  // Busca por coluna (descrição ou valor) e lista curta: 30 por vez, "mostrar mais".
-  const [buscaExt, setBuscaExt] = useState("");
-  const [buscaBx, setBuscaBx] = useState("");
-  const extratoFiltrado = extratoVisivel.filter((e) => casa(buscaExt, [e.descricao, e.memo], e.valor));
-  const baixasFiltradas = baixasVisiveis.filter((b) => casa(buscaBx, [b.descricao], b.valor));
-  const ext = extratoTodo.find((e) => e.extrato_item_id === extSel);
-  const bx = (baixas.data ?? []).find((b) => b.baixa_id === bxSel);
-  const valorBx = bx ? (bx.natureza === "pagar" ? -1 : 1) * (bx.valor ?? 0) : null;
-  const bate = ext && valorBx !== null && Math.abs((ext.valor ?? 0) - valorBx) < 0.005;
+  // Até quando o extrato foi importado e que meses faltam (13/11/2026: o da Dex
+  // parava em 31/08 e as compras de set–nov pareciam "sem extrato" sem explicação).
+  const cob = cobertura.data;
+  const faltam = cob ? mesesFaltando(cob.meses, cob.primeiro) : [];
+  const pendentesBanco = baixas.data ?? [];
+  const porMes = agruparPorMes(pendentesBanco);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
           <h1 className="titulo-pagina">Conciliação bancária</h1>
-          <p className="text-sm text-muted-foreground">Confere o extrato do banco com as baixas lançadas no sistema.</p>
+          <p className="text-sm text-muted-foreground">Confere se cada movimento do extrato do banco está registrado no sistema.</p>
         </div>
-        <Select value={contaId} onValueChange={(v) => { setContaSel(v); setExtSel(null); setBxSel(null); }}>
+        <Select value={contaId} onValueChange={setContaSel}>
           <SelectTrigger className="w-full sm:w-72" aria-label="Conta"><SelectValue placeholder="Conta" /></SelectTrigger>
           <SelectContent>{(contas.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.nome} · {c.banco}</SelectItem>)}</SelectContent>
         </Select>
       </div>
 
-      {/* Posição da conta hoje: uma linha só, a diferença em destaque. */}
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-md border bg-background px-4 py-3 text-sm">
-        <span className="text-muted-foreground">Sistema <b className="text-base text-foreground tabular-nums">{brl(s?.saldo_sistema)}</b></span>
-        <span className="text-muted-foreground">Banco <b className="text-base text-foreground tabular-nums">{brl(s?.saldo_extrato)}</b></span>
-        <span className={cn("rounded px-2 py-0.5", (s?.diferenca ?? 0) !== 0 ? "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400")}>
-          Diferença <b className="text-base tabular-nums">{brl(s?.diferenca)}</b>
+      {/* Extrato: até quando veio, o que falta, e o botão para trazer. */}
+      <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border px-4 py-3 text-sm",
+        faltam.length ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200" : "bg-background")}>
+        <span className="mr-auto">
+          {!cob?.primeiro ? "Nenhum extrato importado nesta conta ainda."
+            : <>Extrato importado de <b>{fmtData(cob.primeiro)}</b> a <b>{fmtData(cob.ultimo)}</b>
+              {faltam.length > 0 && <> · falta{faltam.length > 1 ? "m" : ""} <b>{faltam.join(", ")}</b></>}.</>}
         </span>
-        <span className="ml-auto text-xs text-muted-foreground">
-          {num(s?.linhas_nao_conciliadas, 0)} linha(s) a conciliar · último extrato {fmtData(s?.ultimo_extrato)} · posição de hoje
-        </span>
+        <input ref={fileRef} type="file" accept=".ofx,.OFX" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importar.mutate(f); e.target.value = ""; }} />
+        <Button variant={faltam.length || !cob?.primeiro ? "default" : "outline"} disabled={!contaId || importar.isPending} onClick={() => fileRef.current?.click()}>
+          {importar.isPending ? "Importando…" : "Importar OFX do banco"}
+        </Button>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
-        <Passo n={1} titulo="Trazer o extrato" texto="Baixe o OFX no banco e importe aqui. Reimportar o mesmo arquivo não duplica.">
-          <input ref={fileRef} type="file" accept=".ofx,.OFX" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importar.mutate(f); e.target.value = ""; }} />
-          <Button variant="outline" disabled={!contaId || importar.isPending} onClick={() => fileRef.current?.click()}>
-            {importar.isPending ? "Importando…" : "Importar OFX"}
-          </Button>
-        </Passo>
-        <Passo n={2} titulo="Conciliar o que bate sozinho" texto="Mesmo valor e data até 3 dias de diferença: o sistema liga extrato e baixa.">
-          <Button disabled={!contaId || automatico.isPending} onClick={() => automatico.mutate()}>
-            {automatico.isPending ? "Conciliando…" : "Conciliar automático"}
-          </Button>
-        </Passo>
+      {/* Saldo do banco e do sistema NA MESMA DATA (a do último extrato): comparar o
+          sistema de hoje com o banco de agosto dava uma diferença sem sentido. */}
+      <div className="rounded-md border bg-background px-4 py-3 text-sm">
+        {s?.ultimo_extrato ? (() => {
+          const dif = Math.round(((s.saldo_extrato ?? 0) - (s.saldo_sistema_no_extrato ?? 0)) * 100) / 100;
+          return (
+            <>
+              <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+                <span className="font-medium">Em {fmtData(s.ultimo_extrato)}</span>
+                <span className="text-muted-foreground">Banco <b className="text-base text-foreground tabular-nums">{brl(s.saldo_extrato)}</b></span>
+                <span className="text-muted-foreground">Sistema <b className="text-base text-foreground tabular-nums">{brl(s.saldo_sistema_no_extrato)}</b></span>
+                <span className={cn("rounded px-2 py-0.5", dif !== 0 ? "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400")}>
+                  {dif === 0 ? "Batem" : <>Diferença <b className="text-base tabular-nums">{brl(dif)}</b></>}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Banco = o saldo que o extrato mostra no último dia importado. Sistema = o que foi lançado nesta conta até esse dia.
+                {dif !== 0 && " A diferença fecha conforme as linhas abaixo forem confirmadas ou lançadas."}
+              </p>
+            </>
+          );
+        })() : (
+          <span className="text-muted-foreground">Saldo no sistema hoje <b className="text-base text-foreground tabular-nums">{brl(s?.saldo_sistema)}</b> · sem extrato para comparar.</span>
+        )}
       </div>
 
-      {contaId && extratoVisivel.length > 0 && (
-        <SugestoesExtrato contaId={contaId} entidadeId={entidadeId} extrato={extratoVisivel} totalPendentes={extratoTodo.length} baixas={baixas.data ?? []}
-          onMudou={limpar} onIgnorar={setIgnorar} />
+      {contaId && (
+        <SugestoesExtrato contaId={contaId} entidadeId={entidadeId} extrato={extratoTodo} totalPendentes={extratoTodo.length} baixas={pendentesBanco}
+          onMudou={invalidarFinanceiro} onIgnorar={setIgnorar} />
       )}
 
-      <div className="space-y-3 rounded-md border bg-background p-3">
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="mr-auto">
-            <h2 className="text-sm font-semibold"><span className="mr-1.5 inline-flex size-5 items-center justify-center rounded-full bg-muted text-xs">3</span>Resolver o que sobrou</h2>
-            <p className="text-xs text-muted-foreground">Clique numa linha do extrato e na baixa correspondente; o botão libera quando os valores batem.</p>
-          </div>
-          <FiltroPeriodo />
-        </div>
-        {fora.length > 0 && (
-          <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            <span>
-              <b className="tabular-nums">{fora.length}</b> {fora.length === 1 ? "linha pendente fica" : "linhas pendentes ficam"} fora do período
-              {" "}({fmtData(foraDatas[0])} a {fmtData(foraDatas[foraDatas.length - 1])}).
+      {/* O lado do sistema: pago/recebido aqui e ainda sem a linha do banco. Só leitura. */}
+      {pendentesBanco.length > 0 && (
+        <details className="rounded-md border bg-background">
+          <summary className="cursor-pointer px-4 py-3 text-sm">
+            <b className="tabular-nums">{pendentesBanco.length}</b> pagamento(s) e recebimento(s) lançados no sistema que ainda não apareceram no extrato
+            <span className="block text-xs text-muted-foreground">
+              Normal quando o extrato daquele mês ainda não foi importado{faltam.length ? ` (faltam ${faltam.join(", ")})` : ""}. Importe o OFX e eles se confirmam na lista acima.
             </span>
-            <Button size="sm" variant="outline" className="h-7" onClick={() => setPeriodo({
-              tipo: "intervalo",
-              de: de && de < foraDatas[0] ? de : foraDatas[0],
-              ate: ate && ate > foraDatas[foraDatas.length - 1] ? ate : foraDatas[foraDatas.length - 1],
-            })}>Incluir essas datas</Button>
+          </summary>
+          <div className="divide-y border-t">
+            {porMes.map(([mes, itens]) => (
+              <div key={mes} className="px-4 py-2 text-sm">
+                <div className="mb-1 flex justify-between font-medium">
+                  <span className="capitalize">{rotuloMes(mes)}</span>
+                  <span className="tabular-nums text-muted-foreground">{itens.length} · {brl(itens.reduce((t, b) => t + (b.natureza === "pagar" ? -1 : 1) * (b.valor ?? 0), 0))}</span>
+                </div>
+                <ul className="max-h-48 overflow-auto text-xs text-muted-foreground">
+                  {itens.map((b) => (
+                    <li key={b.baixa_id} className="flex gap-3 py-0.5">
+                      <span className="w-20 shrink-0 tabular-nums">{fmtData(b.data)}</span>
+                      <span className="min-w-0 flex-1 truncate">{b.descricao}</span>
+                      <span className="tabular-nums">{b.natureza === "pagar" ? "−" : "+"}{brl(b.valor)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
-        )}
-
-        <div className={cn("flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm", ext && bx && (bate ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950" : "border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950"))}>
-          <span className="tabular-nums">Extrato: <b>{ext ? brl(ext.valor) : "—"}</b></span>
-          <span className="tabular-nums">Baixa: <b>{valorBx !== null ? brl(valorBx) : "—"}</b></span>
-          {ext && bx && <span className="text-xs">{bate ? "Os valores batem." : "Os valores não batem."}</span>}
-          <Button size="sm" className="ml-auto" disabled={!bate || manual.isPending} onClick={() => manual.mutate()}>Conciliar selecionados</Button>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <Coluna titulo={`Extrato pendente ${frase}`} qtd={extratoFiltrado.length} busca={buscaExt} onBusca={setBuscaExt}>
-            <MostrarMais itens={extratoFiltrado} chave={(e) => e.extrato_item_id!}>
-              {(e) => (
-                <Linha ativo={extSel === e.extrato_item_id} onClick={() => setExtSel(extSel === e.extrato_item_id ? null : e.extrato_item_id)}>
-                  <span className="w-20 shrink-0 tabular-nums text-muted-foreground">{fmtData(e.data)}</span>
-                  <span className="min-w-0 flex-1 truncate" title={[e.descricao, e.memo].filter(Boolean).join(" · ")}>{e.descricao} <span className="text-muted-foreground">{e.memo}</span></span>
-                  <span className={cn("w-28 shrink-0 text-right font-medium tabular-nums", (e.valor ?? 0) < 0 ? "text-rose-700" : "text-emerald-700")}>{brl(e.valor)}</span>
-                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={(ev) => { ev.stopPropagation(); setIgnorar(e); }}>Ignorar</Button>
-                </Linha>
-              )}
-            </MostrarMais>
-          </Coluna>
-          <Coluna titulo={`Baixas sem extrato ${frase}`} qtd={baixasFiltradas.length} busca={buscaBx} onBusca={setBuscaBx}>
-            <MostrarMais itens={baixasFiltradas} chave={(b) => b.baixa_id!}>
-              {(b) => (
-                <Linha ativo={bxSel === b.baixa_id} onClick={() => setBxSel(bxSel === b.baixa_id ? null : b.baixa_id)}>
-                  <span className="w-20 shrink-0 tabular-nums text-muted-foreground">{fmtData(b.data)}</span>
-                  <span className="min-w-0 flex-1 truncate" title={b.descricao ?? ""}>{b.descricao}</span>
-                  <span className={cn("w-28 shrink-0 text-right font-medium tabular-nums", b.natureza === "pagar" ? "text-rose-700" : "text-emerald-700")}>
-                    {b.natureza === "pagar" ? "−" : "+"}{brl(b.valor)}
-                  </span>
-                </Linha>
-              )}
-            </MostrarMais>
-          </Coluna>
-        </div>
-      </div>
+        </details>
+      )}
 
       <Dialog open={!!ignorar} onOpenChange={(o) => !o && setIgnorar(null)}>
         <DialogContent>
@@ -283,73 +252,30 @@ export default function Conciliacao() {
   );
 }
 
-const semAcento = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const rotuloMes = (m: string) => `${MESES[Number(m.slice(5, 7)) - 1]} de ${m.slice(0, 4)}`;
 
-/** Busca por texto (descrição/memo) ou por valor ("1200", "1.200,50"). */
-function casa(busca: string, textos: (string | null | undefined)[], valor: number | null | undefined) {
-  const t = semAcento(busca.trim());
-  if (!t) return true;
-  if (textos.some((x) => semAcento(x).includes(t))) return true;
-  const n = Number(t.replace(/\./g, "").replace(",", "."));
-  return Number.isFinite(n) && n !== 0 && Math.abs(Math.abs(valor ?? 0) - n) < 0.005;
+/** Meses (do primeiro importado até o mês atual) sem nenhuma linha de extrato. */
+function mesesFaltando(meses: Set<string>, primeiro: string | null) {
+  if (!primeiro) return [];
+  const out: string[] = [];
+  const hoje = new Date();
+  const fim = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+  let [a, m] = primeiro.slice(0, 7).split("-").map(Number);
+  for (;;) {
+    const k = `${a}-${String(m).padStart(2, "0")}`;
+    if (k > fim) break;
+    if (!meses.has(k)) out.push(MESES[m - 1]);
+    m += 1; if (m > 12) { m = 1; a += 1; }
+  }
+  return out;
 }
 
-function Passo({ n, titulo, texto, children }: { n: number; titulo: string; texto: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3 rounded-md border bg-background p-3">
-      <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{n}</span>
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold">{titulo}</div>
-        <div className="text-xs text-muted-foreground">{texto}</div>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Coluna({ titulo, qtd, busca, onBusca, children }: {
-  titulo: string; qtd: number; busca: string; onBusca: (v: string) => void; children: React.ReactNode;
-}) {
-  return (
-    <div className="min-w-0 rounded-md border">
-      <div className="flex items-center gap-2 border-b px-3 py-2">
-        <span className="text-sm font-medium">{titulo}</span>
-        <span className="rounded-full bg-muted px-2 text-xs tabular-nums">{qtd}</span>
-        <Input value={busca} onChange={(e) => onBusca(e.target.value)} placeholder="Buscar texto ou valor" aria-label={`Buscar em ${titulo}`} className="ml-auto h-8 w-40" />
-      </div>
-      <div className="max-h-[60vh] overflow-auto">{children}</div>
-    </div>
-  );
-}
-
-const LOTE = 30;
-
-function MostrarMais<T>({ itens, chave, children }: { itens: T[]; chave: (x: T) => string; children: (x: T) => React.ReactNode }) {
-  const [n, setN] = useState(LOTE);
-  if (!itens.length) return <p className="px-3 py-6 text-center text-sm text-muted-foreground">Nada pendente aqui.</p>;
-  return (
-    <>
-      {itens.slice(0, n).map((x) => <div key={chave(x)}>{children(x)}</div>)}
-      {itens.length > n && (
-        <button type="button" className="w-full px-3 py-2 text-sm text-muted-foreground hover:bg-accent" onClick={() => setN((v) => v + LOTE)}>
-          Mostrar mais ({itens.length - n} restantes)
-        </button>
-      )}
-    </>
-  );
-}
-
-function Linha({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={ativo}
-      onClick={onClick}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } }}
-      className={cn("flex cursor-pointer items-center gap-2 border-b px-3 py-2 text-sm hover:bg-accent", ativo && "bg-primary/10 ring-1 ring-inset ring-primary")}
-    >
-      {children}
-    </div>
-  );
+function agruparPorMes(baixas: Baixa[]) {
+  const g = new Map<string, Baixa[]>();
+  for (const b of [...baixas].sort((x, y) => (y.data ?? "").localeCompare(x.data ?? ""))) {
+    const k = (b.data ?? "").slice(0, 7);
+    g.set(k, [...(g.get(k) ?? []), b]);
+  }
+  return [...g];
 }

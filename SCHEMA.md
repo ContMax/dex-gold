@@ -430,6 +430,28 @@ então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e
 - ⚠ Função nova em `public` recebe EXECUTE de `anon` pelos default privileges do Supabase, não só
   de `public`: as três RPCs da remessa revogam `from public, anon`.
 
+## Venda Aurora e autor do lançamento (`9067`, `9068`, 13/11/2026)
+
+- **`9067`:** categoria **1.3 Venda Aurora** (receber, filha de 1). `fn_categoria_da_venda(cliente)`
+  devolve 1.3 quando o cliente é a AURORA MINERALS (CNPJ 52285473000186) e 1.2 nos demais;
+  `fn_trg_venda_balcao_lancamento` passou a usá-la (o resto igual à 9016). As 18 vendas à Aurora
+  que já existiam foram para 1.3. A função não é RPC (revogada de `public`, `anon`, `authenticated`).
+- **`9068`:** `fn_autores_lancamentos(ids[])` → nome de quem lançou e quando. O RLS de `usuario`
+  só mostra a própria linha, e Pagar / Receber precisa dizer "lançado por Contmax Financeiro em
+  28/10". Só para `pode_consultar()` e empresa visível (`fn_pode_ver_entidade`).
+
+## Outros e saldo na data do extrato (`9069`, 13/11/2026)
+
+- Categoria **2.9 Outros** (pagar, PJ): com "2 Custos e despesas", as duas únicas do Novo lançamento a pagar da PJ.
+- `vw_saldo_conta.saldo_sistema_no_extrato`: saldo inicial + baixas até `ultimo_extrato`. A Conciliação compara
+  banco e sistema nessa data (na Dex, 31/08: −5.822,84), não o sistema de hoje contra o banco de agosto (−233 mil).
+
+## Conta que paga as compras (`9070`, 13/11/2026)
+
+- `conta.paga_compras` (índice único parcial: uma ativa por empresa). `fn_trg_compra_lancamento` baixa a
+  compra em `order by paga_compras desc, created_at` — a marcada, ou a primeira como antes. Venda à vista
+  continua na primeira conta (9016/9067).
+
 ## Próximos passos
 
 1. Trocar os placeholders e calibrar os parâmetros com o histórico.
