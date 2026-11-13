@@ -1066,6 +1066,7 @@ export type Database = {
           id: string
           nome: string
           numero: string | null
+          paga_compras: boolean
           saldo_inicial: number
           updated_at: string
         }
@@ -1079,6 +1080,7 @@ export type Database = {
           id?: string
           nome: string
           numero?: string | null
+          paga_compras?: boolean
           saldo_inicial?: number
           updated_at?: string
         }
@@ -1092,6 +1094,7 @@ export type Database = {
           id?: string
           nome?: string
           numero?: string | null
+          paga_compras?: boolean
           saldo_inicial?: number
           updated_at?: string
         }

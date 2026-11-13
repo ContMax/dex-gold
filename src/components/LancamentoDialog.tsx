@@ -151,7 +151,7 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
   // Conta prevista: com uma conta só, é ela; com mais, começa na primeira e dá para trocar.
   const listaContas = contas.data ?? [];
   useEffect(() => {
-    if (!editando && contaPrevista === SEM_CONTA && listaContas.length > 0) setContaPrevista(listaContas[0].id);
+    if (!editando && contaPrevista === SEM_CONTA && listaContas.length > 0) setContaPrevista((listaContas.find((c) => c.paga_compras) ?? listaContas[0]).id);
   }, [editando, contaPrevista, listaContas]);
   const valorNum = Number(valor) || 0;
   const n = repeticao === "unica" ? 1 : Math.max(2, Math.min(60, Math.trunc(Number(vezes) || 0)));

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 import { useAuth } from "@/hooks/useAuth";
@@ -39,6 +40,30 @@ type FiltroSituacao = keyof typeof SITUACOES;
 // "Enviado" = já informado à Aurora (06/11/2026).
 const ENVIADO = { todas: "Enviadas ou não", nao: "Não enviadas", sim: "Enviadas" } as const;
 type FiltroEnviado = keyof typeof ENVIADO;
+const SITUACOES_CAB: Record<string, string> = { confirmada: "Confirmadas", cancelada: "Canceladas", todas: "Todas" };
+const ENVIADO_CAB: Record<string, string> = { todas: "Todas", sim: "Sim", nao: "Não" };
+
+/** Filtro no cabeçalho da coluna: o nome da coluna e, fora do padrão, o valor escolhido em destaque. */
+function FiltroCabecalho({ rotulo, valor, padrao, opcoes, onChange }: {
+  rotulo: string; valor: string; padrao: string; opcoes: Record<string, string>; onChange: (v: string) => void;
+}) {
+  const ativo = valor !== padrao;
+  return (
+    <Select value={valor} onValueChange={onChange}>
+      <SelectTrigger
+        aria-label={`Filtrar ${rotulo}`}
+        className={cn("h-7 w-auto gap-1 border-0 bg-transparent px-1 text-sm font-medium shadow-none focus:ring-1 focus:ring-offset-0",
+          ativo ? "text-primary" : "text-muted-foreground")}
+      >
+        <span>{rotulo}{ativo ? `: ${opcoes[valor]}` : ""}</span>
+      </SelectTrigger>
+      <SelectContent>
+        {Object.entries(opcoes).map(([k, t]) => <SelectItem key={k} value={k}>{t}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
 const VAZIO: Record<FiltroSituacao, string> = { confirmada: " confirmada", cancelada: " cancelada", todas: "" };
 
 // Compra já informada à Aurora (12/11/2026): a linha inteira na cor da Alpha Minerals
@@ -278,18 +303,15 @@ export default function Compras() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-start gap-3">
           <FiltroPeriodo />
-          <Select value={situacao} onValueChange={(v) => setSituacao(v as FiltroSituacao)}>
-            <SelectTrigger className="w-40" aria-label="Situação"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filtroEnviado} onValueChange={(v) => setFiltroEnviado(v as FiltroEnviado)}>
-            <SelectTrigger className="w-44" aria-label="Enviado à Aurora"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {(Object.keys(ENVIADO) as FiltroEnviado[]).map((k) => <SelectItem key={k} value={k}>{ENVIADO[k]}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          {/* Na lista por data, Situação e Enviado são filtros no cabeçalho das colunas (13/11/2026). */}
+          {modo === "cliente" && (
+            <Select value={situacao} onValueChange={(v) => setSituacao(v as FiltroSituacao)}>
+              <SelectTrigger className="w-40" aria-label="Situação"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
           <Button variant="outline" onClick={handleRelatorio} disabled={gerando || !teores.data?.length || !valores.data || !relDe}>
             {gerando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Baixar relatório
@@ -415,9 +437,13 @@ export default function Compras() {
               <TableHead className="text-right">Valor</TableHead>
               <TableHead>NF</TableHead>
               <TableHead>Leva</TableHead>
-              <TableHead>Situação</TableHead>
+              <TableHead>
+                <FiltroCabecalho rotulo="Situação" valor={situacao} padrao="confirmada" opcoes={SITUACOES_CAB} onChange={(v) => setSituacao(v as FiltroSituacao)} />
+              </TableHead>
               {aurora && <TableHead>Remessa</TableHead>}
-              <TableHead>Enviado</TableHead>
+              <TableHead>
+                <FiltroCabecalho rotulo="Enviado" valor={filtroEnviado} padrao="todas" opcoes={ENVIADO_CAB} onChange={(v) => setFiltroEnviado(v as FiltroEnviado)} />
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

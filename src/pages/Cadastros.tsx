@@ -242,19 +242,28 @@ function Contas() {
   const entidades = useLista<Tables<"entidade">>("cad_entidades", () => supabase.from("entidade").select("*").order("nome"));
   const lista = useLista<Tables<"conta">>("cad_contas", () => supabase.from("conta").select("*").order("created_at"));
   const [edit, setEdit] = useState<Partial<Tables<"conta">> | null>(null);
-  const salvar = useSalvar("cad_contas", (v) => (v.id ? supabase.from("conta").update(v as never).eq("id", v.id as string) : supabase.from("conta").insert(v as never)), () => { setEdit(null); queryClient.invalidateQueries({ queryKey: ["contas"] }); });
+  // "Paga as compras" é uma por empresa (9070): marcar esta desmarca as outras antes de gravar.
+  const salvar = useSalvar("cad_contas", async (v) => {
+    if (v.paga_compras) {
+      let q = supabase.from("conta").update({ paga_compras: false }).eq("entidade_id", v.entidade_id as string).eq("paga_compras", true);
+      if (v.id) q = q.neq("id", v.id as string);
+      const { error } = await q;
+      if (error) return { error };
+    }
+    return v.id ? supabase.from("conta").update(v as never).eq("id", v.id as string) : supabase.from("conta").insert(v as never);
+  }, () => { setEdit(null); queryClient.invalidateQueries({ queryKey: ["contas"] }); });
   const f = edit ?? {};
   const nomeEnt = (id: string) => entidades.data?.find((e) => e.id === id)?.nome ?? id;
   return (
     <>
       <div className="mb-2 flex justify-end"><Button size="sm" onClick={() => setEdit({ ativa: true, saldo_inicial: 0, data_inicial: hoje() })}>Nova conta</Button></div>
       <Table>
-        <TableHeader><TableRow><TableHead>Entidade</TableHead><TableHead>Nome</TableHead><TableHead>Banco</TableHead><TableHead>Ag / Nº</TableHead><TableHead className="text-right">Saldo inicial</TableHead><TableHead>Em</TableHead><TableHead>Ativa</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Entidade</TableHead><TableHead>Nome</TableHead><TableHead>Banco</TableHead><TableHead>Ag / Nº</TableHead><TableHead className="text-right">Saldo inicial</TableHead><TableHead>Em</TableHead><TableHead>Paga compras</TableHead><TableHead>Ativa</TableHead></TableRow></TableHeader>
         <TableBody>
           {(lista.data ?? []).map((c) => (
             <TableRow key={c.id} className="cursor-pointer" onClick={() => setEdit(c)}>
               <TableCell>{nomeEnt(c.entidade_id)}</TableCell><TableCell>{c.nome}</TableCell><TableCell>{c.banco}</TableCell><TableCell>{c.agencia} / {c.numero}</TableCell>
-              <TableCell className="text-right">{brl(c.saldo_inicial)}</TableCell><TableCell>{fmtData(c.data_inicial)}</TableCell><TableCell>{c.ativa ? "sim" : "não"}</TableCell>
+              <TableCell className="text-right">{brl(c.saldo_inicial)}</TableCell><TableCell>{fmtData(c.data_inicial)}</TableCell><TableCell>{c.paga_compras ? "sim" : ""}</TableCell><TableCell>{c.ativa ? "sim" : "não"}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -276,9 +285,16 @@ function Contas() {
             <Campo label="Saldo inicial"><Input type="number" step="0.01" value={f.saldo_inicial ?? 0} onChange={(e) => setEdit({ ...f, saldo_inicial: Number(e.target.value) })} /></Campo>
             <Campo label="Data do saldo inicial"><Input type="date" value={f.data_inicial ?? ""} onChange={(e) => setEdit({ ...f, data_inicial: e.target.value })} /></Campo>
             <div className="col-span-2 flex items-center gap-2"><input type="checkbox" checked={f.ativa ?? true} onChange={(e) => setEdit({ ...f, ativa: e.target.checked })} /><Label>Ativa</Label></div>
+            <div className="col-span-2 space-y-1">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={f.paga_compras ?? false} onChange={(e) => setEdit({ ...f, paga_compras: e.target.checked })} />
+                Paga as compras de ouro
+              </label>
+              <p className="text-xs text-muted-foreground">As compras novas desta empresa saem desta conta. Só uma por empresa; as compras já feitas não mudam.</p>
+            </div>
           </div>
           <p className="text-xs text-muted-foreground">O saldo corrente nunca é gravado: é saldo inicial + baixas (vw_saldo_conta).</p>
-          <DialogFooter><Button disabled={!f.nome || !f.entidade_id || !f.data_inicial || salvar.isPending} onClick={() => salvar.mutate({ id: f.id, entidade_id: f.entidade_id, nome: f.nome, banco: f.banco ?? null, agencia: f.agencia ?? null, numero: f.numero ?? null, saldo_inicial: f.saldo_inicial ?? 0, data_inicial: f.data_inicial, ativa: f.ativa ?? true })}>Salvar</Button></DialogFooter>
+          <DialogFooter><Button disabled={!f.nome || !f.entidade_id || !f.data_inicial || salvar.isPending} onClick={() => salvar.mutate({ id: f.id, entidade_id: f.entidade_id, nome: f.nome, banco: f.banco ?? null, agencia: f.agencia ?? null, numero: f.numero ?? null, saldo_inicial: f.saldo_inicial ?? 0, data_inicial: f.data_inicial, ativa: f.ativa ?? true, paga_compras: (f.ativa ?? true) && (f.paga_compras ?? false) })}>Salvar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </>

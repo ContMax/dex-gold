@@ -414,6 +414,12 @@ em **1.3 Venda Aurora**. Conciliação: uma lista das linhas do extrato com o qu
 (Confirmar / Lançar / Escolher / Ignorar, `SugestoesExtrato.tsx`), aviso de até quando o extrato foi
 importado e que meses faltam, saldo do banco e do sistema **na mesma data** (último extrato, `9069`), sem filtro de período, e recolhido o que foi pago no sistema e ainda não apareceu no banco. Novo lançamento a pagar da PJ: só "Custos e despesas" e "Outros" (2.9); conta preenchida quando a empresa tem uma só; vencimento começa vazio.
 
+**Compras: filtros no cabeçalho e conta que paga (13/11/2026, `9070`):** na lista por data, Situação e
+Enviado são filtros no próprio cabeçalho das colunas. A baixa automática da compra vai para a conta marcada
+**"Paga as compras de ouro"** (Cadastros → Contas bancárias, uma por empresa, `conta.paga_compras`); sem
+marcada, a primeira conta ativa. Compras já feitas não mudam. A Nubank cadastrada até 13/11 é **PF** (Gabriel);
+a Nubank PJ da Dex o usuário cadastra.
+
 **Relatórios em pausa (13/11/2026):** a página mostra "Página em desenvolvimento / atualização" para
 todos. O código fica em `RelatoriosCompletos` (`src/pages/Relatorios.tsx`), sem DRE e com Fluxo de
 caixa só para PJ; para reabrir, trocar o default export.
