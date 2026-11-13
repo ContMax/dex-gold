@@ -403,6 +403,14 @@ então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e
   mostra entrou/saiu, "para onde foi o dinheiro" e as contas do mês, com o aviso "extrato até"
   por conta (independe do filtro de período).
 
+## Usuários cadastrados pelo dono (`9066`, 13/11/2026)
+
+- `fn_empresas_do_usuario(uid)` (só service_role): admin/operador → todas as empresas ativas;
+  dono/funcionário → as de `usuario_entidade`; dono sem nenhuma linha → todas.
+- `fn_usuarios()`: admin vê todos; dono vê a si mesmo e os funcionários/donos ligados a alguma
+  empresa dele. As policies de `usuario`/`usuario_entidade` continuam só admin: o dono grava pela
+  Edge Function `usuarios`, que confere as regras e usa a service role.
+
 ## Remessa à Aurora (`9065`, 13/11/2026)
 
 - **Arquivos da compra em `documento`** (tabela do MVP que o front nunca usou): `identidade`,

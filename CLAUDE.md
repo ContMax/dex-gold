@@ -390,11 +390,23 @@ gerado (2.651 linhas, o pior arquivo de conflito do projeto) em `types.ts` da ba
   por trigger em `demanda_evento` e pelo pg_cron `demandas-prazos` (06:05). Responsável e
   criador recebem, menos quem agiu. Pela API só se marca `lida_em`.
 
-**Criar um login (fluxo pelo Supabase):**
-1. **Authentication → Users → Add user → Create new user** (e-mail, senha, *Auto Confirm User*).
-   O trigger `trg_usuario_de_login` cria a linha em `usuario` sozinho, como **funcionario**.
-2. No portal, **Cadastros → Usuários**: escolher o papel e, para dono/funcionário, as empresas.
-3. **Desativar** (sem apagar histórico): desmarcar *Ativo* na mesma tela.
+**Criar um login (13/11/2026, `9066`):** no portal, **Cadastros → Usuários → Novo usuário**
+(nome, e-mail, senha gerada, papel, empresas). A Edge Function `usuarios` cria o login no Auth já
+confirmado (o trigger `trg_usuario_de_login` põe a linha em `usuario`) e grava papel e empresas;
+se falhar no meio, apaga o login. **Admin** cadastra qualquer papel; **dono** só funcionário ou dono,
+das empresas dele (`fn_empresas_do_usuario`: as de `usuario_entidade`; dono sem nenhuma = todas),
+e só altera quem é funcionário/dono dessas empresas — vínculos com outras empresas ficam.
+`fn_usuarios()` lista para o dono só esses. **Desativar** (sem apagar histórico): desmarcar *Ativo*.
+Deploy: `npx supabase functions deploy usuarios --project-ref rjkbqfchdisrxtuqojfh` (`verify_jwt = false`;
+a função valida o JWT, como as do Bling).
+
+**Cadastros por papel (13/11/2026):** Categorias, Fornecedores, Cotação do ouro e Parâmetros saíram
+do front (as tabelas ficam). Admin: Empresas e sócios, Contas, Clientes, Integrações, Usuários.
+Dono: Clientes (só leitura) e Usuários. Clientes é paginado no banco (50 por página, com busca).
+
+**Relatórios em pausa (13/11/2026):** a página mostra "Página em desenvolvimento / atualização" para
+todos. O código fica em `RelatoriosCompletos` (`src/pages/Relatorios.tsx`), sem DRE e com Fluxo de
+caixa só para PJ; para reabrir, trocar o default export.
 
 ## Pendências deste repo
 

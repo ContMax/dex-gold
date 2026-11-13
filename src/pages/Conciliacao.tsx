@@ -12,9 +12,9 @@ import { useContas } from "@/hooks/useCadastros";
 import { invalidarFinanceiro } from "@/lib/queryClient";
 import { brl, data as fmtData, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SugestoesExtrato } from "@/components/SugestoesExtrato";
@@ -157,84 +157,116 @@ export default function Conciliacao() {
   const fora = extratoTodo.filter((e) => !noPeriodo(e.data));
   const foraDatas = fora.map((e) => e.data!).sort();
 
+  // Busca por coluna (descrição ou valor) e lista curta: 30 por vez, "mostrar mais".
+  const [buscaExt, setBuscaExt] = useState("");
+  const [buscaBx, setBuscaBx] = useState("");
+  const extratoFiltrado = extratoVisivel.filter((e) => casa(buscaExt, [e.descricao, e.memo], e.valor));
+  const baixasFiltradas = baixasVisiveis.filter((b) => casa(buscaBx, [b.descricao], b.valor));
+  const ext = extratoTodo.find((e) => e.extrato_item_id === extSel);
+  const bx = (baixas.data ?? []).find((b) => b.baixa_id === bxSel);
+  const valorBx = bx ? (bx.natureza === "pagar" ? -1 : 1) * (bx.valor ?? 0) : null;
+  const bate = ext && valorBx !== null && Math.abs((ext.valor ?? 0) - valorBx) < 0.005;
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="titulo-pagina">Conciliação bancária</h1>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="mr-auto">
+          <h1 className="titulo-pagina">Conciliação bancária</h1>
+          <p className="text-sm text-muted-foreground">Confere o extrato do banco com as baixas lançadas no sistema.</p>
+        </div>
         <Select value={contaId} onValueChange={(v) => { setContaSel(v); setExtSel(null); setBxSel(null); }}>
-          <SelectTrigger className="w-full sm:w-72"><SelectValue placeholder="Conta" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-72" aria-label="Conta"><SelectValue placeholder="Conta" /></SelectTrigger>
           <SelectContent>{(contas.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.nome} · {c.banco}</SelectItem>)}</SelectContent>
         </Select>
-        <div className="flex flex-wrap gap-2 sm:ml-auto">
+      </div>
+
+      {/* Posição da conta hoje: uma linha só, a diferença em destaque. */}
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-md border bg-background px-4 py-3 text-sm">
+        <span className="text-muted-foreground">Sistema <b className="text-base text-foreground tabular-nums">{brl(s?.saldo_sistema)}</b></span>
+        <span className="text-muted-foreground">Banco <b className="text-base text-foreground tabular-nums">{brl(s?.saldo_extrato)}</b></span>
+        <span className={cn("rounded px-2 py-0.5", (s?.diferenca ?? 0) !== 0 ? "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400")}>
+          Diferença <b className="text-base tabular-nums">{brl(s?.diferenca)}</b>
+        </span>
+        <span className="ml-auto text-xs text-muted-foreground">
+          {num(s?.linhas_nao_conciliadas, 0)} linha(s) a conciliar · último extrato {fmtData(s?.ultimo_extrato)} · posição de hoje
+        </span>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <Passo n={1} titulo="Trazer o extrato" texto="Baixe o OFX no banco e importe aqui. Reimportar o mesmo arquivo não duplica.">
           <input ref={fileRef} type="file" accept=".ofx,.OFX" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importar.mutate(f); e.target.value = ""; }} />
-          <Button variant="outline" disabled={!contaId || importar.isPending} onClick={() => fileRef.current?.click()}>Importar OFX</Button>
-          <Button disabled={!contaId || automatico.isPending} onClick={() => automatico.mutate()}>Conciliar automático</Button>
-        </div>
+          <Button variant="outline" disabled={!contaId || importar.isPending} onClick={() => fileRef.current?.click()}>
+            {importar.isPending ? "Importando…" : "Importar OFX"}
+          </Button>
+        </Passo>
+        <Passo n={2} titulo="Conciliar o que bate sozinho" texto="Mesmo valor e data até 3 dias de diferença: o sistema liga extrato e baixa.">
+          <Button disabled={!contaId || automatico.isPending} onClick={() => automatico.mutate()}>
+            {automatico.isPending ? "Conciliando…" : "Conciliar automático"}
+          </Button>
+        </Passo>
       </div>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <FiltroPeriodo />
-        {fora.length > 0 && (
-          <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            <span>
-              <b className="tabular-nums">{fora.length}</b> {fora.length === 1 ? "linha pendente fica" : "linhas pendentes ficam"} fora do período
-              {" "}({fmtData(foraDatas[0])} a {fmtData(foraDatas[foraDatas.length - 1])}).
-            </span>
-            <Button size="sm" variant="outline" className="h-7 border-amber-300 bg-white" onClick={() => setPeriodo({
-              tipo: "intervalo",
-              de: de && de < foraDatas[0] ? de : foraDatas[0],
-              ate: ate && ate > foraDatas[foraDatas.length - 1] ? ate : foraDatas[foraDatas.length - 1],
-            })}>Incluir essas datas</Button>
-          </div>
-        )}
-      </div>
-
-      <Card>
-        <CardContent className="grid grid-cols-2 gap-6 p-4 md:grid-cols-5">
-          <p className="col-span-2 -mb-3 text-xs text-muted-foreground md:col-span-5">Posição da conta hoje — não muda com o período.</p>
-          <div><div className="text-xs text-muted-foreground">Saldo do sistema</div><div className="text-xl font-semibold">{brl(s?.saldo_sistema)}</div></div>
-          <div><div className="text-xs text-muted-foreground">Saldo do banco (extrato)</div><div className="text-xl font-semibold">{brl(s?.saldo_extrato)}</div></div>
-          <div>
-            <div className="text-xs text-muted-foreground">Diferença</div>
-            <div className={cn("text-xl font-semibold", (s?.diferenca ?? 0) !== 0 && "text-amber-700")}>{brl(s?.diferenca)}</div>
-          </div>
-          <div><div className="text-xs text-muted-foreground">Linhas a conciliar</div><div className="text-xl font-semibold">{num(s?.linhas_nao_conciliadas, 0)}</div></div>
-          <div><div className="text-xs text-muted-foreground">Último extrato</div><div className="text-xl font-semibold">{fmtData(s?.ultimo_extrato)}</div></div>
-        </CardContent>
-      </Card>
 
       {contaId && extratoVisivel.length > 0 && (
         <SugestoesExtrato contaId={contaId} entidadeId={entidadeId} extrato={extratoVisivel} totalPendentes={extratoTodo.length} baixas={baixas.data ?? []}
           onMudou={limpar} onIgnorar={setIgnorar} />
       )}
 
-      <div className="flex flex-wrap items-center gap-3 rounded-md border bg-background p-3 text-sm">
-        <span className="text-muted-foreground">Manual: selecione uma linha do extrato e uma baixa.</span>
-        <Button size="sm" className="ml-auto" disabled={!extSel || !bxSel || manual.isPending} onClick={() => manual.mutate()}>Conciliar selecionados</Button>
-      </div>
+      <div className="space-y-3 rounded-md border bg-background p-3">
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="mr-auto">
+            <h2 className="text-sm font-semibold"><span className="mr-1.5 inline-flex size-5 items-center justify-center rounded-full bg-muted text-xs">3</span>Resolver o que sobrou</h2>
+            <p className="text-xs text-muted-foreground">Clique numa linha do extrato e na baixa correspondente; o botão libera quando os valores batem.</p>
+          </div>
+          <FiltroPeriodo />
+        </div>
+        {fora.length > 0 && (
+          <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            <span>
+              <b className="tabular-nums">{fora.length}</b> {fora.length === 1 ? "linha pendente fica" : "linhas pendentes ficam"} fora do período
+              {" "}({fmtData(foraDatas[0])} a {fmtData(foraDatas[foraDatas.length - 1])}).
+            </span>
+            <Button size="sm" variant="outline" className="h-7" onClick={() => setPeriodo({
+              tipo: "intervalo",
+              de: de && de < foraDatas[0] ? de : foraDatas[0],
+              ate: ate && ate > foraDatas[foraDatas.length - 1] ? ate : foraDatas[foraDatas.length - 1],
+            })}>Incluir essas datas</Button>
+          </div>
+        )}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Coluna titulo={`Extrato pendente ${frase} (${extratoVisivel.length})`}>
-          {extratoVisivel.map((e) => (
-            <Linha key={e.extrato_item_id} ativo={extSel === e.extrato_item_id} onClick={() => setExtSel(extSel === e.extrato_item_id ? null : e.extrato_item_id)}>
-              <span className="w-20 text-muted-foreground">{fmtData(e.data)}</span>
-              <span className="min-w-0 flex-1 truncate">{e.descricao} <span className="text-muted-foreground">{e.memo}</span></span>
-              <span className={cn("w-28 text-right font-medium", (e.valor ?? 0) < 0 ? "text-rose-700" : "text-emerald-700")}>{brl(e.valor)}</span>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={(ev) => { ev.stopPropagation(); setIgnorar(e); }}>Ignorar</Button>
-            </Linha>
-          ))}
-        </Coluna>
-        <Coluna titulo={`Baixas sem extrato ${frase} (${baixasVisiveis.length})`}>
-          {baixasVisiveis.map((b) => (
-            <Linha key={b.baixa_id} ativo={bxSel === b.baixa_id} onClick={() => setBxSel(bxSel === b.baixa_id ? null : b.baixa_id)}>
-              <span className="w-20 text-muted-foreground">{fmtData(b.data)}</span>
-              <span className="min-w-0 flex-1 truncate">{b.descricao}</span>
-              <span className={cn("w-28 text-right font-medium", b.natureza === "pagar" ? "text-rose-700" : "text-emerald-700")}>
-                {b.natureza === "pagar" ? "−" : "+"}{brl(b.valor)}
-              </span>
-            </Linha>
-          ))}
-        </Coluna>
+        <div className={cn("flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm", ext && bx && (bate ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950" : "border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950"))}>
+          <span className="tabular-nums">Extrato: <b>{ext ? brl(ext.valor) : "—"}</b></span>
+          <span className="tabular-nums">Baixa: <b>{valorBx !== null ? brl(valorBx) : "—"}</b></span>
+          {ext && bx && <span className="text-xs">{bate ? "Os valores batem." : "Os valores não batem."}</span>}
+          <Button size="sm" className="ml-auto" disabled={!bate || manual.isPending} onClick={() => manual.mutate()}>Conciliar selecionados</Button>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Coluna titulo={`Extrato pendente ${frase}`} qtd={extratoFiltrado.length} busca={buscaExt} onBusca={setBuscaExt}>
+            <MostrarMais itens={extratoFiltrado} chave={(e) => e.extrato_item_id!}>
+              {(e) => (
+                <Linha ativo={extSel === e.extrato_item_id} onClick={() => setExtSel(extSel === e.extrato_item_id ? null : e.extrato_item_id)}>
+                  <span className="w-20 shrink-0 tabular-nums text-muted-foreground">{fmtData(e.data)}</span>
+                  <span className="min-w-0 flex-1 truncate" title={[e.descricao, e.memo].filter(Boolean).join(" · ")}>{e.descricao} <span className="text-muted-foreground">{e.memo}</span></span>
+                  <span className={cn("w-28 shrink-0 text-right font-medium tabular-nums", (e.valor ?? 0) < 0 ? "text-rose-700" : "text-emerald-700")}>{brl(e.valor)}</span>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={(ev) => { ev.stopPropagation(); setIgnorar(e); }}>Ignorar</Button>
+                </Linha>
+              )}
+            </MostrarMais>
+          </Coluna>
+          <Coluna titulo={`Baixas sem extrato ${frase}`} qtd={baixasFiltradas.length} busca={buscaBx} onBusca={setBuscaBx}>
+            <MostrarMais itens={baixasFiltradas} chave={(b) => b.baixa_id!}>
+              {(b) => (
+                <Linha ativo={bxSel === b.baixa_id} onClick={() => setBxSel(bxSel === b.baixa_id ? null : b.baixa_id)}>
+                  <span className="w-20 shrink-0 tabular-nums text-muted-foreground">{fmtData(b.data)}</span>
+                  <span className="min-w-0 flex-1 truncate" title={b.descricao ?? ""}>{b.descricao}</span>
+                  <span className={cn("w-28 shrink-0 text-right font-medium tabular-nums", b.natureza === "pagar" ? "text-rose-700" : "text-emerald-700")}>
+                    {b.natureza === "pagar" ? "−" : "+"}{brl(b.valor)}
+                  </span>
+                </Linha>
+              )}
+            </MostrarMais>
+          </Coluna>
+        </div>
       </div>
 
       <Dialog open={!!ignorar} onOpenChange={(o) => !o && setIgnorar(null)}>
@@ -251,18 +283,72 @@ export default function Conciliacao() {
   );
 }
 
-function Coluna({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+const semAcento = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Busca por texto (descrição/memo) ou por valor ("1200", "1.200,50"). */
+function casa(busca: string, textos: (string | null | undefined)[], valor: number | null | undefined) {
+  const t = semAcento(busca.trim());
+  if (!t) return true;
+  if (textos.some((x) => semAcento(x).includes(t))) return true;
+  const n = Number(t.replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(n) && n !== 0 && Math.abs(Math.abs(valor ?? 0) - n) < 0.005;
+}
+
+function Passo({ n, titulo, texto, children }: { n: number; titulo: string; texto: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-md border bg-background">
-      <div className="border-b px-3 py-2 text-sm font-medium">{titulo}</div>
+    <div className="flex items-center gap-3 rounded-md border bg-background p-3">
+      <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{n}</span>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-semibold">{titulo}</div>
+        <div className="text-xs text-muted-foreground">{texto}</div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Coluna({ titulo, qtd, busca, onBusca, children }: {
+  titulo: string; qtd: number; busca: string; onBusca: (v: string) => void; children: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0 rounded-md border">
+      <div className="flex items-center gap-2 border-b px-3 py-2">
+        <span className="text-sm font-medium">{titulo}</span>
+        <span className="rounded-full bg-muted px-2 text-xs tabular-nums">{qtd}</span>
+        <Input value={busca} onChange={(e) => onBusca(e.target.value)} placeholder="Buscar texto ou valor" aria-label={`Buscar em ${titulo}`} className="ml-auto h-8 w-40" />
+      </div>
       <div className="max-h-[60vh] overflow-auto">{children}</div>
     </div>
   );
 }
 
+const LOTE = 30;
+
+function MostrarMais<T>({ itens, chave, children }: { itens: T[]; chave: (x: T) => string; children: (x: T) => React.ReactNode }) {
+  const [n, setN] = useState(LOTE);
+  if (!itens.length) return <p className="px-3 py-6 text-center text-sm text-muted-foreground">Nada pendente aqui.</p>;
+  return (
+    <>
+      {itens.slice(0, n).map((x) => <div key={chave(x)}>{children(x)}</div>)}
+      {itens.length > n && (
+        <button type="button" className="w-full px-3 py-2 text-sm text-muted-foreground hover:bg-accent" onClick={() => setN((v) => v + LOTE)}>
+          Mostrar mais ({itens.length - n} restantes)
+        </button>
+      )}
+    </>
+  );
+}
+
 function Linha({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <div onClick={onClick} className={cn("flex cursor-pointer items-center gap-2 border-b px-3 py-2 text-sm hover:bg-accent", ativo && "bg-primary/10 ring-1 ring-inset ring-primary")}>
+    <div
+      role="button"
+      tabIndex={0}
+      aria-pressed={ativo}
+      onClick={onClick}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } }}
+      className={cn("flex cursor-pointer items-center gap-2 border-b px-3 py-2 text-sm hover:bg-accent", ativo && "bg-primary/10 ring-1 ring-inset ring-primary")}
+    >
       {children}
     </div>
   );
