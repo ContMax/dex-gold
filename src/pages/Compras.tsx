@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowDownUp, ClipboardCopy, FileArchive, FileDown, FileSpreadsheet, Loader2, Search } from "lucide-react";
+import { AlertTriangle, ArrowDownUp, CheckCircle2, ClipboardCopy, FileArchive, FileDown, FileSpreadsheet, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
@@ -25,6 +25,9 @@ import { empresaDaMarca, rotuloEntidadeCompleto } from "@/lib/entidade";
 import { ColarNaAurora } from "@/client/aurora/ColarNaAurora";
 import { linhasAurora, temDanfe, vendeParaAurora } from "@/client/aurora/linhas";
 import { VerificarEnviadas } from "@/client/aurora/VerificarEnviadas";
+import { AnexosCompraDialog, type CompraDoDialog } from "@/client/remessa/AnexosCompraDialog";
+import { GerarRemessa, HistoricoRemessas } from "@/client/remessa/RemessaAurora";
+import { textoFaltando, usePendencias, type Pendencia } from "@/client/remessa/useRemessa";
 
 type Compra = Views<"vw_compra">;
 
@@ -149,6 +152,14 @@ export default function Compras() {
   // Copiar, .xlsx e Verificar enviadas são da Aurora: só para quem vende a ela.
   const aurora = vendeParaAurora(entidadeAtual?.documento);
   const logoEmpresa = marcaDaEmpresa(empresaDaMarca(entidades, entidadeId ?? "")?.documento).logo;
+  // Arquivos da remessa (9065): o que falta em cada compra do período.
+  const pendencias = usePendencias(entidadeId, de, ate, aurora);
+  const pendenciaDe = new Map((pendencias.data ?? []).map((p) => [p.compra_id, p]));
+  const [anexosDe, setAnexosDe] = useState<CompraDoDialog | null>(null);
+  const alvoRemessa = alvo
+    .filter((c) => c.situacao === "confirmada")
+    .map((c) => ({ id: c.id!, data: c.data, pessoa_nome: c.pessoa_nome, nf_entrada: c.nf_entrada, nf_entrada_chave: c.nf_entrada_chave }));
+  const colunas = aurora ? 12 : 11;
 
   const marcarEnviadas = useMutation({
     mutationFn: async (ids: string[]) => {
@@ -348,6 +359,12 @@ export default function Compras() {
             Planilha .xlsx
           </Button>
           </>}
+          {aurora ? (
+            <>
+              {!somenteLeitura && <GerarRemessa entidadeId={entidadeId} compras={alvoRemessa} disabled={acao !== null} onFim={() => setSelecionadas(new Set())} />}
+              <HistoricoRemessas entidadeId={entidadeId} />
+            </>
+          ) : (
           <Button
             size="sm"
             variant="outline"
@@ -358,6 +375,7 @@ export default function Compras() {
             {acao === "zip" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileArchive className="mr-2 h-4 w-4" />}
             {progressoZip ? `DANFEs ${progressoZip[0]} de ${progressoZip[1]}` : "DANFEs (.zip)"}
           </Button>
+          )}
           {aurora && !somenteLeitura && <VerificarEnviadas entidadeId={entidadeId} />}
         </div>
       )}
@@ -398,14 +416,15 @@ export default function Compras() {
               <TableHead>NF</TableHead>
               <TableHead>Leva</TableHead>
               <TableHead>Situação</TableHead>
+              {aurora && <TableHead>Remessa</TableHead>}
               <TableHead>Enviado</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {compras.isLoading && <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
+            {compras.isLoading && <TableRow><TableCell colSpan={colunas} className="text-center text-muted-foreground">Carregando…</TableCell></TableRow>}
             {!compras.isLoading && linhas.length === 0 && (
               <TableRow>
-                <TableCell colSpan={11} className="text-center text-muted-foreground">
+                <TableCell colSpan={colunas} className="text-center text-muted-foreground">
                   {termo ? `Nenhuma compra de “${busca.trim()}” ${frase}.` : `Nenhuma compra${VAZIO[situacao]} desta empresa ${frase}.`}
                 </TableCell>
               </TableRow>
@@ -481,6 +500,16 @@ export default function Compras() {
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground">{c.numero_controle ? `#${c.numero_controle}` : "—"}</TableCell>
                 <TableCell><SituacaoBadge situacao={c.situacao} /></TableCell>
+                {aurora && (
+                  <TableCell className="text-xs">
+                    <CelulaRemessa
+                      compra={c}
+                      pendencia={pendenciaDe.get(c.id!)}
+                      carregando={pendencias.isLoading}
+                      onAbrir={(p) => setAnexosDe({ id: c.id!, data: c.data, pessoa_nome: c.pessoa_nome, nf_entrada: c.nf_entrada, tem_chave: p?.tem_chave ?? !!c.nf_entrada_chave })}
+                    />
+                  </TableCell>
+                )}
                 <TableCell className="text-xs">
                   {/* Cancelada nunca é enviada à Aurora (9062): nem marca nem botão. */}
                   {c.situacao === "cancelada" ? (
@@ -528,6 +557,38 @@ export default function Compras() {
         onCopiouTudo={() => colarDe && oferecerEnviado(colarDe)}
       />
       <TeorDialog compra={teorDe} onOpenChange={(aberto) => !aberto && setTeorDe(null)} />
+      <AnexosCompraDialog compra={anexosDe} onOpenChange={(aberto) => !aberto && setAnexosDe(null)} />
     </div>
+  );
+}
+
+// Arquivos da remessa na linha: "4/4" completa, aviso com o que falta.
+function CelulaRemessa({ compra, pendencia, carregando, onAbrir }: {
+  compra: Compra;
+  pendencia: Pendencia | undefined;
+  carregando: boolean;
+  onAbrir: (p: Pendencia | undefined) => void;
+}) {
+  if (compra.situacao !== "confirmada") return <span className="text-muted-foreground">—</span>;
+  if (carregando) return <span className="text-muted-foreground">…</span>;
+  const faltando = pendencia?.faltando ?? ["Documento", "Balança", "Nota Fiscal", "Comprovante"];
+  const ok = 4 - faltando.length;
+  return (
+    <button
+      type="button"
+      onClick={() => onAbrir(pendencia)}
+      title={`${textoFaltando(faltando)} — clique para ver ou anexar os arquivos`}
+      className={faltando.length === 0
+        ? compra.enviado
+          ? "inline-flex items-center gap-1 whitespace-nowrap rounded border border-white/40 px-1.5 py-0.5 text-white hover:bg-white/10"
+          : "inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-emerald-700 hover:bg-muted dark:text-emerald-400"
+        : compra.enviado
+          ? "inline-flex items-center gap-1 whitespace-nowrap rounded border border-dashed border-amber-200/70 px-1.5 py-0.5 text-amber-200 hover:bg-white/10"
+          : "inline-flex items-center gap-1 whitespace-nowrap rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
+    >
+      {faltando.length === 0 ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> : <AlertTriangle className="h-3.5 w-3.5" aria-hidden />}
+      <span className="tabular-nums">{ok}/4</span>
+      <span className="sr-only">{textoFaltando(faltando)}</span>
+    </button>
   );
 }

@@ -89,7 +89,14 @@ export async function nfsDaPlanilha(arquivo: File): Promise<NfsDaPlanilha> {
   return extrair(colunaNf(porPontoVirgula).achouCabecalho ? porPontoVirgula : porVirgula);
 }
 
-export type Reemissao = { cancelada: Compra; nova: Compra };
+export type Reemissao = {
+  cancelada: Compra;
+  nova: Compra;
+  /** Notas canceladas no meio do caminho (cancelada → reemitida → cancelada → …). */
+  via: Compra[];
+  /** A reemissão saiu em nome de outro cliente (mesmo valor): conferir. */
+  outroCliente: boolean;
+};
 
 export type Comparacao = {
   paraSim: Compra[];
@@ -114,29 +121,59 @@ const ateDias = (iso: string, dias: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+// Cadeia (13/11/2026): a reemissão pode ter sido cancelada de novo — 63990323
+// (JORGE) → 63990337 (ELISABETH, cancelada) → 63990349. Segue-se a cadeia até a
+// nota ativa, no máximo MAX_PASSOS vezes. E a nota pode ter sido refeita em
+// nome de outro cliente: sem candidata do mesmo cliente, aceita-se a de mesmo
+// valor de outro, marcada para conferir.
+const MAX_PASSOS = 5;
+const num = (c: Compra) => Number(chave(c.nf_entrada));
+
 function acharReemissoes(compras: Compra[], nfs: Set<string>): Reemissao[] {
+  const porNf = (a: Compra, b: Compra) => num(a) - num(b);
   const canceladas = compras
     .filter((c) => c.situacao === "cancelada" && nfs.has(chave(c.nf_entrada)))
-    .sort((a, b) => Number(chave(a.nf_entrada)) - Number(chave(b.nf_entrada)));
-  const candidatas = compras
-    .filter((c) => c.situacao !== "cancelada" && !nfs.has(chave(c.nf_entrada)))
-    .sort((a, b) => Number(chave(a.nf_entrada)) - Number(chave(b.nf_entrada)));
+    .sort(porNf);
+  // Fora da planilha: as ativas (fim da cadeia) e as canceladas (passo do meio).
+  const candidatas = compras.filter((c) => !!chave(c.nf_entrada) && !nfs.has(chave(c.nf_entrada))).sort(porNf);
   const usadas = new Set<string>();
   const reemitidas: Reemissao[] = [];
-  for (const cancelada of canceladas) {
-    if (!cancelada.pessoa_id || !cancelada.data) continue;
-    const doCliente = candidatas.filter((c) =>
+
+  const seguinte = (de: Compra, valor: number) => {
+    const janela = candidatas.filter((c) =>
       !usadas.has(c.id!) &&
-      c.pessoa_id === cancelada.pessoa_id &&
-      !!c.data && c.data >= cancelada.data! && c.data <= ateDias(cancelada.data!, PRAZO_REEMISSAO) &&
-      Number(chave(c.nf_entrada)) > Number(chave(cancelada.nf_entrada)));
+      !!c.data && c.data >= de.data! && c.data <= ateDias(de.data!, PRAZO_REEMISSAO) &&
+      num(c) > num(de));
+    const doCliente = janela.filter((c) => c.pessoa_id === de.pessoa_id);
     // Mesmo valor primeiro; senão a seguinte do cliente — às vezes a nota foi
     // cancelada justamente pelo valor errado (NF 63990333: R$ 1.500 → 63990354:
     // R$ 14.989,49, o valor da planilha).
-    const nova = doCliente.find((c) => Number(c.valor_pago) === Number(cancelada.valor_pago)) ?? doCliente[0];
+    const mesma = doCliente.find((c) => Number(c.valor_pago) === valor) ?? doCliente[0];
+    if (mesma) return { compra: mesma, outroCliente: false };
+    const outro = janela.find((c) => Number(c.valor_pago) === valor);
+    return outro ? { compra: outro, outroCliente: true } : null;
+  };
+
+  for (const cancelada of canceladas) {
+    if (!cancelada.pessoa_id || !cancelada.data) continue;
+    const valor = Number(cancelada.valor_pago);
+    const via: Compra[] = [];
+    let atual = cancelada;
+    let outroCliente = false;
+    let nova: Compra | null = null;
+    for (let passo = 0; passo < MAX_PASSOS; passo++) {
+      const achou = seguinte(atual, valor);
+      if (!achou) break;
+      outroCliente ||= achou.outroCliente;
+      if (achou.compra.situacao !== "cancelada") { nova = achou.compra; break; }
+      if (!achou.compra.data) break;
+      via.push(achou.compra);
+      atual = achou.compra;
+    }
     if (!nova) continue;
     usadas.add(nova.id!);
-    reemitidas.push({ cancelada, nova });
+    for (const v of via) usadas.add(v.id!);
+    reemitidas.push({ cancelada, nova, via, outroCliente });
   }
   return reemitidas;
 }

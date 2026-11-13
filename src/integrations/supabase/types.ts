@@ -1473,6 +1473,7 @@ export type Database = {
           enviado_por: string | null
           id: string
           mime_type: string | null
+          nome: string | null
           origem_midia_id: string | null
           storage_path: string
           tipo: Database["public"]["Enums"]["tipo_documento"]
@@ -1484,6 +1485,7 @@ export type Database = {
           enviado_por?: string | null
           id?: string
           mime_type?: string | null
+          nome?: string | null
           origem_midia_id?: string | null
           storage_path: string
           tipo: Database["public"]["Enums"]["tipo_documento"]
@@ -1495,6 +1497,7 @@ export type Database = {
           enviado_por?: string | null
           id?: string
           mime_type?: string | null
+          nome?: string | null
           origem_midia_id?: string | null
           storage_path?: string
           tipo?: Database["public"]["Enums"]["tipo_documento"]
@@ -2681,6 +2684,123 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      remessa: {
+        Row: {
+          criada_em: string
+          criada_por: string | null
+          entidade_id: string
+          id: string
+          numero: number
+          observacao: string | null
+        }
+        Insert: {
+          criada_em?: string
+          criada_por?: string | null
+          entidade_id: string
+          id?: string
+          numero: number
+          observacao?: string | null
+        }
+        Update: {
+          criada_em?: string
+          criada_por?: string | null
+          entidade_id?: string
+          id?: string
+          numero?: number
+          observacao?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remessa_criada_por_fkey"
+            columns: ["criada_por"]
+            isOneToOne: false
+            referencedRelation: "usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remessa_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remessa_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "remessa_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "remessa_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+        ]
+      }
+      remessa_compra: {
+        Row: {
+          compra_id: string
+          faltando: string[]
+          remessa_id: string
+        }
+        Insert: {
+          compra_id: string
+          faltando?: string[]
+          remessa_id: string
+        }
+        Update: {
+          compra_id?: string
+          faltando?: string[]
+          remessa_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remessa_compra_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remessa_compra_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_caixa"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "remessa_compra_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remessa_compra_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_dossie"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "remessa_compra_remessa_id_fkey"
+            columns: ["remessa_id"]
+            isOneToOne: false
+            referencedRelation: "remessa"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       teor: {
         Row: {
@@ -4263,6 +4383,15 @@ export type Database = {
         Args: { p_entidade: string; p_motivo: string }
         Returns: undefined
       }
+      fn_bling_devolver_compra: {
+        Args: {
+          p_chaves: string[]
+          p_entidade: string
+          p_numero: string
+          p_valor: number
+        }
+        Returns: Json
+      }
       fn_bling_disparar_varredura: { Args: never; Returns: number }
       fn_bling_gravar_tokens: {
         Args: {
@@ -4382,6 +4511,7 @@ export type Database = {
           valor: number
         }[]
       }
+      fn_compra_faltando: { Args: { p_compra: string }; Returns: string[] }
       fn_conciliar_automatico: {
         Args: { p_conta: string; p_tolerancia_dias?: number }
         Returns: number
@@ -4516,6 +4646,8 @@ export type Database = {
         Args: { p_ate: string; p_de: string; p_entidade: string }
         Returns: Json
       }
+      fn_pode_anexar_caminho: { Args: { p_caminho: string }; Returns: boolean }
+      fn_pode_anexar_compra: { Args: { p_compra: string }; Returns: boolean }
       fn_pode_executar: { Args: never; Returns: boolean }
       fn_pode_ler: { Args: never; Returns: boolean }
       fn_pode_ver_demanda: { Args: { p_demanda: string }; Returns: boolean }
@@ -4539,6 +4671,10 @@ export type Database = {
         }[]
       }
       fn_promover_admins_iniciais: { Args: never; Returns: number }
+      fn_registrar_remessa: {
+        Args: { p_compras: string[]; p_entidade: string }
+        Returns: number
+      }
       fn_regra_categoria: {
         Args: {
           p_entidade: string
@@ -4546,6 +4682,39 @@ export type Database = {
           p_texto: string
         }
         Returns: string
+      }
+      fn_remessa_pendencias: {
+        Args: {
+          p_ate?: string
+          p_compras?: string[]
+          p_de?: string
+          p_entidade: string
+        }
+        Returns: {
+          balanca: number
+          compra_id: string
+          comprovantes: number
+          data: string
+          documentos: number
+          enviado: boolean
+          faltando: string[]
+          nf_entrada: string
+          notas: number
+          pessoa_nome: string
+          tem_chave: boolean
+          ultima_remessa: number
+        }[]
+      }
+      fn_remessas: {
+        Args: { p_entidade: string }
+        Returns: {
+          compras: string[]
+          criada_em: string
+          criada_por: string
+          id: string
+          incompletas: number
+          numero: number
+        }[]
       }
       fn_rotulo_situacao_demanda: { Args: { p: string }; Returns: string }
       fn_sugestoes_extrato: {
