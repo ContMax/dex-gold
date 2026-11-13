@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, Loader2, Search } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, Loader2, Search } from "lucide-react";
+import { lerExtrato } from "@/client/extratoTexto";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { mensagemErro } from "@/lib/erros";
@@ -134,21 +135,36 @@ export function SugestoesExtrato({ contaId, entidadeId, extrato, totalPendentes,
 
       <ul className="divide-y">
         {sugestoes.isSuccess && filtradas.slice(0, qtd).map(({ e, s }) => {
-          const entrada = (e.valor ?? 0) > 0;
+          const leitura = lerExtrato(e.memo, e.descricao, e.valor);
+          const entrada = leitura.entrada;
+          const original = [e.descricao, e.memo].filter(Boolean).join(" · ");
           return (
             <li key={e.extrato_item_id} className="grid gap-2 px-4 py-3 text-sm md:grid-cols-[5.5rem_minmax(0,1fr)_8rem] md:items-start md:gap-x-4">
               <span className="tabular-nums text-muted-foreground">{fmtData(e.data)}</span>
               <div className="min-w-0">
-                <div className="truncate" title={`${e.descricao ?? ""} ${e.memo ?? ""}`}>{e.descricao} <span className="text-muted-foreground">{e.memo}</span></div>
+                {/* O que aconteceu, em português; o texto do banco fica pequeno embaixo. */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={cn("inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium",
+                    entrada ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : "bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-300")}>
+                    {entrada ? <ArrowDownLeft className="size-3.5" aria-hidden /> : <ArrowUpRight className="size-3.5" aria-hidden />}
+                    {entrada ? "Entrada" : "Saída"}
+                  </span>
+                  <span className="font-medium">{leitura.texto}</span>
+                </div>
+                <div className="truncate text-xs text-muted-foreground" title={original}>
+                  No extrato: {original || "—"}{leitura.nota ? ` · ${leitura.nota}` : ""}
+                </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   {s?.tipo ? (
                     <>
                       <span className="min-w-0 flex-1 text-muted-foreground">
                         <span aria-hidden>→ </span>
-                        {s.tipo === "baixa" ? "Já está no sistema: " : entrada ? "Recebimento de " : "Pagamento de "}
+                        {s.tipo === "baixa"
+                          ? `O sistema já tem ${entrada ? "um recebimento" : "um pagamento"} com este valor e data: `
+                          : `Em aberto no sistema (confirmar dá baixa nesta data): `}
                         <span className="text-foreground">{s.descricao}</span>
-                        {s.confianca !== "certa" && <Badge variant="outline" className="ml-2 border-amber-200 bg-amber-100 text-amber-800">confira</Badge>}
-                        {s.candidatos > 1 && <span> · {s.candidatos} opções</span>}
+                        {s.confianca !== "certa" && <Badge variant="outline" className="ml-2 border-amber-200 bg-amber-100 text-amber-800">não é certeza</Badge>}
+                        {s.candidatos > 1 && <span> · há {s.candidatos} lançamentos com esse valor, veja em "Outro"</span>}
                       </span>
                       <span className="flex gap-1">
                         <Button size="sm" disabled={!!ocupado || !!lote} onClick={() => handleAceitar(s)}>
@@ -159,7 +175,7 @@ export function SugestoesExtrato({ contaId, entidadeId, extrato, totalPendentes,
                     </>
                   ) : (
                     <>
-                      <span className="flex-1 text-muted-foreground">→ Não achei no sistema. {entrada ? "Uma entrada" : "Uma saída"} sem registro: lance, escolha à mão ou ignore.</span>
+                      <span className="flex-1 text-muted-foreground">→ Nada no sistema com este valor. Lance (vira {entrada ? "um recebimento" : "um pagamento"} já conferido), escolha à mão ou ignore.</span>
                       <span className="flex gap-1">
                         <Button size="sm" variant="outline" disabled={!!lote} onClick={() => setLancar(e)}>Lançar</Button>
                         <Button size="sm" variant="ghost" disabled={!!lote} onClick={() => setEscolher(e)}>Escolher</Button>
