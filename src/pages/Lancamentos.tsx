@@ -96,6 +96,22 @@ function LancamentosEmpresa() {
       }),
   });
 
+  // Título em aberto que vence fora do período não pode sumir em silêncio (13/11/2026:
+  // as NFs da Aurora de novembro vencem em dezembro e não apareciam em "Novembro").
+  const abertosFora = useQuery({
+    queryKey: ["lancamentos", "abertos_fora", entidadeId, natureza, periodo.de, periodo.ate],
+    enabled: !!entidadeId && !faixa && !!(periodo.de || periodo.ate),
+    queryFn: async () => {
+      let q = supabase.from("vw_lancamento").select("vencimento").eq("entidade_id", entidadeId).eq("natureza", natureza).in("situacao", ABERTOS);
+      const fora = [periodo.de && `vencimento.lt.${periodo.de}`, periodo.ate && `vencimento.gt.${periodo.ate}`].filter(Boolean).join(",");
+      q = q.or(fora);
+      const { data, error } = await q.order("vencimento").limit(1000);
+      if (error) throw error;
+      return data.map((l) => l.vencimento!).filter(Boolean);
+    },
+  });
+  const fora = situacao === "abertos" && !faixa ? abertosFora.data ?? [] : [];
+
   const aging = useQuery({
     queryKey: ["aging", entidadeId, natureza],
     enabled: !!entidadeId,
@@ -208,6 +224,20 @@ function LancamentosEmpresa() {
           </SelectContent>
         </Select>
       </div>
+
+      {fora.length > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <span>
+            <b className="tabular-nums">{fora.length}</b> {fora.length === 1 ? "título em aberto vence" : "títulos em aberto vencem"} fora do período
+            {" "}({fmtData(fora[0])} a {fmtData(fora[fora.length - 1])}).
+          </span>
+          <Button size="sm" variant="outline" className="h-7" onClick={() => periodo.setPeriodo({
+            tipo: "intervalo",
+            de: periodo.de && periodo.de < fora[0] ? periodo.de : fora[0],
+            ate: periodo.ate && periodo.ate > fora[fora.length - 1] ? periodo.ate : fora[fora.length - 1],
+          })}>Incluir essas datas</Button>
+        </div>
+      )}
 
       <div className="rounded-md border bg-background">
         <Table>
