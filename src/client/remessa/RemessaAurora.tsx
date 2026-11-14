@@ -7,11 +7,11 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, ChevronRight, Download, FileArchive, History, Loader2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Download, FileArchive, FileDown, History, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
-import { data as fmtData, hoje } from "@/lib/format";
+import { data as fmtData, hoje, num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buscarPendencias, invalidarRemessa } from "./useRemessa";
@@ -121,8 +121,28 @@ export function GerarRemessa({ entidadeId, compras, disabled, onFim }: {
 }
 
 type Remessa = { id: string; numero: number; criada_em: string; criada_por: string | null; compras: string[]; incompletas: number };
+type Gramas = { bruto: number; puro: number };
 
-export function HistoricoRemessas({ entidadeId }: { entidadeId: string }) {
+// Gramas de cada compra (vw_compra), em lotes para a URL do .in() não estourar.
+async function gramasDasCompras(ids: string[]) {
+  const mapa = new Map<string, Gramas & { cancelada: boolean }>();
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await supabase
+      .from("vw_compra")
+      .select("id, peso_bruto_g, gramas_finas_declaradas, situacao")
+      .in("id", ids.slice(i, i + 150));
+    if (error) throw error;
+    for (const c of data) {
+      mapa.set(c.id!, { bruto: c.peso_bruto_g ?? 0, puro: c.gramas_finas_declaradas ?? 0, cancelada: c.situacao === "cancelada" });
+    }
+  }
+  return mapa;
+}
+
+/** "152,4 g bruto · 98,71 g ouro puro" (sem as canceladas depois). */
+const textoGramas = ({ bruto, puro }: Gramas) => `${num(bruto, 1)} g bruto · ${num(puro, 2)} g ouro puro`;
+
+export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entidadeId: string; empresa: string; logoEmpresa: string }) {
   const [aberto, setAberto] = useState(false);
   const [expandida, setExpandida] = useState<string | null>(null);
   const remessas = useQuery({
@@ -131,7 +151,18 @@ export function HistoricoRemessas({ entidadeId }: { entidadeId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase.rpc("fn_remessas", { p_entidade: entidadeId });
       if (error) throw error;
-      return data as Remessa[];
+      const lista = data as Remessa[];
+      const gramas = await gramasDasCompras([...new Set(lista.flatMap((r) => r.compras))]);
+      return lista.map((r) => {
+        const total: Gramas = { bruto: 0, puro: 0 };
+        for (const id of r.compras) {
+          const g = gramas.get(id);
+          if (!g || g.cancelada) continue;
+          total.bruto += g.bruto;
+          total.puro += g.puro;
+        }
+        return { ...r, gramas: total };
+      });
     },
   });
   return (
@@ -168,14 +199,17 @@ export function HistoricoRemessas({ entidadeId }: { entidadeId: string }) {
                       {new Date(r.criada_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
                       {r.criada_por ? ` · ${r.criada_por}` : ""}
                     </span>
-                    <span className="ml-auto tabular-nums">{plural(r.compras.length, "compra", "compras")}</span>
+                    <span className="ml-auto text-right tabular-nums">
+                      {plural(r.compras.length, "compra", "compras")}
+                      <span className="block text-xs text-muted-foreground">{textoGramas(r.gramas)}</span>
+                    </span>
                     {r.incompletas > 0 && (
                       <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
                         <AlertTriangle className="size-3.5" aria-hidden /> {r.incompletas} incompleta{r.incompletas === 1 ? "" : "s"}
                       </span>
                     )}
                   </button>
-                  {expandida === r.id && <DetalheRemessa remessa={r} />}
+                  {expandida === r.id && <DetalheRemessa remessa={r} empresa={empresa} logoEmpresa={logoEmpresa} />}
                 </li>
               ))}
             </ul>
@@ -186,13 +220,17 @@ export function HistoricoRemessas({ entidadeId }: { entidadeId: string }) {
   );
 }
 
-function DetalheRemessa({ remessa }: { remessa: Remessa }) {
+function DetalheRemessa({ remessa, empresa, logoEmpresa }: { remessa: Remessa; empresa: string; logoEmpresa: string }) {
   const [progresso, setProgresso] = useState<[number, number] | null>(null);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
   const detalhe = useQuery({
     queryKey: ["remessas", "detalhe", remessa.id],
     queryFn: async () => {
       const [compras, itens] = await Promise.all([
-        supabase.from("vw_compra").select("id, data, pessoa_nome, nf_entrada, nf_entrada_chave, situacao").in("id", remessa.compras),
+        supabase
+          .from("vw_compra")
+          .select("id, data, pessoa_nome, cpf, nf_entrada, nf_entrada_chave, situacao, peso_bruto_g, gramas_finas_declaradas, composicao, valor_pago")
+          .in("id", remessa.compras),
         supabase.from("remessa_compra").select("compra_id, faltando").eq("remessa_id", remessa.id),
       ]);
       if (compras.error) throw compras.error;
@@ -219,6 +257,31 @@ function DetalheRemessa({ remessa }: { remessa: Remessa }) {
       setProgresso(null);
     }
   };
+  const validas = (detalhe.data ?? []).filter((c) => c.situacao !== "cancelada");
+  const totalDetalhe: Gramas = {
+    bruto: validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0),
+    puro: validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), 0),
+  };
+  const handleRelatorio = async () => {
+    if (!detalhe.data) return;
+    setGerandoPdf(true);
+    try {
+      const { baixarRelatorioRemessa } = await import("./relatorioRemessa");
+      await baixarRelatorioRemessa({
+        numero: remessa.numero,
+        criadaEm: remessa.criada_em,
+        criadaPor: remessa.criada_por,
+        compras: detalhe.data,
+        empresa,
+        logoEmpresa,
+        hoje: hoje(),
+      });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setGerandoPdf(false);
+    }
+  };
   return (
     <div className="space-y-2 bg-muted/30 px-3 pb-3 pt-1 text-xs">
       {detalhe.isLoading ? (
@@ -231,15 +294,29 @@ function DetalheRemessa({ remessa }: { remessa: Remessa }) {
             {detalhe.data?.map((c) => (
               <li key={c.id} className="tabular-nums">
                 {fmtData(c.data)} · {c.pessoa_nome} · NF {c.nf_entrada ?? "—"}
+                {" · "}
+                <span className="whitespace-nowrap">
+                  {c.peso_bruto_g != null ? `${num(c.peso_bruto_g, 1)} g bruto` : "bruto —"}
+                  {c.gramas_finas_declaradas != null && ` · ${num(c.gramas_finas_declaradas, 2)} g puro`}
+                </span>
                 {c.situacao === "cancelada" && <span className="ml-1 text-muted-foreground">(cancelada depois)</span>}
                 {c.faltando.length > 0 && <span className="ml-1 text-amber-700 dark:text-amber-400">— faltava: {c.faltando.join(", ")}</span>}
               </li>
             ))}
           </ul>
-          <Button size="sm" variant="outline" onClick={handleBaixar} disabled={!!progresso || !detalhe.data?.length}>
-            {progresso ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-            {progresso ? `Compra ${Math.min(progresso[0] + 1, progresso[1])} de ${progresso[1]}` : "Baixar o ZIP de novo (arquivos de hoje)"}
-          </Button>
+          <p className="border-t pt-2 font-medium tabular-nums">
+            Total: {plural(validas.length, "compra", "compras")} · {textoGramas(totalDetalhe)}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={handleBaixar} disabled={!!progresso || !detalhe.data?.length}>
+              {progresso ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+              {progresso ? `Compra ${Math.min(progresso[0] + 1, progresso[1])} de ${progresso[1]}` : "Baixar o ZIP de novo (arquivos de hoje)"}
+            </Button>
+            <Button size="sm" variant="outline" onClick={handleRelatorio} disabled={gerandoPdf || !detalhe.data?.length}>
+              {gerandoPdf ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+              Baixar relatório da remessa
+            </Button>
+          </div>
         </>
       )}
     </div>
