@@ -29,7 +29,7 @@ import { VerificarEnviadas } from "@/client/aurora/VerificarEnviadas";
 import { CORES_ENVIADA, LINHA_ENVIADA, MarcaEnviada } from "@/client/aurora/enviadoVisual";
 import { CabecalhoOrdenavel, comparar, type Ordem } from "@/client/ordenacao";
 import { AnexosCompraDialog, type CompraDoDialog } from "@/client/remessa/AnexosCompraDialog";
-import { GerarRemessa, HistoricoRemessas } from "@/client/remessa/RemessaAurora";
+import { HistoricoRemessas, OrganizarRemessa } from "@/client/remessa/RemessaAurora";
 import { textoFaltando, usePendencias, type Pendencia } from "@/client/remessa/useRemessa";
 
 type Compra = Views<"vw_compra">;
@@ -177,9 +177,8 @@ export default function Compras() {
   const pendencias = usePendencias(entidadeId, de, ate, aurora);
   const pendenciaDe = new Map((pendencias.data ?? []).map((p) => [p.compra_id, p]));
   const [anexosDe, setAnexosDe] = useState<CompraDoDialog | null>(null);
-  const alvoRemessa = alvo
-    .filter((c) => c.situacao === "confirmada")
-    .map((c) => ({ id: c.id!, data: c.data, pessoa_nome: c.pessoa_nome, nf_entrada: c.nf_entrada, nf_entrada_chave: c.nf_entrada_chave }));
+  // A remessa é sempre escolhida linha a linha (14/11/2026): só as marcadas e confirmadas.
+  const paraRemessa = marcadas.filter((c) => c.situacao === "confirmada").map((c) => c.id!);
   const colunas = aurora ? 12 : 11;
 
   const marcarEnviadas = useMutation({
@@ -381,7 +380,16 @@ export default function Compras() {
           </>}
           {aurora ? (
             <>
-              {!somenteLeitura && <GerarRemessa entidadeId={entidadeId} compras={alvoRemessa} disabled={acao !== null} onFim={() => setSelecionadas(new Set())} />}
+              {!somenteLeitura && (
+                <OrganizarRemessa
+                  entidadeId={entidadeId}
+                  compras={paraRemessa}
+                  empresa={nomeEmpresa}
+                  logoEmpresa={logoEmpresa}
+                  disabled={acao !== null}
+                  onFim={() => setSelecionadas(new Set())}
+                />
+              )}
               <HistoricoRemessas entidadeId={entidadeId} empresa={nomeEmpresa} logoEmpresa={logoEmpresa} />
             </>
           ) : (
@@ -591,7 +599,9 @@ function CelulaRemessa({ compra, pendencia, carregando, onAbrir }: {
   if (carregando) return <span className="text-muted-foreground">…</span>;
   const faltando = pendencia?.faltando ?? ["Documento", "Balança", "Nota Fiscal", "Comprovante"];
   const ok = 4 - faltando.length;
+  const remessa = pendencia?.ultima_remessa;
   return (
+    <span className="inline-flex flex-col items-start gap-0.5">
     <button
       type="button"
       onClick={() => onAbrir(pendencia)}
@@ -608,5 +618,12 @@ function CelulaRemessa({ compra, pendencia, carregando, onAbrir }: {
       <span className="tabular-nums">{ok}/4</span>
       <span className="sr-only">{textoFaltando(faltando)}</span>
     </button>
+    {/* Uma compra só pode estar em uma remessa (9072): mostra em qual está. */}
+    {remessa != null && (
+      <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground" title={`Está na remessa nº ${remessa}`}>
+        remessa nº {remessa}
+      </span>
+    )}
+    </span>
   );
 }

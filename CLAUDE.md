@@ -138,11 +138,16 @@ recebe um ZIP com uma pasta por compra: documento do cliente (frente/verso, vár
 da balança, Nota Fiscal e comprovante de pagamento. Os arquivos ficam na tabela `documento`
 (tipos `identidade`, `foto_balanca`, `danfe_entrada`, `comprovante_pagamento`) e no bucket privado
 `remessa` (`{compra_id}/{uuid}-{nome}`, só PNG/JPG/PDF, 20 MB). Em Compras (só Dex): coluna
-**Remessa** ("3/4", abre os arquivos), **Baixar ZIP para Remessa** (avisa o que falta e deixa gerar
-mesmo assim; a NF vem do Bling quando não há uma anexada; falta e falha vão para o LEIA-ME.txt) e
-**Remessas** (histórico com bruto e ouro puro por remessa e por compra, "baixar de novo" e **relatório da remessa** em PDF, `relatorioRemessa.ts`, 14/11/2026). Gerar o ZIP chama `fn_registrar_remessa`, que grava
-`remessa`/`remessa_compra` (com o que faltava na hora) e **marca as compras como enviadas**; se o
-ZIP falhar, nada é gravado. **Quem anexa:** ContMax e o **funcionário** da empresa da compra
+**Remessa** ("3/4", abre os arquivos, e "remessa nº N" quando já está numa), **Organizar remessa**
+(14/11/2026, `9072`: só as selecionadas → Validar, que tira e mostra as que já estão em remessa e avisa
+arquivo faltando → Confirmar a remessa → Baixar ZIP e relatório; **uma compra só pode estar em uma
+remessa**, índice único; a NF vem do Bling quando não há uma anexada; falta e falha vão para o
+LEIA-ME.txt). Remessa nova nasce **montada**; `enviada`/`parada` vieram das levas 1–9, importadas
+das pastas pela `9073` (leva 8 parada: ouro foi para a fábrica). Processo inteiro no skill
+`.claude/skills/remessa-aurora`. Ainda:
+**Remessas** (histórico com bruto e ouro puro por remessa e por compra, "baixar de novo" e **relatório da remessa** em PDF, `relatorioRemessa.ts`, 14/11/2026). Confirmar a remessa chama `fn_registrar_remessa`, que grava
+`remessa`/`remessa_compra` (com o que faltava na hora) e **marca as compras como enviadas**; o ZIP
+vem depois (se falhar, a remessa fica e se baixa de novo pelo histórico). **Quem anexa:** ContMax e o **funcionário** da empresa da compra
 (`fn_pode_anexar_compra`, por `usuario_entidade`), na tela "Documentos da remessa" (`/remessa`,
 sem valores: lista de `fn_remessa_pendencias`); funcionário só remove o que ele enviou; dono só lê. Formato da Aurora em
 `src/client/aurora/linhas.ts`. Linha enviada = fundo #2F5D6A (cor da Alpha Minerals) e a logo

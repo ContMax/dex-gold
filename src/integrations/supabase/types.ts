@@ -2693,25 +2693,31 @@ export type Database = {
           criada_em: string
           criada_por: string | null
           entidade_id: string
+          enviada_em: string | null
           id: string
           numero: number
           observacao: string | null
+          situacao: string
         }
         Insert: {
           criada_em?: string
           criada_por?: string | null
           entidade_id: string
+          enviada_em?: string | null
           id?: string
           numero: number
           observacao?: string | null
+          situacao?: string
         }
         Update: {
           criada_em?: string
           criada_por?: string | null
           entidade_id?: string
+          enviada_em?: string | null
           id?: string
           numero?: number
           observacao?: string | null
+          situacao?: string
         }
         Relationships: [
           {
@@ -4725,9 +4731,12 @@ export type Database = {
           compras: string[]
           criada_em: string
           criada_por: string
+          enviada_em: string
           id: string
           incompletas: number
           numero: number
+          observacao: string
+          situacao: string
         }[]
       }
       fn_rotulo_situacao_demanda: { Args: { p: string }; Returns: string }
