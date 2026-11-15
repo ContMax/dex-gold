@@ -17,7 +17,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
-import { data as fmtData, hoje, num } from "@/lib/format";
+import { brl, data as fmtData, hoje, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -39,17 +39,22 @@ type Remessa = {
 };
 type Gramas = { bruto: number; puro: number };
 
-// Gramas de cada compra (vw_compra), em lotes para a URL do .in() não estourar.
+// Gramas e valor pago de cada compra (vw_compra), em lotes para a URL do .in() não estourar.
 async function gramasDasCompras(ids: string[]) {
-  const mapa = new Map<string, Gramas & { cancelada: boolean }>();
+  const mapa = new Map<string, Gramas & { valor: number; cancelada: boolean }>();
   for (let i = 0; i < ids.length; i += 150) {
     const { data, error } = await supabase
       .from("vw_compra")
-      .select("id, peso_bruto_g, gramas_finas_declaradas, situacao")
+      .select("id, peso_bruto_g, gramas_finas_declaradas, valor_pago, situacao")
       .in("id", ids.slice(i, i + 150));
     if (error) throw error;
     for (const c of data) {
-      mapa.set(c.id!, { bruto: c.peso_bruto_g ?? 0, puro: c.gramas_finas_declaradas ?? 0, cancelada: c.situacao === "cancelada" });
+      mapa.set(c.id!, {
+        bruto: c.peso_bruto_g ?? 0,
+        puro: c.gramas_finas_declaradas ?? 0,
+        valor: c.valor_pago ?? 0,
+        cancelada: c.situacao === "cancelada",
+      });
     }
   }
   return mapa;
@@ -307,12 +312,13 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
       const lista = data as Remessa[];
       const gramas = await gramasDasCompras([...new Set(lista.flatMap((r) => r.compras))]);
       return lista.map((r) => {
-        const total: Gramas = { bruto: 0, puro: 0 };
+        const total = { bruto: 0, puro: 0, valor: 0 };
         for (const id of r.compras) {
           const g = gramas.get(id);
           if (!g || g.cancelada) continue;
           total.bruto += g.bruto;
           total.puro += g.puro;
+          total.valor += g.valor;
         }
         return { ...r, gramas: total };
       });
@@ -328,7 +334,8 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Histórico de remessas</DialogTitle>
-            <DialogDescription>Cada remessa à Aurora, com as compras e o que faltava na hora. Uma compra só pode estar em uma remessa.</DialogDescription>
+            {/* Só para leitor de tela (o Radix pede uma descrição); na tela, sem texto (14/11/2026). */}
+            <DialogDescription className="sr-only">Remessas à Aurora com as compras de cada uma.</DialogDescription>
           </DialogHeader>
           {remessas.isLoading ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
@@ -361,7 +368,7 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
                       </span>
                     </span>
                     <span className="ml-auto shrink-0 text-right tabular-nums">
-                      {plural(r.compras.length, "compra", "compras")}
+                      {plural(r.compras.length, "compra", "compras")} · <b>{brl(r.gramas.valor)}</b>
                       <span className="block text-xs text-muted-foreground">{textoGramas(r.gramas)}</span>
                     </span>
                     {r.incompletas > 0 && (
@@ -423,6 +430,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remes
     bruto: validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0),
     puro: validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), 0),
   };
+  const valorDetalhe = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const handleRelatorio = async () => {
     if (!detalhe.data) return;
     setGerandoPdf(true);
@@ -468,14 +476,14 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remes
             ))}
           </ul>
           <p className="border-t pt-2 font-medium tabular-nums">
-            Total: {plural(validas.length, "compra", "compras")} · {textoGramas(totalDetalhe)}
+            Total: {plural(validas.length, "compra", "compras")} · {textoGramas(totalDetalhe)} · {brl(valorDetalhe)}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant={nova ? "default" : "outline"} onClick={handleBaixar} disabled={!!progresso || !detalhe.data?.length}>
               {progresso ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
               {progresso
                 ? `Compra ${Math.min(progresso[0] + 1, progresso[1])} de ${progresso[1]}`
-                : nova ? "Baixar ZIP da remessa" : "Baixar o ZIP de novo (arquivos de hoje)"}
+                : nova ? "Baixar ZIP da remessa" : "Baixar o ZIP"}
             </Button>
             <Button size="sm" variant="outline" onClick={handleRelatorio} disabled={gerandoPdf || !detalhe.data?.length}>
               {gerandoPdf ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
