@@ -1,13 +1,17 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
 import { brl, data as fmtData, documento, num } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTeoresCompra } from "@/client/TeorCompra";
+import { CORES_ENVIADA, LINHA_ENVIADA, LOGO_ALPHA, MarcaEnviada } from "@/client/aurora/enviadoVisual";
+import { CabecalhoOrdenavel, comparar, type Ordem } from "@/client/ordenacao";
 
 // Compras agrupadas por cliente no período do filtro (05/11/2026): as datas
 // juntas, o peso e as gramas somadas por quilate, e o valor total. Recebe as
-// linhas já filtradas pela tela (situação, busca e sem canceladas).
+// linhas já filtradas pela tela (situação, busca, enviado e sem canceladas).
+// Com a Dex (aurora), a coluna Enviado diz quantas já foram à Aurora (14/11/2026).
 
 type Compra = Views<"vw_compra">;
 type Item = { compra_id: string; teor_id: number; gramas_brutas: number };
@@ -22,7 +26,11 @@ type Grupo = {
   valor: number;
   gramas: Map<number, number>;
   semTeor: boolean;
+  enviadas: number;
 };
+
+type ColunaOrdem = "cliente" | "peso" | "valor";
+const semAcento = (v: string | null) => (v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /** Gramas por teor das compras do período. A chave começa com "compra_item": o TeorDialog invalida ao salvar. */
 function useItensPeriodo(entidadeId: string | null | undefined, de: string | null | undefined, ate: string | null | undefined) {
@@ -40,14 +48,17 @@ function useItensPeriodo(entidadeId: string | null | undefined, de: string | nul
   });
 }
 
-export function ComprasPorCliente({ compras, entidadeId, de, ate, vazio }: {
+export function ComprasPorCliente({ compras, aurora, entidadeId, de, ate, vazio }: {
   compras: Compra[];
+  aurora: boolean;
   entidadeId: string | null | undefined;
   de: string | null | undefined;
   ate: string | null | undefined;
   vazio: string;
 }) {
   const itens = useItensPeriodo(entidadeId, de, ate);
+  // Maior valor primeiro por padrão: ajuda a acompanhar o teto mensal por cliente.
+  const [ordem, setOrdem] = useState<Ordem<ColunaOrdem>>({ coluna: "valor", asc: false });
   const teores = useTeoresCompra();
   const teorPorId = new Map((teores.data ?? []).map((t) => [t.id, t]));
 
@@ -62,11 +73,12 @@ export function ComprasPorCliente({ compras, entidadeId, de, ate, vazio }: {
   for (const c of compras) {
     // O CPF/CNPJ é o que diz "mesmo cliente": vem em toda compra, e cliente_id/pessoa_id variam conforme a origem.
     const chave = c.cpf?.replace(/\D/g, "") || c.pessoa_id || c.cliente_id || c.pessoa_nome || c.id!;
-    const g: Grupo = grupos.get(chave) ?? { chave, nome: c.pessoa_nome, cpf: c.cpf, compras: 0, datas: [], peso: 0, valor: 0, gramas: new Map(), semTeor: false };
+    const g: Grupo = grupos.get(chave) ?? { chave, nome: c.pessoa_nome, cpf: c.cpf, compras: 0, datas: [], peso: 0, valor: 0, gramas: new Map(), semTeor: false, enviadas: 0 };
     g.compras += 1;
     if (c.data) g.datas.push(c.data);
     g.peso += c.peso_bruto_g ?? 0;
     g.valor += c.valor_pago ?? 0;
+    if (c.enviado) g.enviadas += 1;
     const doItem = itensPorCompra.get(c.id!);
     if (doItem?.length) {
       for (const i of doItem) g.gramas.set(i.teor_id, (g.gramas.get(i.teor_id) ?? 0) + Number(i.gramas_brutas));
@@ -75,8 +87,12 @@ export function ComprasPorCliente({ compras, entidadeId, de, ate, vazio }: {
     }
     grupos.set(chave, g);
   }
-  // Maior valor primeiro: ajuda a acompanhar o teto mensal por cliente.
-  const linhas = [...grupos.values()].sort((a, b) => b.valor - a.valor || (a.nome ?? "").localeCompare(b.nome ?? ""));
+  const linhas = [...grupos.values()].sort((a, b) =>
+    (ordem.coluna === "cliente" ? comparar(semAcento(a.nome), semAcento(b.nome), ordem.asc)
+      : ordem.coluna === "peso" ? comparar(a.peso || null, b.peso || null, ordem.asc)
+      : comparar(a.valor, b.valor, ordem.asc))
+    || comparar(semAcento(a.nome), semAcento(b.nome), true));
+  const colunas = aurora ? 7 : 6;
 
   const composicao = (g: Grupo) =>
     [...g.gramas.entries()]
@@ -90,20 +106,23 @@ export function ComprasPorCliente({ compras, entidadeId, de, ate, vazio }: {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Cliente</TableHead>
+          <CabecalhoOrdenavel rotulo="Cliente" coluna="cliente" ordem={ordem} onOrdenar={setOrdem} ascNatural />
           <TableHead className="text-right">Compras</TableHead>
           <TableHead>Datas</TableHead>
-          <TableHead className="text-right">Peso</TableHead>
+          <CabecalhoOrdenavel rotulo="Peso" coluna="peso" ordem={ordem} onOrdenar={setOrdem} className="text-right" direita />
           <TableHead>Teor</TableHead>
-          <TableHead className="text-right">Valor</TableHead>
+          <CabecalhoOrdenavel rotulo="Valor" coluna="valor" ordem={ordem} onOrdenar={setOrdem} className="text-right" direita />
+          {aurora && <TableHead>Enviado</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
         {linhas.length === 0 && (
-          <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{vazio}</TableCell></TableRow>
+          <TableRow><TableCell colSpan={colunas} className="text-center text-muted-foreground">{vazio}</TableCell></TableRow>
         )}
-        {linhas.map((g) => (
-          <TableRow key={g.chave}>
+        {linhas.map((g) => {
+          const todas = aurora && g.enviadas > 0 && g.enviadas === g.compras;
+          return (
+          <TableRow key={g.chave} className={todas ? LINHA_ENVIADA : undefined} style={todas ? CORES_ENVIADA : undefined}>
             <TableCell>
               <div>{g.nome}</div>
               <div className="text-xs text-muted-foreground">{documento(g.cpf)}</div>
@@ -124,8 +143,26 @@ export function ComprasPorCliente({ compras, entidadeId, de, ate, vazio }: {
               )}
             </TableCell>
             <TableCell className="text-right font-medium tabular-nums">{brl(g.valor)}</TableCell>
+            {aurora && (
+              <TableCell className="text-xs">
+                {todas ? (
+                  <span className="inline-flex items-center gap-1.5 font-medium" title={g.compras === 1 ? "Enviada à Aurora (Alpha Minerals)" : `As ${g.compras} compras enviadas à Aurora (Alpha Minerals)`}>
+                    <MarcaEnviada texto={g.compras === 1 ? "Sim, enviada à Aurora" : `Todas as ${g.compras} enviadas à Aurora`} />
+                  </span>
+                ) : g.enviadas > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 rounded bg-[#2F5D6A] px-1.5 py-0.5 font-medium tabular-nums text-white" title={`${g.enviadas} de ${g.compras} compras enviadas à Aurora`}>
+                    <img src={LOGO_ALPHA} alt="" className="h-4 w-auto brightness-0 invert" />
+                    {g.enviadas}/{g.compras}
+                    <span className="sr-only"> enviadas à Aurora</span>
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">Não</span>
+                )}
+              </TableCell>
+            )}
           </TableRow>
-        ))}
+          );
+        })}
       </TableBody>
     </Table>
   );
