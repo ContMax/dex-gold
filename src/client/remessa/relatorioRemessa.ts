@@ -19,10 +19,14 @@ export type CompraDoRelatorio = {
   faltando: string[];
 };
 
-export async function baixarRelatorioRemessa({ numero, criadaEm, criadaPor, compras, empresa, logoEmpresa, hoje }: {
+export async function baixarRelatorioRemessa({ numero, criadaEm, criadaPor, situacao, importada, compras, empresa, logoEmpresa, hoje }: {
   numero: number;
   criadaEm: string;
   criadaPor: string | null;
+  /** "Montada", "Enviada em 16/07/2026" ou "Parada". */
+  situacao: string;
+  /** Leva antiga, trazida das pastas (9073). */
+  importada: boolean;
   compras: CompraDoRelatorio[];
   empresa: string;
   logoEmpresa: string;
@@ -34,7 +38,12 @@ export async function baixarRelatorioRemessa({ numero, criadaEm, criadaPor, comp
   const inicio = await cabecalho(doc, {
     logoEmpresa,
     titulo: `Remessa à Aurora nº ${numero}`,
-    linhas: [empresa, `Gerada em ${quando}${criadaPor ? ` por ${criadaPor}` : ""}`],
+    linhas: [
+      empresa,
+      importada
+        ? `${situacao} · leva registrada a partir das pastas`
+        : `${situacao} · montada em ${quando}${criadaPor ? ` por ${criadaPor}` : ""}`,
+    ],
   });
 
   const validas = compras.filter((c) => c.situacao !== "cancelada");

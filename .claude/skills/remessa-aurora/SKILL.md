@@ -1,0 +1,68 @@
+---
+name: remessa-aurora
+description: Processo de remessa (leva) da Dex Gold / VO Joias à Aurora (Alpha Minerals) — da compra de ouro de pessoa física ao ZIP com documento, balança, NF e comprovante, ao histórico de remessas e à planilha da Aurora. Use sempre que o assunto for remessa, leva, ZIP para a Aurora, "enviado", "Organizar remessa", histórico de remessas, compra repetida em remessa, importar leva antiga ou as pastas "NN - xxx leva".
+---
+
+# Remessa à Aurora (Dex Gold / VO Joias)
+
+## O negócio em uma página
+
+1. A Dex Gold (marca **VO Joias**) **compra joia/ouro de pessoa física**. Cada compra tem NF-e de
+   entrada emitida no Bling, que vira compra no portal sozinha (`bling-webhook` / `bling-sincronizar`).
+2. De cada compra a Aurora exige **quatro arquivos**: documento do cliente (RG/CNH, frente e verso),
+   **foto da balança** (peso da joia), **Nota Fiscal** (DANFE) e **comprovante de pagamento**.
+   Ficam em `documento` + bucket privado `remessa` (`src/client/remessa/`, tela `/remessa` para o
+   funcionário anexar).
+3. Para **vender o ouro à Aurora (Alpha Minerals)**, a Dex junta um lote de compras numa **remessa**
+   (no dia a dia, "leva"): um ZIP com **uma pasta por compra**. O ZIP é a remessa completa.
+4. A Dex também informa cada compra na **planilha da Aurora** (SharePoint, "OPERAÇÕES - REC JOIAS
+   VAREJO") — Copiar para a Aurora / Planilha .xlsx / Verificar enviadas em Compras.
+5. Depois vem a **venda à Aurora** (NF de saída, recebimento em 1.3 Venda Aurora).
+
+Só a Dex Gold vende para a Aurora (`vendeParaAurora`, pelo CNPJ 44.439.352). A L'FEMME não tem remessa.
+
+## Regras
+
+- **Uma compra só pode estar em uma remessa.** Índice único `remessa_compra(compra_id)` e
+  `fn_registrar_remessa` recusa com "NF … (nome) já está na remessa nº N" (`9072`).
+  Remessa errada **não se refaz criando outra**: corrige-se a existente (com migration/SQL revisado).
+- Só compra **confirmada** entra. Cancelada nunca é enviada (trigger `9062` zera `enviado`).
+- Numeração por empresa, sequencial: as levas 1–9 vieram das pastas (`9073`); a primeira montada no
+  portal é a nº 10 (`9071`).
+- **Situação** (`remessa.situacao`): `montada` (criada no portal — toda remessa nova), `enviada`
+  (entregue, com `enviada_em`) e `parada` (não seguiu; motivo em `observacao`, ex.: leva 8, ouro foi
+  para a fábrica). Em 14/11/2026 o usuário ainda vai definir como e quando a situação muda pela tela;
+  até lá, não há botão para trocar.
+- Confirmar a remessa marca as compras como **Enviado = Sim** (`compra.enviado`), que também é o
+  "Sim" da planilha da Aurora. A leva 8 (parada) ficou com Enviado = Não.
+
+## Montar uma remessa no portal (Compras, Dex Gold)
+
+1. Na lista **Por data**, marcar as compras (checkbox). A coluna Documentos mostra 4/4 e, se for o
+   caso, "remessa nº N".
+2. **Organizar remessa** → passo **Validar**: o que já está em remessa aparece em vermelho e fica de
+   fora; arquivo faltando é aviso âmbar (dá para seguir). Mostra compras · g bruto · g ouro puro.
+3. **Continuar** → passo **Confirmar** → **Confirmar a remessa** (`fn_registrar_remessa`).
+4. Passo **Baixar**: **Baixar ZIP da remessa** e **Baixar relatório da remessa** (PDF). O ZIP vem
+   depois de registrar; se falhar, baixa-se de novo em **Remessas** (histórico), com os arquivos de hoje.
+
+## Registrar uma leva antiga (feita fora do portal)
+
+As pastas ficam em `Downloads\remessas\NN - <n> leva (ENVIADA dd-mm)`. Cada ZIP tem uma pasta por
+cliente, e a DANFE dentro tem a **chave de acesso de 44 dígitos no nome do arquivo**. A chave casa
+com `compra.nf_entrada_chave` — é o cruzamento confiável (nome do cliente não é: há clientes com
+várias compras). Modelo: `supabase/migrations/9073_remessas_historicas.sql` (temp table `(leva, chave)`,
+confere que toda chave achou compra, cria a remessa e as linhas, confere as contagens; se algo não
+bate, `raise` e nada é gravado). Ler o ZIP sem extrair: `System.IO.Compression.ZipFile.OpenRead`
+no PowerShell e `[regex]::Matches($nome, '\d{44}')`.
+
+Em 14/11/2026: levas 1–9 = 227 pastas, 227 compras, nenhuma repetida. Divergências deixadas para o
+usuário: 6 compras das levas 4 e 5 com Enviado = Não (63990138, 63990089, 63990100, 63990113,
+63990116, 63990127) e 20 compras confirmadas de outubro fora de qualquer remessa.
+
+## Nunca
+
+- Rodar trecho de migration no SQL Editor; aplicar em produção é o arquivo inteiro numa transação +
+  `insert` em `supabase_migrations.schema_migrations` (o `db push` dá 403).
+- Apagar remessa **enviada**, nem tirar compra dela, sem pedido explícito do usuário.
+- Criar uma remessa nova para "completar" outra (foi o erro da antiga nº 12, corrigido na `9072`).

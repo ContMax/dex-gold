@@ -1,126 +1,42 @@
-// "Baixar ZIP para Remessa" e o histórico de remessas (9065).
+// Remessa à Aurora (9065; fluxo novo em 14/11/2026, 9072).
 //
-// Gerar: confere o que falta em cada compra (fn_remessa_pendencias), avisa, e só
-// então monta o ZIP. Com o ZIP baixado, fn_registrar_remessa grava a remessa no
-// histórico e marca as compras como enviadas (decisão de 13/11/2026). Se o ZIP
-// falhar, nada é gravado.
+// Organizar: selecionar as compras → validar (nenhuma pode já estar numa
+// remessa; o que falta de arquivo é só aviso) → confirmar a remessa
+// (fn_registrar_remessa grava, marca as compras como enviadas e recusa compra
+// que já está em remessa) → baixar o ZIP e o relatório. O ZIP vem depois de
+// registrar: se falhar, a remessa fica e se baixa de novo pelo histórico.
+//
+// Situação: remessa nova nasce "montada"; "enviada" (com a data) e "parada"
+// vieram das levas antigas (9073). A troca de situação pela tela vem depois.
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, ChevronRight, Download, FileArchive, FileDown, History, Loader2 } from "lucide-react";
+import {
+  AlertTriangle, ArrowLeft, Ban, CheckCircle2, ChevronDown, ChevronRight, Download, FileDown, History, Loader2, PackageCheck, PackagePlus,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
 import { data as fmtData, hoje, num } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buscarPendencias, invalidarRemessa } from "./useRemessa";
-import { baixarRemessaZip, type CompraDaRemessa } from "./remessaZip";
+import { baixarRemessaZip } from "./remessaZip";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-export function GerarRemessa({ entidadeId, compras, disabled, onFim }: {
-  entidadeId: string;
-  compras: CompraDaRemessa[];
-  disabled?: boolean;
-  onFim?: () => void;
-}) {
-  const [aberto, setAberto] = useState(false);
-  const [progresso, setProgresso] = useState<[number, number] | null>(null);
-  const ids = compras.map((c) => c.id);
-  const pendencias = useQuery({
-    queryKey: ["remessa_pendencias", entidadeId, "ids", ids],
-    enabled: aberto && ids.length > 0,
-    queryFn: () => buscarPendencias(entidadeId, { compras: ids }),
-  });
-  const incompletas = (pendencias.data ?? []).filter((p) => p.faltando.length > 0);
-  const jaEnviadas = (pendencias.data ?? []).filter((p) => p.ultima_remessa != null);
-
-  const handleGerar = async () => {
-    try {
-      const { arquivos, avisos } = await baixarRemessaZip({
-        compras,
-        nome: `remessa-aurora-${hoje()}`,
-        onProgresso: (f, t) => setProgresso([f, t]),
-      });
-      const { data: numero, error } = await supabase.rpc("fn_registrar_remessa", { p_entidade: entidadeId, p_compras: ids });
-      if (error) throw new Error(`O ZIP foi baixado, mas a remessa não foi registrada: ${error.message}`);
-      const msg = `Remessa nº ${numero} registrada: ${plural(ids.length, "compra marcada", "compras marcadas")} como enviada${ids.length === 1 ? "" : "s"} (${plural(arquivos, "arquivo", "arquivos")}).`;
-      if (avisos.length) toast.warning(`${msg} ${plural(avisos.length, "compra foi", "compras foram")} com arquivo faltando (lista no LEIA-ME.txt).`);
-      else toast.success(msg);
-      invalidarRemessa();
-      queryClient.invalidateQueries({ queryKey: ["compras"] });
-      setAberto(false);
-      onFim?.();
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setProgresso(null);
-    }
-  };
-
-  return (
-    <>
-      <Button size="sm" variant="outline" onClick={() => setAberto(true)} disabled={disabled || ids.length === 0}
-        title={ids.length === 0 ? "Nenhuma compra confirmada na seleção" : undefined}>
-        <FileArchive className="mr-2 h-4 w-4" />
-        Baixar ZIP para Remessa
-      </Button>
-      <Dialog open={aberto} onOpenChange={(v) => !progresso && setAberto(v)}>
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>ZIP para Remessa à Aurora</DialogTitle>
-            <DialogDescription>
-              {plural(ids.length, "compra confirmada", "compras confirmadas")}. Uma pasta por compra com documento, balança, Nota Fiscal e comprovante.
-              Ao baixar, a remessa entra no histórico e as compras ficam como enviadas.
-            </DialogDescription>
-          </DialogHeader>
-          {pendencias.isLoading ? (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> Conferindo os arquivos…</p>
-          ) : pendencias.isError ? (
-            <p className="text-sm text-destructive">{(pendencias.error as Error).message}</p>
-          ) : (
-            <div className="space-y-3 text-sm">
-              {incompletas.length === 0 ? (
-                <p className="text-emerald-700 dark:text-emerald-400">Todas as compras estão com os arquivos completos.</p>
-              ) : (
-                <div className="rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
-                  <p className="flex items-center gap-2 font-medium text-amber-800 dark:text-amber-300">
-                    <AlertTriangle className="size-4" aria-hidden />
-                    {plural(incompletas.length, "compra com arquivo faltando", "compras com arquivo faltando")}
-                  </p>
-                  <ul className="mt-2 max-h-48 space-y-1 overflow-auto text-xs">
-                    {incompletas.map((p) => (
-                      <li key={p.compra_id}>
-                        <span className="tabular-nums">{fmtData(p.data)}</span> · {p.pessoa_nome} · NF {p.nf_entrada ?? "—"}:{" "}
-                        <b>{p.faltando.join(", ")}</b>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {jaEnviadas.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {plural(jaEnviadas.length, "compra já foi", "compras já foram")} em remessa anterior
-                  ({[...new Set(jaEnviadas.map((p) => `nº ${p.ultima_remessa}`))].join(", ")}).
-                </p>
-              )}
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAberto(false)} disabled={!!progresso}>Cancelar</Button>
-            <Button onClick={handleGerar} disabled={!!progresso || pendencias.isLoading || pendencias.isError}>
-              {progresso ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-              {progresso ? `Compra ${Math.min(progresso[0] + 1, progresso[1])} de ${progresso[1]}` : incompletas.length ? "Gerar mesmo assim" : "Gerar ZIP"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-type Remessa = { id: string; numero: number; criada_em: string; criada_por: string | null; compras: string[]; incompletas: number };
+type Remessa = {
+  id: string;
+  numero: number;
+  criada_em: string;
+  criada_por: string | null;
+  compras: string[];
+  incompletas: number;
+  situacao: string;
+  enviada_em: string | null;
+  observacao: string | null;
+};
 type Gramas = { bruto: number; puro: number };
 
 // Gramas de cada compra (vw_compra), em lotes para a URL do .in() não estourar.
@@ -139,8 +55,245 @@ async function gramasDasCompras(ids: string[]) {
   return mapa;
 }
 
-/** "152,4 g bruto · 98,71 g ouro puro" (sem as canceladas depois). */
-const textoGramas = ({ bruto, puro }: Gramas) => `${num(bruto, 1)} g bruto · ${num(puro, 2)} g ouro puro`;
+/** "152,4 g bruto · 98,71 g ouro puro" (sem as canceladas depois). Sem teor informado, o puro é "—", não zero. */
+const textoGramas = ({ bruto, puro }: Gramas) =>
+  `${num(bruto, 1)} g bruto · ${puro > 0 || bruto === 0 ? `${num(puro, 2)} g` : "—"} ouro puro`;
+
+/** "Montada", "Enviada em 16/07/2026" ou "Parada". */
+export const textoSituacao = (r: { situacao: string; enviada_em: string | null }) =>
+  r.situacao === "enviada" ? `Enviada${r.enviada_em ? ` em ${fmtData(r.enviada_em)}` : ""}` : r.situacao === "parada" ? "Parada" : "Montada";
+
+function SeloSituacao({ remessa }: { remessa: Pick<Remessa, "situacao" | "enviada_em"> }) {
+  const classe =
+    remessa.situacao === "enviada"
+      ? "border-[#2F5D6A]/40 bg-[#2F5D6A]/10 text-[#2F5D6A] dark:text-[#9cc7d3]"
+      : remessa.situacao === "parada"
+        ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+        : "border-border bg-muted text-muted-foreground";
+  return (
+    <span className={cn("whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-medium", classe)}>
+      {textoSituacao(remessa).replace(/\/\d{4}$/, "")}
+    </span>
+  );
+}
+
+/** Quem montou; as levas antigas vieram das pastas. */
+const origemRemessa = (r: Remessa) =>
+  r.criada_por ? ` · ${r.criada_por}` : r.observacao?.includes("Importada das pastas") ? " · importada das pastas" : "";
+
+// ---------------------------------------------------------------------
+// Organizar remessa
+// ---------------------------------------------------------------------
+
+type Passo = "validar" | "confirmar" | "pronta";
+
+export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, disabled, onFim }: {
+  entidadeId: string;
+  /** Ids das compras confirmadas e selecionadas na lista. */
+  compras: string[];
+  empresa: string;
+  logoEmpresa: string;
+  disabled?: boolean;
+  onFim?: () => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [passo, setPasso] = useState<Passo>("validar");
+  const [confirmando, setConfirmando] = useState(false);
+  const [criada, setCriada] = useState<Remessa | null>(null);
+
+  const validacao = useQuery({
+    queryKey: ["remessa_pendencias", entidadeId, "ids", compras],
+    enabled: aberto && passo !== "pronta" && compras.length > 0,
+    queryFn: async () => {
+      const pendencias = await buscarPendencias(entidadeId, { compras });
+      const gramas = await gramasDasCompras(pendencias.filter((p) => p.ultima_remessa == null).map((p) => p.compra_id));
+      return { pendencias, gramas };
+    },
+  });
+  const pendencias = validacao.data?.pendencias ?? [];
+  const jaEmRemessa = pendencias.filter((p) => p.ultima_remessa != null);
+  const livres = pendencias.filter((p) => p.ultima_remessa == null);
+  const incompletas = livres.filter((p) => p.faltando.length > 0);
+  const total = livres.reduce<Gramas>((t, p) => {
+    const g = validacao.data?.gramas.get(p.compra_id);
+    return { bruto: t.bruto + (g?.bruto ?? 0), puro: t.puro + (g?.puro ?? 0) };
+  }, { bruto: 0, puro: 0 });
+
+  const abrir = () => {
+    setPasso("validar");
+    setCriada(null);
+    setAberto(true);
+  };
+  const fechar = () => {
+    if (confirmando) return;
+    setAberto(false);
+    if (criada) onFim?.();
+  };
+
+  const handleConfirmar = async () => {
+    setConfirmando(true);
+    try {
+      const ids = livres.map((p) => p.compra_id);
+      const { data: numero, error } = await supabase.rpc("fn_registrar_remessa", { p_entidade: entidadeId, p_compras: ids });
+      if (error) throw error;
+      const { data: r, error: erroR } = await supabase
+        .from("remessa")
+        .select("id, numero, criada_em, situacao, enviada_em, observacao")
+        .eq("entidade_id", entidadeId)
+        .eq("numero", numero)
+        .single();
+      if (erroR) throw erroR;
+      setCriada({ ...r, criada_por: null, compras: ids, incompletas: incompletas.length });
+      setPasso("pronta");
+      toast.success(`Remessa nº ${numero} montada com ${plural(ids.length, "compra", "compras")}.`);
+      invalidarRemessa();
+      queryClient.invalidateQueries({ queryKey: ["compras"] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setConfirmando(false);
+    }
+  };
+
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={abrir} disabled={disabled || compras.length === 0}
+        title={compras.length === 0 ? "Selecione as compras confirmadas que vão na remessa" : undefined}>
+        <PackagePlus className="mr-2 h-4 w-4" />
+        Organizar remessa
+      </Button>
+      <Dialog open={aberto} onOpenChange={(v) => (v ? setAberto(true) : fechar())}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>
+              {passo === "pronta" && criada ? `Remessa nº ${criada.numero} montada` : "Organizar remessa à Aurora"}
+            </DialogTitle>
+            <DialogDescription asChild>
+              <div><Etapas passo={passo} /></div>
+            </DialogDescription>
+          </DialogHeader>
+
+          {passo === "pronta" && criada ? (
+            <div className="-mx-6 sm:mx-0">
+              <DetalheRemessa remessa={criada} empresa={empresa} logoEmpresa={logoEmpresa} nova />
+            </div>
+          ) : validacao.isLoading ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> Conferindo as compras…</p>
+          ) : validacao.isError ? (
+            <p className="text-sm text-destructive">{(validacao.error as Error).message}</p>
+          ) : passo === "validar" ? (
+            <div className="space-y-3 text-sm">
+              {jaEmRemessa.length > 0 && (
+                <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3">
+                  <p className="flex items-center gap-2 font-medium text-destructive">
+                    <Ban className="size-4" aria-hidden />
+                    {jaEmRemessa.length === 1
+                      ? "1 compra já está numa remessa e fica de fora"
+                      : `${jaEmRemessa.length} compras já estão em remessa e ficam de fora`}
+                  </p>
+                  <ul className="mt-2 max-h-40 space-y-1 overflow-auto text-xs">
+                    {jaEmRemessa.map((p) => (
+                      <li key={p.compra_id} className="tabular-nums">
+                        {fmtData(p.data)} · {p.pessoa_nome} · NF {p.nf_entrada ?? "—"}: <b>remessa nº {p.ultima_remessa}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {livres.length > 0 && (incompletas.length === 0 ? (
+                <p className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="size-4" aria-hidden />
+                  {livres.length === 1 ? "A compra está com os arquivos completos." : `As ${livres.length} compras estão com os arquivos completos.`}
+                </p>
+              ) : (
+                <div className="rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
+                  <p className="flex items-center gap-2 font-medium text-amber-800 dark:text-amber-300">
+                    <AlertTriangle className="size-4" aria-hidden />
+                    {plural(incompletas.length, "compra com arquivo faltando", "compras com arquivo faltando")} (dá para seguir)
+                  </p>
+                  <ul className="mt-2 max-h-40 space-y-1 overflow-auto text-xs">
+                    {incompletas.map((p) => (
+                      <li key={p.compra_id} className="tabular-nums">
+                        {fmtData(p.data)} · {p.pessoa_nome} · NF {p.nf_entrada ?? "—"}: <b>{p.faltando.join(", ")}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {livres.length > 0 ? (
+                <p className="rounded-md border bg-muted/40 px-3 py-2 tabular-nums">
+                  Vão na remessa: <b>{plural(livres.length, "compra", "compras")}</b> · {textoGramas(total)}
+                </p>
+              ) : (
+                <p className="text-muted-foreground">Nenhuma das compras selecionadas pode entrar numa remessa nova.</p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2 text-sm">
+              <p>
+                Confirmar a remessa com <b>{plural(livres.length, "compra", "compras")}</b> ({textoGramas(total)})?
+              </p>
+              <p className="text-muted-foreground">
+                As compras ficam marcadas como enviadas e não poderão entrar em outra remessa. Depois de confirmar, você baixa o ZIP e o relatório.
+              </p>
+              {incompletas.length > 0 && (
+                <p className="text-amber-700 dark:text-amber-400">{plural(incompletas.length, "compra vai", "compras vão")} com arquivo faltando.</p>
+              )}
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            {passo === "validar" && (
+              <>
+                <Button variant="outline" onClick={fechar}>Cancelar</Button>
+                <Button onClick={() => setPasso("confirmar")} disabled={validacao.isLoading || validacao.isError || livres.length === 0}>
+                  Continuar
+                </Button>
+              </>
+            )}
+            {passo === "confirmar" && (
+              <>
+                <Button variant="outline" onClick={() => setPasso("validar")} disabled={confirmando}>
+                  <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
+                </Button>
+                <Button onClick={handleConfirmar} disabled={confirmando}>
+                  {confirmando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PackageCheck className="mr-2 h-4 w-4" />}
+                  Confirmar a remessa
+                </Button>
+              </>
+            )}
+            {passo === "pronta" && <Button variant="outline" onClick={fechar}>Fechar</Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+const ETAPAS: [Passo, string][] = [["validar", "Validar"], ["confirmar", "Confirmar"], ["pronta", "Baixar"]];
+
+function Etapas({ passo }: { passo: Passo }) {
+  const atual = ETAPAS.findIndex(([p]) => p === passo);
+  return (
+    <ol className="flex items-center gap-1.5 text-xs">
+      {ETAPAS.map(([p, rotulo], i) => (
+        <li key={p} className="flex items-center gap-1.5">
+          {i > 0 && <span className="text-muted-foreground/50" aria-hidden>›</span>}
+          <span
+            className={cn(i === atual ? "font-semibold text-foreground" : i < atual ? "text-foreground/70" : "text-muted-foreground")}
+            aria-current={i === atual ? "step" : undefined}
+          >
+            {i + 1}. {rotulo}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Histórico
+// ---------------------------------------------------------------------
 
 export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entidadeId: string; empresa: string; logoEmpresa: string }) {
   const [aberto, setAberto] = useState(false);
@@ -175,7 +328,7 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Histórico de remessas</DialogTitle>
-            <DialogDescription>Cada ZIP baixado para a Aurora, com as compras e o que faltava na hora.</DialogDescription>
+            <DialogDescription>Cada remessa à Aurora, com as compras e o que faltava na hora. Uma compra só pode estar em uma remessa.</DialogDescription>
           </DialogHeader>
           {remessas.isLoading ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
@@ -193,18 +346,26 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
                     onClick={() => setExpandida(expandida === r.id ? null : r.id)}
                     aria-expanded={expandida === r.id}
                   >
-                    {expandida === r.id ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
-                    <b className="tabular-nums">Nº {r.numero}</b>
-                    <span className="text-muted-foreground">
-                      {new Date(r.criada_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
-                      {r.criada_por ? ` · ${r.criada_por}` : ""}
+                    {expandida === r.id ? <ChevronDown className="size-4 shrink-0" aria-hidden /> : <ChevronRight className="size-4 shrink-0" aria-hidden />}
+                    <span className="min-w-0">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <b className="tabular-nums">Nº {r.numero}</b>
+                        <SeloSituacao remessa={r} />
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {r.situacao === "montada"
+                          ? new Date(r.criada_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+                          : fmtData(r.criada_em.slice(0, 10))}
+                        {origemRemessa(r)}
+                        {r.situacao === "parada" && r.observacao ? ` · ${r.observacao.replace(/ Importada das pastas.*$/, "")}` : ""}
+                      </span>
                     </span>
-                    <span className="ml-auto text-right tabular-nums">
+                    <span className="ml-auto shrink-0 text-right tabular-nums">
                       {plural(r.compras.length, "compra", "compras")}
                       <span className="block text-xs text-muted-foreground">{textoGramas(r.gramas)}</span>
                     </span>
                     {r.incompletas > 0 && (
-                      <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
                         <AlertTriangle className="size-3.5" aria-hidden /> {r.incompletas} incompleta{r.incompletas === 1 ? "" : "s"}
                       </span>
                     )}
@@ -220,7 +381,7 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
   );
 }
 
-function DetalheRemessa({ remessa, empresa, logoEmpresa }: { remessa: Remessa; empresa: string; logoEmpresa: string }) {
+function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remessa: Remessa; empresa: string; logoEmpresa: string; nova?: boolean }) {
   const [progresso, setProgresso] = useState<[number, number] | null>(null);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const detalhe = useQuery({
@@ -271,6 +432,8 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa }: { remessa: Remessa; e
         numero: remessa.numero,
         criadaEm: remessa.criada_em,
         criadaPor: remessa.criada_por,
+        situacao: textoSituacao(remessa),
+        importada: !remessa.criada_por && !!remessa.observacao?.includes("Importada das pastas"),
         compras: detalhe.data,
         empresa,
         logoEmpresa,
@@ -290,7 +453,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa }: { remessa: Remessa; e
         <p className="text-destructive">{(detalhe.error as Error).message}</p>
       ) : (
         <>
-          <ul className="space-y-0.5">
+          <ul className="max-h-72 space-y-0.5 overflow-auto">
             {detalhe.data?.map((c) => (
               <li key={c.id} className="tabular-nums">
                 {fmtData(c.data)} · {c.pessoa_nome} · NF {c.nf_entrada ?? "—"}
@@ -308,9 +471,11 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa }: { remessa: Remessa; e
             Total: {plural(validas.length, "compra", "compras")} · {textoGramas(totalDetalhe)}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={handleBaixar} disabled={!!progresso || !detalhe.data?.length}>
+            <Button size="sm" variant={nova ? "default" : "outline"} onClick={handleBaixar} disabled={!!progresso || !detalhe.data?.length}>
               {progresso ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-              {progresso ? `Compra ${Math.min(progresso[0] + 1, progresso[1])} de ${progresso[1]}` : "Baixar o ZIP de novo (arquivos de hoje)"}
+              {progresso
+                ? `Compra ${Math.min(progresso[0] + 1, progresso[1])} de ${progresso[1]}`
+                : nova ? "Baixar ZIP da remessa" : "Baixar o ZIP de novo (arquivos de hoje)"}
             </Button>
             <Button size="sm" variant="outline" onClick={handleRelatorio} disabled={gerandoPdf || !detalhe.data?.length}>
               {gerandoPdf ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
