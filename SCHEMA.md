@@ -433,6 +433,10 @@ então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e
   (`montada` | `enviada` | `parada`) + `enviada_em`; remessa nova nasce `montada`. As levas 1–9
   entraram pela `9073`, cruzadas pela chave de acesso da DANFE no nome do arquivo
   (`.claude/skills/remessa-aurora`).
+- **Peso do ouro à parte** (`9074`, 16/11/2026): `vw_compra.peso_ouro_g` (gramas brutas dos itens de
+  ouro; sem teor informado, o peso da nota) e `peso_outros_g` (prata, platina, outros). `peso_bruto_g`
+  continua sendo o peso da nota inteira. Remessa, planilha da Aurora e o Peso de Compras usam
+  `peso_ouro_g`; `fn_registrar_remessa` recusa compra com teor informado e nenhum grama de ouro.
 - ⚠ Função nova em `public` recebe EXECUTE de `anon` pelos default privileges do Supabase, não só
   de `public`: as três RPCs da remessa revogam `from public, anon`.
 

@@ -58,13 +58,19 @@ export type LinhaAurora = {
 };
 
 // "14k 1.0 g · 18k 8.6 g" → "14k/18k". Prata e outros metais saem pelo rótulo.
-export function teoresDaComposicao(composicao: string | null | undefined): string {
-  if (!composicao) return "";
-  const rotulos = composicao
+const rotulosDaComposicao = (composicao: string | null | undefined) =>
+  (composicao ?? "")
     .split("·")
     .map((p) => p.trim().replace(/\s+[\d.,]+\s*g$/i, "").trim())
     .filter(Boolean);
-  return [...new Set(rotulos)].join("/");
+
+export function teoresDaComposicao(composicao: string | null | undefined): string {
+  return [...new Set(rotulosDaComposicao(composicao))].join("/");
+}
+
+/** Só os teores de ouro ("18k/Prata" → "18k"; "20/21k" fica): prata e outros metais não vão à Aurora (16/11/2026). */
+export function teoresDeOuro(composicao: string | null | undefined): string {
+  return [...new Set(rotulosDaComposicao(composicao).filter((r) => /^\d+(\/\d+)?k$/i.test(r)))].join("/");
 }
 
 export function linhaAurora(c: Compra): LinhaAurora {
@@ -77,9 +83,10 @@ export function linhaAurora(c: Compra): LinhaAurora {
     data: c.data,
     nome: (c.pessoa_nome ?? "").trim(),
     cpf: fmtCpf(c.cpf),
-    pesoBruto: c.peso_bruto_g,
+    // Só o ouro: prata e outros metais da mesma nota não vão à Aurora (vw_compra.peso_ouro_g, 9074).
+    pesoBruto: c.peso_ouro_g,
     pesoFino: c.gramas_finas_declaradas,
-    teor: teoresDaComposicao(c.composicao),
+    teor: teoresDeOuro(c.composicao),
     valorPago: c.valor_pago,
   };
 }

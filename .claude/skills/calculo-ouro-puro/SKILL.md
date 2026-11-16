@@ -25,6 +25,7 @@ A fonte da verdade é `docs/client/calculo-ouro-puro.md`. Leia esse documento an
 - Use **sempre** esta tabela, nunca a pureza teórica (quilate/24).
 - **10k e 12k são campos separados**, os dois com 0,41. O antigo "10/12k" virou 10k (id 10).
 - **Prata** (`teor.id = 92`) e **Outros metais** (`teor.id = 90`, `metal = 'outros'`) são só gramas, para controle. Eles somam no peso que fecha a nota, mas **nunca** entram no ouro puro, no teor médio, no custo por grama fina ou no estoque de ouro. Toda agregação de fino filtra `teor.metal = 'ouro'`. Na tela, todo teor que não é ouro vai para o bloco de baixo do diálogo e para uma linha à parte no resumo.
+- **Peso bruto de ouro ≠ peso da nota** (`9074`): `vw_compra.peso_ouro_g` (só itens de ouro) é o que vai à Aurora e à coluna "Peso ouro" de Compras; `peso_outros_g` é prata/outros. `peso_bruto_g` é a nota inteira.
 
 ## Onde está no código
 

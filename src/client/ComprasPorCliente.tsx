@@ -76,7 +76,7 @@ export function ComprasPorCliente({ compras, aurora, entidadeId, de, ate, vazio 
     const g: Grupo = grupos.get(chave) ?? { chave, nome: c.pessoa_nome, cpf: c.cpf, compras: 0, datas: [], peso: 0, valor: 0, gramas: new Map(), semTeor: false, enviadas: 0 };
     g.compras += 1;
     if (c.data) g.datas.push(c.data);
-    g.peso += c.peso_bruto_g ?? 0;
+    g.peso += c.peso_ouro_g ?? 0; // só o ouro; prata/outros estão nas gramas por teor
     g.valor += c.valor_pago ?? 0;
     if (c.enviado) g.enviadas += 1;
     const doItem = itensPorCompra.get(c.id!);
@@ -109,7 +109,7 @@ export function ComprasPorCliente({ compras, aurora, entidadeId, de, ate, vazio 
           <CabecalhoOrdenavel rotulo="Cliente" coluna="cliente" ordem={ordem} onOrdenar={setOrdem} ascNatural />
           <TableHead className="text-right">Compras</TableHead>
           <TableHead>Datas</TableHead>
-          <CabecalhoOrdenavel rotulo="Peso" coluna="peso" ordem={ordem} onOrdenar={setOrdem} className="text-right" direita />
+          <CabecalhoOrdenavel rotulo="Peso ouro" coluna="peso" ordem={ordem} onOrdenar={setOrdem} className="text-right" direita />
           <TableHead>Teor</TableHead>
           <CabecalhoOrdenavel rotulo="Valor" coluna="valor" ordem={ordem} onOrdenar={setOrdem} className="text-right" direita />
           {aurora && <TableHead>Enviado</TableHead>}
