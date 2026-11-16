@@ -23,6 +23,11 @@ Só a Dex Gold vende para a Aurora (`vendeParaAurora`, pelo CNPJ 44.439.352). A 
 
 ## Regras
 
+- **Só ouro vai à Aurora.** O "bruto" da remessa é o ouro bruto (`vw_compra.peso_ouro_g`, `9074`),
+  não o peso da nota: numa nota mista (NF 63990386: 2,0 g 18k + 41,1 g prata) vão 2,0 g. Prata e
+  outros metais aparecem como "fora" e compra sem nenhum ouro é recusada. Sem teor informado, o peso
+  da nota inteiro conta como ouro (não há como separar).
+
 - **Uma compra só pode estar em uma remessa.** Índice único `remessa_compra(compra_id)` e
   `fn_registrar_remessa` recusa com "NF … (nome) já está na remessa nº N" (`9072`).
   Remessa errada **não se refaz criando outra**: corrige-se a existente (com migration/SQL revisado).

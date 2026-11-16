@@ -37,7 +37,8 @@ type Remessa = {
   enviada_em: string | null;
   observacao: string | null;
 };
-type Gramas = { bruto: number; puro: number };
+/** bruto = gramas brutas de OURO (vw_compra.peso_ouro_g); fora = prata e outros metais, que não vão à Aurora. */
+type Gramas = { bruto: number; puro: number; fora: number };
 
 // Gramas e valor pago de cada compra (vw_compra), em lotes para a URL do .in() não estourar.
 async function gramasDasCompras(ids: string[]) {
@@ -45,12 +46,13 @@ async function gramasDasCompras(ids: string[]) {
   for (let i = 0; i < ids.length; i += 150) {
     const { data, error } = await supabase
       .from("vw_compra")
-      .select("id, peso_bruto_g, gramas_finas_declaradas, valor_pago, situacao")
+      .select("id, peso_ouro_g, peso_outros_g, gramas_finas_declaradas, valor_pago, situacao")
       .in("id", ids.slice(i, i + 150));
     if (error) throw error;
     for (const c of data) {
       mapa.set(c.id!, {
-        bruto: c.peso_bruto_g ?? 0,
+        bruto: c.peso_ouro_g ?? 0,
+        fora: c.peso_outros_g ?? 0,
         puro: c.gramas_finas_declaradas ?? 0,
         valor: c.valor_pago ?? 0,
         cancelada: c.situacao === "cancelada",
@@ -60,9 +62,11 @@ async function gramasDasCompras(ids: string[]) {
   return mapa;
 }
 
-/** "152,4 g bruto · 98,71 g ouro puro" (sem as canceladas depois). Sem teor informado, o puro é "—", não zero. */
-const textoGramas = ({ bruto, puro }: Gramas) =>
-  `${num(bruto, 1)} g bruto · ${puro > 0 || bruto === 0 ? `${num(puro, 2)} g` : "—"} ouro puro`;
+/** "152,4 g ouro bruto · 98,71 g ouro puro" (sem as canceladas depois). Sem teor informado, o puro é "—", não zero.
+ *  Prata e outros metais não vão à Aurora: não somam no bruto e aparecem à parte (16/11/2026). */
+const textoGramas = ({ bruto, puro, fora }: Gramas) =>
+  `${num(bruto, 1)} g ouro bruto · ${puro > 0 || bruto === 0 ? `${num(puro, 2)} g` : "—"} ouro puro` +
+  (fora > 0 ? ` (fora: ${num(fora, 1)} g de prata/outros)` : "");
 
 /** "Montada", "Enviada em 16/07/2026" ou "Parada". */
 export const textoSituacao = (r: { situacao: string; enviada_em: string | null }) =>
@@ -117,12 +121,16 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
   });
   const pendencias = validacao.data?.pendencias ?? [];
   const jaEmRemessa = pendencias.filter((p) => p.ultima_remessa != null);
-  const livres = pendencias.filter((p) => p.ultima_remessa == null);
+  const gramasDe = (id: string) => validacao.data?.gramas.get(id);
+  // Só prata/outros (teor informado, nenhum grama de ouro): não vai à Aurora.
+  const semOuro = pendencias.filter((p) => p.ultima_remessa == null && (gramasDe(p.compra_id)?.bruto ?? 0) === 0 && (gramasDe(p.compra_id)?.fora ?? 0) > 0);
+  const livres = pendencias.filter((p) => p.ultima_remessa == null && !semOuro.includes(p));
+  const mistas = livres.filter((p) => (gramasDe(p.compra_id)?.fora ?? 0) > 0);
   const incompletas = livres.filter((p) => p.faltando.length > 0);
   const total = livres.reduce<Gramas>((t, p) => {
-    const g = validacao.data?.gramas.get(p.compra_id);
-    return { bruto: t.bruto + (g?.bruto ?? 0), puro: t.puro + (g?.puro ?? 0) };
-  }, { bruto: 0, puro: 0 });
+    const g = gramasDe(p.compra_id);
+    return { bruto: t.bruto + (g?.bruto ?? 0), puro: t.puro + (g?.puro ?? 0), fora: t.fora + (g?.fora ?? 0) };
+  }, { bruto: 0, puro: 0, fora: 0 });
 
   const abrir = () => {
     setPasso("validar");
@@ -202,6 +210,36 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
                         {fmtData(p.data)} · {p.pessoa_nome} · NF {p.nf_entrada ?? "—"}: <b>remessa nº {p.ultima_remessa}</b>
                       </li>
                     ))}
+                  </ul>
+                </div>
+              )}
+              {semOuro.length > 0 && (
+                <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3">
+                  <p className="flex items-center gap-2 font-medium text-destructive">
+                    <Ban className="size-4" aria-hidden />
+                    {semOuro.length === 1 ? "1 compra não tem ouro e fica de fora" : `${semOuro.length} compras não têm ouro e ficam de fora`}
+                  </p>
+                  <ul className="mt-2 max-h-40 space-y-1 overflow-auto text-xs">
+                    {semOuro.map((p) => (
+                      <li key={p.compra_id} className="tabular-nums">
+                        {fmtData(p.data)} · {p.pessoa_nome} · NF {p.nf_entrada ?? "—"}: <b>{num(gramasDe(p.compra_id)?.fora ?? 0, 1)} g de prata/outros</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {mistas.length > 0 && (
+                <div className="rounded-md border p-3 text-xs">
+                  <p className="font-medium">Só o ouro vai à Aurora. Ficam fora do peso:</p>
+                  <ul className="mt-1 space-y-1">
+                    {mistas.map((p) => {
+                      const g = gramasDe(p.compra_id);
+                      return (
+                        <li key={p.compra_id} className="tabular-nums">
+                          {p.pessoa_nome} · NF {p.nf_entrada ?? "—"}: vai {num(g?.bruto ?? 0, 1)} g de ouro; {num(g?.fora ?? 0, 1)} g de prata/outros ficam
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               )}
@@ -312,12 +350,13 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
       const lista = data as Remessa[];
       const gramas = await gramasDasCompras([...new Set(lista.flatMap((r) => r.compras))]);
       return lista.map((r) => {
-        const total = { bruto: 0, puro: 0, valor: 0 };
+        const total = { bruto: 0, puro: 0, fora: 0, valor: 0 };
         for (const id of r.compras) {
           const g = gramas.get(id);
           if (!g || g.cancelada) continue;
           total.bruto += g.bruto;
           total.puro += g.puro;
+          total.fora += g.fora;
           total.valor += g.valor;
         }
         return { ...r, gramas: total };
@@ -397,7 +436,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remes
       const [compras, itens] = await Promise.all([
         supabase
           .from("vw_compra")
-          .select("id, data, pessoa_nome, cpf, nf_entrada, nf_entrada_chave, situacao, peso_bruto_g, gramas_finas_declaradas, composicao, valor_pago")
+          .select("id, data, pessoa_nome, cpf, nf_entrada, nf_entrada_chave, situacao, peso_bruto_g, peso_ouro_g, peso_outros_g, gramas_finas_declaradas, composicao, valor_pago")
           .in("id", remessa.compras),
         supabase.from("remessa_compra").select("compra_id, faltando").eq("remessa_id", remessa.id),
       ]);
@@ -427,8 +466,9 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remes
   };
   const validas = (detalhe.data ?? []).filter((c) => c.situacao !== "cancelada");
   const totalDetalhe: Gramas = {
-    bruto: validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0),
+    bruto: validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), 0),
     puro: validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), 0),
+    fora: validas.reduce((s, c) => s + (c.peso_outros_g ?? 0), 0),
   };
   const valorDetalhe = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const handleRelatorio = async () => {
@@ -467,8 +507,11 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remes
                 {fmtData(c.data)} · {c.pessoa_nome} · NF {c.nf_entrada ?? "—"}
                 {" · "}
                 <span className="whitespace-nowrap">
-                  {c.peso_bruto_g != null ? `${num(c.peso_bruto_g, 1)} g bruto` : "bruto —"}
+                  {c.peso_ouro_g != null ? `${num(c.peso_ouro_g, 1)} g ouro bruto` : "bruto —"}
                   {c.gramas_finas_declaradas != null && ` · ${num(c.gramas_finas_declaradas, 2)} g puro`}
+                  {(c.peso_outros_g ?? 0) > 0 && (
+                    <span className="text-muted-foreground"> (fora: {num(c.peso_outros_g!, 1)} g de prata/outros)</span>
+                  )}
                 </span>
                 {c.situacao === "cancelada" && <span className="ml-1 text-muted-foreground">(cancelada depois)</span>}
                 {c.faltando.length > 0 && <span className="ml-1 text-amber-700 dark:text-amber-400">— faltava: {c.faltando.join(", ")}</span>}

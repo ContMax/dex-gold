@@ -145,7 +145,10 @@ remessa**, índice único; a NF vem do Bling quando não há uma anexada; falta 
 LEIA-ME.txt). Remessa nova nasce **montada**; `enviada`/`parada` vieram das levas 1–9, importadas
 das pastas pela `9073` (leva 8 parada: ouro foi para a fábrica). Processo inteiro no skill
 `.claude/skills/remessa-aurora`. Ainda:
-**Remessas** (histórico com valor pago, bruto e ouro puro por remessa e por compra, "Baixar o ZIP" e **relatório da remessa** em PDF, `relatorioRemessa.ts`, 14/11/2026). Confirmar a remessa chama `fn_registrar_remessa`, que grava
+**Só ouro vai à Aurora** (16/11/2026, `9074`): o bruto da remessa, da planilha da Aurora e a coluna
+"Peso ouro" de Compras usam `vw_compra.peso_ouro_g`; prata/outros (`peso_outros_g`) aparecem à parte
+("fora") e compra só de prata não entra na remessa. Ex.: NF 63990386 = 2,0 g 18k + 41,1 g prata.
+**Remessas** (histórico com valor pago, ouro bruto e ouro puro por remessa e por compra, "Baixar o ZIP" e **relatório da remessa** em PDF, `relatorioRemessa.ts`, 14/11/2026). Confirmar a remessa chama `fn_registrar_remessa`, que grava
 `remessa`/`remessa_compra` (com o que faltava na hora) e **marca as compras como enviadas**; o ZIP
 vem depois (se falhar, a remessa fica e se baixa de novo pelo histórico). **Quem anexa:** ContMax e o **funcionário** da empresa da compra
 (`fn_pode_anexar_compra`, por `usuario_entidade`), na tela "Documentos da remessa" (`/remessa`,
