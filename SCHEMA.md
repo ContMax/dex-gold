@@ -427,6 +427,12 @@ então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e
 - **Histórico:** `remessa` (nº sequencial por empresa) + `remessa_compra` (com o `faltando` da hora).
   Só leitura pela API; grava-se por `fn_registrar_remessa` (operador), que recusa cancelada/rascunho/
   outra empresa e marca `enviado = true`. `fn_remessas` lista para a tela.
+- **Uma compra, uma remessa** (`9072`, 14/11/2026): índice único `remessa_compra(compra_id)` e
+  `fn_registrar_remessa` recusa, com nome e nº, a compra que já está em remessa. A antiga nº 12 era a
+  11 refeita com mais uma NF: a NF 63990412 foi para a 11 e a 12 saiu. `remessa.situacao`
+  (`montada` | `enviada` | `parada`) + `enviada_em`; remessa nova nasce `montada`. As levas 1–9
+  entraram pela `9073`, cruzadas pela chave de acesso da DANFE no nome do arquivo
+  (`.claude/skills/remessa-aurora`).
 - ⚠ Função nova em `public` recebe EXECUTE de `anon` pelos default privileges do Supabase, não só
   de `public`: as três RPCs da remessa revogam `from public, anon`.
 

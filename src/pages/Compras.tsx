@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDownUp, CheckCircle2, ClipboardCopy, FileArchive, FileDown, FileSpreadsheet, Loader2, Search } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardCopy, FileArchive, FileDown, FileSpreadsheet, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
@@ -26,8 +26,10 @@ import { empresaDaMarca, rotuloEntidadeCompleto } from "@/lib/entidade";
 import { ColarNaAurora } from "@/client/aurora/ColarNaAurora";
 import { linhasAurora, temDanfe, vendeParaAurora } from "@/client/aurora/linhas";
 import { VerificarEnviadas } from "@/client/aurora/VerificarEnviadas";
+import { CORES_ENVIADA, LINHA_ENVIADA, MarcaEnviada } from "@/client/aurora/enviadoVisual";
+import { CabecalhoOrdenavel, comparar, type Ordem } from "@/client/ordenacao";
 import { AnexosCompraDialog, type CompraDoDialog } from "@/client/remessa/AnexosCompraDialog";
-import { GerarRemessa, HistoricoRemessas } from "@/client/remessa/RemessaAurora";
+import { HistoricoRemessas, OrganizarRemessa } from "@/client/remessa/RemessaAurora";
 import { textoFaltando, usePendencias, type Pendencia } from "@/client/remessa/useRemessa";
 
 type Compra = Views<"vw_compra">;
@@ -64,22 +66,9 @@ function FiltroCabecalho({ rotulo, valor, padrao, opcoes, onChange }: {
   );
 }
 
-const VAZIO: Record<FiltroSituacao, string> = { confirmada: " confirmada", cancelada: " cancelada", todas: "" };
+type ColunaOrdem = "data" | "cliente" | "peso";
 
-// Compra já informada à Aurora (12/11/2026): a linha inteira na cor da Alpha Minerals
-// (#2F5D6A = 193 39% 30%). As variáveis de cor são redefinidas no próprio <tr> para que
-// text-muted-foreground, hover:text-foreground, border e o checkbox (accent-foreground) das
-// células fiquem legíveis no fundo escuro sem mexer célula por célula. Cores opacas porque o
-// Tailwind aplica opacidade por cima de hsl(var(--x)).
-const LINHA_ENVIADA =
-  "bg-[#2F5D6A] text-white hover:bg-[#2F5D6A]/90 data-[state=selected]:bg-[#244A55]";
-const CORES_ENVIADA = {
-  "--foreground": "0 0% 100%",
-  "--muted-foreground": "193 25% 82%",
-  "--muted": "193 39% 38%",
-  "--border": "193 30% 42%",
-} as CSSProperties;
-const LOGO_ALPHA = "/client/logo-alpha-minerals.png";
+const VAZIO: Record<FiltroSituacao, string> = { confirmada: " confirmada", cancelada: " cancelada", todas: "" };
 
 // Busca sem acento e sem caixa; com dígitos, procura também no CPF.
 const normalizar = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -93,7 +82,9 @@ export default function Compras() {
   const [situacao, setSituacao] = useState<FiltroSituacao>("confirmada");
   const [busca, setBusca] = useState("");
   const [modo, setModo] = useState<"data" | "cliente">("data");
-  const [recentesPrimeiro, setRecentesPrimeiro] = useState(true);
+  // Ordem da lista por data (14/11/2026): pelo título da coluna. "Data" é a ordem de
+  // chegada — a data da nota e, no mesmo dia, a hora em que entrou no sistema.
+  const [ordem, setOrdem] = useState<Ordem<ColunaOrdem>>({ coluna: "data", asc: false });
   const [filtroEnviado, setFiltroEnviado] = useState<FiltroEnviado>("todas");
   // Compras marcadas na lista por data. Trocar de empresa ou período começa do zero.
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
@@ -144,8 +135,13 @@ export default function Compras() {
     .filter((c) => situacao === "todas" || c.situacao === situacao)
     .filter((c) => filtroEnviado === "todas" || !!c.enviado === (filtroEnviado === "sim"))
     .filter((c) => !termo || normalizar(c.pessoa_nome).includes(termo) || (termoDigitos.length > 0 && digitos(c.cpf).includes(termoDigitos)));
-  // A query vem da mais nova para a mais antiga; a outra ordem é só inverter.
-  const ordenadas = recentesPrimeiro ? linhas : [...linhas].reverse();
+  const chegada = (c: Compra) => `${c.data ?? ""} ${c.created_at ?? ""}`;
+  const ordenadas = [...linhas].sort((a, b) =>
+    (ordem.coluna === "cliente" ? comparar(normalizar(a.pessoa_nome), normalizar(b.pessoa_nome), ordem.asc)
+      : ordem.coluna === "peso" ? comparar(a.peso_bruto_g, b.peso_bruto_g, ordem.asc)
+      : comparar(chegada(a), chegada(b), ordem.asc))
+    || comparar(chegada(a), chegada(b), false)
+    || (a.id ?? "").localeCompare(b.id ?? ""));
   // Totais sem as canceladas (é o que de fato foi comprado), a não ser que o
   // filtro peça justamente as canceladas.
   const validas = linhas.filter((c) => situacao === "cancelada" || c.situacao !== "cancelada");
@@ -181,9 +177,8 @@ export default function Compras() {
   const pendencias = usePendencias(entidadeId, de, ate, aurora);
   const pendenciaDe = new Map((pendencias.data ?? []).map((p) => [p.compra_id, p]));
   const [anexosDe, setAnexosDe] = useState<CompraDoDialog | null>(null);
-  const alvoRemessa = alvo
-    .filter((c) => c.situacao === "confirmada")
-    .map((c) => ({ id: c.id!, data: c.data, pessoa_nome: c.pessoa_nome, nf_entrada: c.nf_entrada, nf_entrada_chave: c.nf_entrada_chave }));
+  // A remessa é sempre escolhida linha a linha (14/11/2026): só as marcadas e confirmadas.
+  const paraRemessa = marcadas.filter((c) => c.situacao === "confirmada").map((c) => c.id!);
   const colunas = aurora ? 12 : 11;
 
   const marcarEnviadas = useMutation({
@@ -312,6 +307,14 @@ export default function Compras() {
               </SelectContent>
             </Select>
           )}
+          {modo === "cliente" && aurora && (
+            <Select value={filtroEnviado} onValueChange={(v) => setFiltroEnviado(v as FiltroEnviado)}>
+              <SelectTrigger className="w-44" aria-label="Enviado à Aurora"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(Object.keys(ENVIADO) as FiltroEnviado[]).map((k) => <SelectItem key={k} value={k}>{ENVIADO[k]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
           <Button variant="outline" onClick={handleRelatorio} disabled={gerando || !teores.data?.length || !valores.data || !relDe}>
             {gerando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Baixar relatório
@@ -336,12 +339,6 @@ export default function Compras() {
             <TabsTrigger value="cliente">Por cliente</TabsTrigger>
           </TabsList>
         </Tabs>
-        {modo === "data" && (
-          <Button variant="ghost" size="sm" onClick={() => setRecentesPrimeiro((r) => !r)} aria-label="Inverter a ordem por data">
-            <ArrowDownUp className="mr-2 h-4 w-4" />
-            {recentesPrimeiro ? "Mais recentes primeiro" : "Mais antigas primeiro"}
-          </Button>
-        )}
       </div>
       {compras.isSuccess && linhas.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
@@ -383,8 +380,17 @@ export default function Compras() {
           </>}
           {aurora ? (
             <>
-              {!somenteLeitura && <GerarRemessa entidadeId={entidadeId} compras={alvoRemessa} disabled={acao !== null} onFim={() => setSelecionadas(new Set())} />}
-              <HistoricoRemessas entidadeId={entidadeId} />
+              {!somenteLeitura && (
+                <OrganizarRemessa
+                  entidadeId={entidadeId}
+                  compras={paraRemessa}
+                  empresa={nomeEmpresa}
+                  logoEmpresa={logoEmpresa}
+                  disabled={acao !== null}
+                  onFim={() => setSelecionadas(new Set())}
+                />
+              )}
+              <HistoricoRemessas entidadeId={entidadeId} empresa={nomeEmpresa} logoEmpresa={logoEmpresa} />
             </>
           ) : (
           <Button
@@ -408,6 +414,7 @@ export default function Compras() {
           ) : (
             <ComprasPorCliente
               compras={validas}
+              aurora={aurora}
               entidadeId={entidadeId}
               de={de}
               ate={ate}
@@ -429,10 +436,10 @@ export default function Compras() {
                   aria-label={todasMarcadas ? "Desmarcar todas" : "Marcar todas as compras da lista"}
                 />
               </TableHead>
-              <TableHead>Data</TableHead>
-              <TableHead>Cliente</TableHead>
+              <CabecalhoOrdenavel rotulo="Data" coluna="data" ordem={ordem} onOrdenar={setOrdem} />
+              <CabecalhoOrdenavel rotulo="Cliente" coluna="cliente" ordem={ordem} onOrdenar={setOrdem} ascNatural />
               <TableHead>Forma</TableHead>
-              <TableHead className="text-right">Peso</TableHead>
+              <CabecalhoOrdenavel rotulo="Peso" coluna="peso" ordem={ordem} onOrdenar={setOrdem} className="text-right" direita />
               <TableHead>Teor</TableHead>
               <TableHead className="text-right">Valor</TableHead>
               <TableHead>NF</TableHead>
@@ -543,8 +550,7 @@ export default function Compras() {
                   ) : somenteLeitura ? (
                     c.enviado ? (
                       <span className="inline-flex items-center gap-1.5 font-medium" title="Enviada à Aurora (Alpha Minerals)">
-                        <img src={LOGO_ALPHA} alt="" className="h-5 w-auto brightness-0 invert" />
-                        <span className="sr-only">Sim, enviada à Aurora</span>
+                        <MarcaEnviada />
                       </span>
                     ) : (
                       <span className="text-muted-foreground">Não</span>
@@ -560,13 +566,7 @@ export default function Compras() {
                         ? "inline-flex items-center whitespace-nowrap rounded border border-white/40 px-1.5 py-0.5 font-medium text-white hover:bg-white/10"
                         : "rounded border px-2 py-0.5 text-muted-foreground hover:bg-muted"}
                     >
-                      {/* Enviada: a logo da Alpha é o "Sim" (o texto fica para leitor de tela). */}
-                      {c.enviado ? (
-                        <>
-                          <img src={LOGO_ALPHA} alt="" className="h-5 w-auto brightness-0 invert" />
-                          <span className="sr-only">Sim, enviada à Aurora</span>
-                        </>
-                      ) : "Não"}
+                      {c.enviado ? <MarcaEnviada /> : "Não"}
                     </button>
                   )}
                 </TableCell>
@@ -599,7 +599,9 @@ function CelulaRemessa({ compra, pendencia, carregando, onAbrir }: {
   if (carregando) return <span className="text-muted-foreground">…</span>;
   const faltando = pendencia?.faltando ?? ["Documento", "Balança", "Nota Fiscal", "Comprovante"];
   const ok = 4 - faltando.length;
+  const remessa = pendencia?.ultima_remessa;
   return (
+    <span className="inline-flex flex-col items-start gap-0.5">
     <button
       type="button"
       onClick={() => onAbrir(pendencia)}
@@ -616,5 +618,12 @@ function CelulaRemessa({ compra, pendencia, carregando, onAbrir }: {
       <span className="tabular-nums">{ok}/4</span>
       <span className="sr-only">{textoFaltando(faltando)}</span>
     </button>
+    {/* Uma compra só pode estar em uma remessa (9072): mostra em qual está. */}
+    {remessa != null && (
+      <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground" title={`Está na remessa nº ${remessa}`}>
+        remessa nº {remessa}
+      </span>
+    )}
+    </span>
   );
 }
