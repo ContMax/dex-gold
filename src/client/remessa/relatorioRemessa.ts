@@ -1,9 +1,9 @@
 // Relatório em PDF de uma remessa à Aurora (14/11/2026): as compras que foram no
-// ZIP, com bruto, ouro puro, teor, valor e o que faltava na hora. Canceladas
+// ZIP, com ouro bruto (sem prata/outros), ouro puro, teor, valor e o que faltava na hora. Canceladas
 // depois aparecem em cinza e não somam.
 
 import { cabecalho, MARGEM, nomeDeArquivo, rodape } from "@/client/pdf";
-import { teoresDaComposicao } from "@/client/aurora/linhas";
+import { teoresDeOuro } from "@/client/aurora/linhas";
 import { brl, data as fmtData, documento, num } from "@/lib/format";
 
 export type CompraDoRelatorio = {
@@ -12,7 +12,9 @@ export type CompraDoRelatorio = {
   cpf: string | null;
   nf_entrada: string | null;
   situacao: string | null;
-  peso_bruto_g: number | null;
+  /** Gramas brutas de ouro (vw_compra.peso_ouro_g); prata e outros metais ficam fora. */
+  peso_ouro_g: number | null;
+  peso_outros_g: number | null;
   gramas_finas_declaradas: number | null;
   composicao: string | null;
   valor_pago: number | null;
@@ -52,13 +54,13 @@ export async function baixarRelatorioRemessa({ numero, criadaEm, criadaPor, situ
     (c.pessoa_nome ?? "").trim() + (c.situacao === "cancelada" ? " (cancelada depois)" : ""),
     documento(c.cpf),
     c.nf_entrada ?? "—",
-    c.peso_bruto_g != null ? `${num(c.peso_bruto_g, 1)} g` : "—",
+    c.peso_ouro_g != null ? `${num(c.peso_ouro_g, 1)} g` : "—",
     c.gramas_finas_declaradas != null ? `${num(c.gramas_finas_declaradas, 2)} g` : "—",
-    teoresDaComposicao(c.composicao) || "—",
+    (teoresDeOuro(c.composicao) || "—") + ((c.peso_outros_g ?? 0) > 0 ? ` (fora: ${num(c.peso_outros_g!, 1)} g prata/outros)` : ""),
     brl(c.valor_pago),
     c.faltando.join(", "),
   ]);
-  const bruto = validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0);
+  const bruto = validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), 0);
   const puro = validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), 0);
   const valor = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   corpo.push([`${validas.length} ${validas.length === 1 ? "compra" : "compras"}`, "Total", "", "", `${num(bruto, 1)} g`, `${num(puro, 2)} g`, "", brl(valor), ""]);
@@ -68,7 +70,7 @@ export async function baixarRelatorioRemessa({ numero, criadaEm, criadaPor, situ
   autoTable(doc, {
     startY: inicio,
     margin: { left: MARGEM, right: MARGEM, bottom: 18 },
-    head: [["Data", "Cliente", "CPF/CNPJ", "NF", "Bruto", "Ouro puro", "Teor", "Valor pago", "Faltava"]],
+    head: [["Data", "Cliente", "CPF/CNPJ", "NF", "Ouro bruto", "Ouro puro", "Teor", "Valor pago", "Faltava"]],
     body: corpo,
     theme: "plain",
     styles: { font: "helvetica", fontSize: 9, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, textColor: 40 },

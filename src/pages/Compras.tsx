@@ -34,7 +34,8 @@ import { textoFaltando, usePendencias, type Pendencia } from "@/client/remessa/u
 
 type Compra = Views<"vw_compra">;
 
-const composicaoBr = (v: string | null) => v?.replace(/(\d)\.(\d)/g, "$1,$2") ?? null;
+// to_char(2.000, 'FM999990.999') dá "2." — o ponto solto sai ("18k 2 g").
+const composicaoBr = (v: string | null) => v?.replace(/(\d)\.(?!\d)/g, "$1").replace(/(\d)\.(\d)/g, "$1,$2") ?? null;
 
 // Rascunho não entra na aba (05/11/2026): o foco são as confirmadas.
 const SITUACOES = { confirmada: "Confirmadas", cancelada: "Canceladas", todas: "Todas" } as const;
@@ -138,7 +139,7 @@ export default function Compras() {
   const chegada = (c: Compra) => `${c.data ?? ""} ${c.created_at ?? ""}`;
   const ordenadas = [...linhas].sort((a, b) =>
     (ordem.coluna === "cliente" ? comparar(normalizar(a.pessoa_nome), normalizar(b.pessoa_nome), ordem.asc)
-      : ordem.coluna === "peso" ? comparar(a.peso_bruto_g, b.peso_bruto_g, ordem.asc)
+      : ordem.coluna === "peso" ? comparar(a.peso_ouro_g, b.peso_ouro_g, ordem.asc)
       : comparar(chegada(a), chegada(b), ordem.asc))
     || comparar(chegada(a), chegada(b), false)
     || (a.id ?? "").localeCompare(b.id ?? ""));
@@ -146,7 +147,9 @@ export default function Compras() {
   // filtro peça justamente as canceladas.
   const validas = linhas.filter((c) => situacao === "cancelada" || c.situacao !== "cancelada");
   const totalValor = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
-  const totalPeso = validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0);
+  // Peso = só o ouro (vw_compra.peso_ouro_g, 9074); prata e outros metais à parte (16/11/2026).
+  const totalPeso = validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), 0);
+  const totalFora = validas.reduce((s, c) => s + (c.peso_outros_g ?? 0), 0);
 
   // Alvo das ações (relatório, Aurora, planilha, DANFEs, enviado): as marcadas
   // que continuam na lista ou, sem marcação, a lista inteira — o relatório "geral".
@@ -154,7 +157,8 @@ export default function Compras() {
   const alvo = marcadas.length ? marcadas : linhas;
   const alvoValidas = alvo.filter((c) => situacao === "cancelada" || c.situacao !== "cancelada");
   const alvoValor = alvoValidas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
-  const alvoPeso = alvoValidas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0);
+  const alvoPeso = alvoValidas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), 0);
+  const alvoFora = alvoValidas.reduce((s, c) => s + (c.peso_outros_g ?? 0), 0);
   const todasMarcadas = linhas.length > 0 && marcadas.length === linhas.length;
   const cabecalhoRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -323,7 +327,8 @@ export default function Compras() {
         {compras.isSuccess && (
           <div className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
             <b className="text-foreground">{validas.length}</b> {validas.length === 1 ? "compra" : "compras"} · <b className="text-foreground">{brl(totalValor)}</b>
-            {totalPeso > 0 && <> · {num(totalPeso, 1)} g</>}
+            {totalPeso > 0 && <> · {num(totalPeso, 1)} g de ouro</>}
+            {totalFora > 0 && <> · {num(totalFora, 1)} g de prata/outros</>}
           </div>
         )}
       </div>
@@ -344,7 +349,7 @@ export default function Compras() {
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
           <div className="mr-auto text-sm tabular-nums" aria-live="polite">
             <b>{marcadas.length ? `Selecionadas (${marcadas.length})` : `Todas da lista (${linhas.length})`}</b>
-            <span className="text-muted-foreground"> · {brl(alvoValor)}{alvoPeso > 0 && <> · {num(alvoPeso, 1)} g</>}</span>
+            <span className="text-muted-foreground"> · {brl(alvoValor)}{alvoPeso > 0 && <> · {num(alvoPeso, 1)} g de ouro</>}{alvoFora > 0 && <> · {num(alvoFora, 1)} g de prata/outros</>}</span>
             {marcadas.length > 0 && (
               <button type="button" className="ml-2 text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={() => setSelecionadas(new Set())}>
                 limpar seleção
@@ -439,7 +444,7 @@ export default function Compras() {
               <CabecalhoOrdenavel rotulo="Data" coluna="data" ordem={ordem} onOrdenar={setOrdem} />
               <CabecalhoOrdenavel rotulo="Cliente" coluna="cliente" ordem={ordem} onOrdenar={setOrdem} ascNatural />
               <TableHead>Forma</TableHead>
-              <CabecalhoOrdenavel rotulo="Peso" coluna="peso" ordem={ordem} onOrdenar={setOrdem} className="text-right" direita />
+              <CabecalhoOrdenavel rotulo="Peso ouro" coluna="peso" ordem={ordem} onOrdenar={setOrdem} className="text-right" direita />
               <TableHead>Teor</TableHead>
               <TableHead className="text-right">Valor</TableHead>
               <TableHead>NF</TableHead>
@@ -489,7 +494,14 @@ export default function Compras() {
                   <div className="text-xs text-muted-foreground">{documento(c.cpf)}</div>
                 </TableCell>
                 <TableCell className="text-xs">{c.forma_pagamento?.replace("_", " + ").toUpperCase()}</TableCell>
-                <TableCell className="whitespace-nowrap text-right tabular-nums">{c.peso_bruto_g != null ? `${num(c.peso_bruto_g, 1)} g` : "—"}</TableCell>
+                <TableCell className="whitespace-nowrap text-right tabular-nums">
+                  {c.peso_ouro_g != null ? `${num(c.peso_ouro_g, 1)} g` : "—"}
+                  {(c.peso_outros_g ?? 0) > 0 && (
+                    <div className="text-xs text-muted-foreground" title="Prata e outros metais: fora do ouro e da remessa à Aurora">
+                      + {num(c.peso_outros_g!, 1)} g prata/outros
+                    </div>
+                  )}
+                </TableCell>
                 <TableCell className="text-xs">
                   {/* vw_compra escreve "18k 3.7 g"; na tela, vírgula decimal */}
                   {c.situacao === "cancelada" ? (

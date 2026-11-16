@@ -28,20 +28,22 @@ export async function baixarRelatorioCompras({ compras, empresa, logoEmpresa, de
     (c.pessoa_nome ?? "").trim() + (c.situacao === "cancelada" ? " (cancelada)" : ""),
     documento(c.cpf),
     c.forma_pagamento?.replace("_", " + ").toUpperCase() ?? "",
-    c.peso_bruto_g != null ? `${num(c.peso_bruto_g, 1)} g` : "—",
-    teoresDaComposicao(c.composicao) || "—",
+    c.peso_ouro_g != null ? `${num(c.peso_ouro_g, 1)} g` : "—",
+    (teoresDaComposicao(c.composicao) || "—") + ((c.peso_outros_g ?? 0) > 0 ? ` (${num(c.peso_outros_g!, 1)} g fora do ouro)` : ""),
     brl(c.valor_pago),
     c.nf_entrada ?? "—",
   ]);
-  const peso = validas.reduce((s, c) => s + (c.peso_bruto_g ?? 0), 0);
+  // Peso = só o ouro; prata e outros metais à parte (16/11/2026).
+  const peso = validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), 0);
+  const fora = validas.reduce((s, c) => s + (c.peso_outros_g ?? 0), 0);
   const valor = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
-  corpo.push([`${validas.length} ${validas.length === 1 ? "compra" : "compras"}`, "Total", "", "", `${num(peso, 1)} g`, "", brl(valor), ""]);
+  corpo.push([`${validas.length} ${validas.length === 1 ? "compra" : "compras"}`, "Total", "", "", `${num(peso, 1)} g`, fora > 0 ? `+ ${num(fora, 1)} g prata/outros` : "", brl(valor), ""]);
   const LINHA_TOTAL = corpo.length - 1;
 
   autoTable(doc, {
     startY: inicio,
     margin: { left: MARGEM, right: MARGEM, bottom: 18 },
-    head: [["Data", "Cliente", "CPF", "Forma", "Peso", "Teor", "Valor pago", "NF"]],
+    head: [["Data", "Cliente", "CPF", "Forma", "Peso ouro", "Teor", "Valor pago", "NF"]],
     body: corpo,
     theme: "plain",
     styles: { font: "helvetica", fontSize: 9, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, textColor: 40 },

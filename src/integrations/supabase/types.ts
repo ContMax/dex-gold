@@ -3667,6 +3667,8 @@ export type Database = {
           nf_entrada_chave: string | null
           numero_controle: number | null
           peso_bruto_g: number | null
+          peso_ouro_g: number | null
+          peso_outros_g: number | null
           pessoa_id: string | null
           pessoa_nome: string | null
           situacao: Database["public"]["Enums"]["situacao_compra"] | null
