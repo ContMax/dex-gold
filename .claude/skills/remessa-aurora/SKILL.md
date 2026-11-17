@@ -19,7 +19,7 @@ description: Processo de remessa (leva) da Dex Gold / VO Joias à Aurora (Alpha 
    VAREJO") — Copiar para a Aurora / Planilha .xlsx / Verificar enviadas em Compras.
 5. Depois vem a **venda à Aurora** (NF de saída, recebimento em 1.3 Venda Aurora).
 
-Só a Dex Gold vende para a Aurora (`vendeParaAurora`, pelo CNPJ 44.439.352). A L'FEMME não tem remessa.
+Dex Gold e L'FEMME vendem para a Aurora (`vendeParaAurora`, pelos CNPJs 44.439.352 e 54.589.103; L'FEMME desde 17/11/2026). Numeração por empresa: a L'FEMME começa na 1 (`9076`), a Dex segue da 11.
 
 ## Regras
 

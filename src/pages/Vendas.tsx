@@ -80,9 +80,6 @@ export default function Vendas() {
           </div>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">
-        Venda da loja ao cliente — peça, item ou serviço. Cada venda confirmada vira um título a receber: à vista já nasce quitado, a prazo fica em aberto até o vencimento.
-      </p>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-start gap-3">
           <FiltroPeriodo />

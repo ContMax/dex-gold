@@ -59,7 +59,7 @@ export default function DocumentosRemessa() {
         </p>
       </div>
       {!aurora ? (
-        <p className="rounded-md border p-4 text-sm text-muted-foreground">Esta empresa não envia remessa à Aurora. Escolha a Dex Gold no seletor.</p>
+        <p className="rounded-md border p-4 text-sm text-muted-foreground">Esta empresa não envia remessa à Aurora. Escolha a Dex Gold ou a L'FEMME no seletor.</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
