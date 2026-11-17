@@ -65,6 +65,10 @@ Em 14/11/2026: levas 1–9 = 227 pastas, 227 compras, nenhuma repetida. Divergê
 usuário: 6 compras das levas 4 e 5 com Enviado = Não (63990138, 63990089, 63990100, 63990113,
 63990116, 63990127) e 20 compras confirmadas de outubro fora de qualquer remessa.
 
+Em 16/11/2026 (`9075`, informado pelo usuário): a AMANDA (NF 63990401) foi na **remessa 11**, não na 10,
+e a CAROLINE (NF 63990386, 2 g 18k + 41,1 g prata) **não foi enviada** (saiu da 10, Enviado = Não).
+Remessa 10 = 15 compras, remessa 11 = 16. O ZIP antigo da pasta "10 - décima leva" tinha as 17.
+
 ## Nunca
 
 - Rodar trecho de migration no SQL Editor; aplicar em produção é o arquivo inteiro numa transação +
