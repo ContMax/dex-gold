@@ -1,38 +1,28 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
-import { supabase, type Tables } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useEntidade } from "@/hooks/useEntidade";
-import { useAuth } from "@/hooks/useAuth";
 import { usePeriodo } from "@/hooks/usePeriodo";
-import { fetchAll } from "@/lib/fetchAll";
-import { invalidarFinanceiro } from "@/lib/queryClient";
 import { brl, data as fmtData, hoje, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SituacaoBadge } from "@/components/SituacaoBadge";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { PainelPessoaFisica } from "@/client/PainelPessoaFisica";
 
 // O Painel é o período escolhido no filtro, e só ele. Os números vêm prontos de
 // fn_painel_periodo (9033): a tela não soma saldo nem título.
 // Pessoa física não compra nem vende: tem tela própria (PainelPessoaFisica).
+// 17/11/2026: Operação = Compras · Vendas · Resultado (vendas − compras); os
+// títulos destacam o que falta (a vencer + vencido); alertas saíram do Painel
+// (continuam no banco e em Compras).
 
 type LinhaPainel = Database["public"]["Functions"]["fn_painel_periodo"]["Returns"][number];
-type Alerta = Tables<"alerta"> & { compra: { data: string } | null };
 
 export default function Painel() {
   const { entidades, entidadeId } = useEntidade();
-  const { userId } = useAuth();
   const { de, ate, rotulo, frase } = usePeriodo();
-  const [alerta, setAlerta] = useState<Alerta | null>(null);
-  const [tratativa, setTratativa] = useState("");
   const entidade = entidades.find((e) => e.id === entidadeId);
   const ehPF = entidade?.tipo === "pf";
 
@@ -46,39 +36,6 @@ export default function Painel() {
       if (error) throw error;
       return data;
     },
-  });
-
-  // Alerta do período: pela data da compra que o gerou, senão pela de criação — a mesma regra da função.
-  const alertas = useQuery({
-    queryKey: ["alertas", entidadeId, de, ate],
-    enabled: !!entidadeId && !ehPF,
-    queryFn: async () => {
-      const todos = await fetchAll<Alerta>((f, t) =>
-        supabase.from("alerta").select("*, compra:compra_id(data)").eq("entidade_id", entidadeId).is("tratado_em", null)
-          .order("severidade", { ascending: false }).order("created_at", { ascending: false }).order("id").range(f, t));
-      return todos.filter((a) => {
-        const d = a.compra?.data ?? a.created_at.slice(0, 10);
-        return (!de || d >= de) && (!ate || d <= ate);
-      });
-    },
-  });
-
-  const tratar = useMutation({
-    mutationFn: async () => {
-      if (!alerta) return;
-      const { error } = await supabase
-        .from("alerta")
-        .update({ tratativa, tratado_em: new Date().toISOString(), tratado_por: userId })
-        .eq("id", alerta.id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success("Alerta tratado.");
-      setAlerta(null);
-      setTratativa("");
-      invalidarFinanceiro();
-    },
-    onError: (e: Error) => toast.error(e.message),
   });
 
   if (ehPF) return <PainelPessoaFisica podeOperar />;
@@ -108,16 +65,7 @@ export default function Painel() {
           <Numero titulo="Vendas" valor={v(p?.vendas_valor)}
             detalhe={p ? `${num(p.vendas_qtd, 0)} ${p.vendas_qtd === 1 ? "venda" : "vendas"}` : undefined}
             link={{ to: "/vendas", rotulo: "Ver vendas" }} />
-          <Card>
-            <CardHeader className="pb-3">
-              <CardDescription>Pendências</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <Pendencia rotulo="Extrato a conciliar" valor={p?.extrato_a_conciliar} singular="linha" plural="linhas" to="/conciliacao" />
-              <Pendencia rotulo="Alertas de bloqueio" valor={p?.alertas_bloqueio} singular="alerta" plural="alertas" bloqueio />
-              <Pendencia rotulo="Alertas de aviso" valor={p?.alertas_aviso} singular="alerta" plural="alertas" />
-            </CardContent>
-          </Card>
+          <Resultado carregando={carregando} valor={p ? p.vendas_valor - p.compras_valor : undefined} frase={frase} />
         </div>
       </section>
 
@@ -127,9 +75,9 @@ export default function Painel() {
           <span className="text-xs text-muted-foreground">Vencido: passou do vencimento e não foi quitado até hoje.</span>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Titulos titulo="A receber" verbo="Recebido" carregando={carregando} previsto={p?.receber_previsto} quitado={p?.receber_quitado}
+          <Titulos titulo="A receber" verbo="Recebido" verboTotal="a receber" carregando={carregando} previsto={p?.receber_previsto} quitado={p?.receber_quitado}
             aVencer={p?.receber_a_vencer} vencido={p?.receber_vencido} qtd={p?.receber_titulos} />
-          <Titulos titulo="A pagar" verbo="Pago" carregando={carregando} previsto={p?.pagar_previsto} quitado={p?.pagar_quitado}
+          <Titulos titulo="A pagar" verbo="Pago" verboTotal="a pagar" carregando={carregando} previsto={p?.pagar_previsto} quitado={p?.pagar_quitado}
             aVencer={p?.pagar_a_vencer} vencido={p?.pagar_vencido} qtd={p?.pagar_titulos} />
         </div>
       </section>
@@ -146,36 +94,6 @@ export default function Painel() {
         </Card>
       </section>
 
-      <section aria-labelledby="painel-alertas" className="space-y-3">
-        <h2 id="painel-alertas" className="text-lg font-semibold">Alertas abertos {frase}</h2>
-        <Card>
-          <CardContent className="space-y-2 pt-6">
-            {alertas.isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
-            {alertas.isSuccess && alertas.data.length === 0 && <p className="text-sm text-muted-foreground">Nenhum alerta aberto {frase}.</p>}
-            {(alertas.data ?? []).map((a) => (
-              <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border p-3 text-sm">
-                <SituacaoBadge situacao={a.severidade} />
-                <span className="font-mono text-xs text-muted-foreground">{a.regra}</span>
-                <span className="min-w-48 flex-1">{a.mensagem}</span>
-                <span className="text-xs tabular-nums text-muted-foreground">{fmtData(a.compra?.data ?? a.created_at)}</span>
-                <Button size="sm" variant="outline" onClick={() => setAlerta(a)}>Tratar</Button>
-              </div>
-            ))}
-            <p className="pt-1 text-xs text-muted-foreground">Alerta nasce por regra e não se apaga: tratar exige escrever a tratativa.</p>
-          </CardContent>
-        </Card>
-      </section>
-
-      <Dialog open={!!alerta} onOpenChange={(o) => !o && setAlerta(null)}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Tratar alerta</DialogTitle></DialogHeader>
-          <p className="text-sm">{alerta?.mensagem}</p>
-          <Textarea placeholder="O que foi verificado e por quê o alerta pode ser encerrado" value={tratativa} onChange={(e) => setTratativa(e.target.value)} />
-          <DialogFooter>
-            <Button disabled={!tratativa.trim() || tratar.isPending} onClick={() => tratar.mutate()}>Registrar tratativa</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
@@ -197,35 +115,40 @@ function Numero({ titulo, valor, detalhe, link }: { titulo: string; valor: strin
   );
 }
 
-function Pendencia({ rotulo, valor, singular, plural, to, bloqueio }: {
-  rotulo: string; valor: number | undefined; singular: string; plural: string; to?: string; bloqueio?: boolean;
-}) {
+// Resultado da operação no período: vendas menos compras, os dois números já
+// prontos de fn_painel_periodo.
+function Resultado({ carregando, valor, frase }: { carregando: boolean; valor: number | undefined; frase: string }) {
   const n = valor ?? 0;
-  const conteudo = (
-    <>
-      <span className="text-muted-foreground">{rotulo}</span>
-      <span className={cn("font-semibold tabular-nums", n > 0 && (bloqueio ? "text-rose-700" : "text-amber-800"))}>
-        {valor == null ? "…" : `${num(n, 0)} ${n === 1 ? singular : plural}`}
-      </span>
-    </>
+  const pronto = !carregando && valor != null;
+  return (
+    <Card className="flex flex-col">
+      <CardHeader className="pb-2">
+        <CardDescription>Resultado (vendas − compras)</CardDescription>
+        <CardTitle className={cn("text-3xl tabular-nums", pronto && (n < 0 ? "text-rose-700" : "text-emerald-700"))}>
+          {pronto ? brl(n) : "…"}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="mt-auto text-sm text-muted-foreground">
+        {!pronto ? "…" : n < 0 ? `Comprou mais do que vendeu ${frase}` : `Vendas menos compras ${frase}`}
+      </CardContent>
+    </Card>
   );
-  return to && n > 0
-    ? <Link to={to} className="-mx-2 flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-muted">{conteudo}</Link>
-    : <div className="flex items-center justify-between py-1.5">{conteudo}</div>;
 }
 
-// Previsto = quitado + a vencer + vencido. A barra mostra essa divisão; vencido é
-// âmbar (estado, não falha — DESIGN.md), quitado é o verde de "quitado".
-function Titulos({ titulo, verbo, carregando, previsto, quitado, aVencer, vencido, qtd }: {
-  titulo: string; verbo: string; carregando: boolean;
+// Previsto = quitado + a vencer + vencido. O número grande é o que falta (a vencer
+// + vencido); a barra mostra a divisão; vencido é âmbar (estado, não falha —
+// DESIGN.md), quitado é o verde de "quitado".
+function Titulos({ titulo, verbo, verboTotal, carregando, previsto, quitado, aVencer, vencido, qtd }: {
+  titulo: string; verbo: string; verboTotal: string; carregando: boolean;
   previsto?: number; quitado?: number; aVencer?: number; vencido?: number; qtd?: number;
 }) {
   const total = previsto ?? 0;
   const pct = (x?: number) => (total > 0 ? `${((x ?? 0) / total) * 100}%` : "0%");
+  const emAberto = (aVencer ?? 0) + (vencido ?? 0);
   const partes = [
-    { rotulo: verbo, valor: quitado, cor: "bg-emerald-600", destaque: false },
     { rotulo: "A vencer", valor: aVencer, cor: "bg-slate-300", destaque: false },
     { rotulo: "Vencido", valor: vencido, cor: "bg-amber-500", destaque: (vencido ?? 0) > 0 },
+    { rotulo: verbo, valor: quitado, cor: "bg-emerald-600", destaque: false },
   ];
   return (
     <Card>
@@ -234,7 +157,7 @@ function Titulos({ titulo, verbo, carregando, previsto, quitado, aVencer, vencid
           <CardDescription>{titulo}</CardDescription>
           <span className="text-xs tabular-nums text-muted-foreground">{qtd == null ? "" : `${num(qtd, 0)} ${qtd === 1 ? "título" : "títulos"}`}</span>
         </div>
-        <CardTitle className="text-3xl tabular-nums">{carregando ? "…" : brl(total)}</CardTitle>
+        <CardTitle className="text-3xl tabular-nums">{carregando ? "…" : brl(emAberto)}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex h-2.5 overflow-hidden rounded-full bg-muted" role="img"
@@ -250,6 +173,10 @@ function Titulos({ titulo, verbo, carregando, previsto, quitado, aVencer, vencid
               <dd className={cn("tabular-nums", l.destaque && "font-semibold text-amber-800")}>{carregando ? "…" : brl(l.valor ?? 0)}</dd>
             </div>
           ))}
+          <div className="flex items-center justify-between gap-2 border-t pt-1.5">
+            <dt className="text-muted-foreground">Total {verboTotal} no período</dt>
+            <dd className="tabular-nums">{carregando ? "…" : brl(total)}</dd>
+          </div>
         </dl>
         {total === 0 && !carregando && <p className="text-xs text-muted-foreground">Nenhum título vence neste período.</p>}
       </CardContent>
