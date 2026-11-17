@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Wrench } from "lucide-react";
 import { SugestoesExtrato } from "@/components/SugestoesExtrato";
 
 const resumoDescartadas = (linhas: OfxDescartada[]) =>
@@ -22,7 +23,26 @@ const resumoDescartadas = (linhas: OfxDescartada[]) =>
 type Extrato = Views<"vw_extrato_pendente">;
 type Baixa = Views<"vw_baixa_pendente">;
 
+// Conciliação em pausa (17/11/2026), como Relatórios: a página mostra só o aviso,
+// para todos. A tela fica em ConciliacaoCompleta, pronta para voltar trocando o
+// default export.
 export default function Conciliacao() {
+  return (
+    <div className="space-y-4">
+      <h1 className="titulo-pagina">Conciliação</h1>
+      <div className="flex flex-col items-center gap-3 rounded-md border bg-background px-6 py-16 text-center">
+        <Wrench className="size-8 text-muted-foreground" aria-hidden />
+        <p className="text-lg font-medium">Página em desenvolvimento / atualização</p>
+        <p className="max-w-md text-sm text-muted-foreground">
+          A conciliação está sendo refeita e volta em breve. Enquanto isso, os números do dia a dia estão no Painel,
+          em Pagar / Receber e em Compras.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function ConciliacaoCompleta() {
   const { entidadeId } = useEntidade();
   const { userId } = useAuth();
   const contas = useContas(entidadeId);

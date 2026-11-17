@@ -129,15 +129,16 @@ com NF maior (de preferência o mesmo valor), herda o Sim — 63990324–341 vir
 13/11 segue a cadeia (reemitida que também foi cancelada → a seguinte) e, sem candidata do mesmo
 cliente, aceita a de **mesmo valor de outro cliente**, marcada "confira" na prévia (63990323 JORGE →
 337 ELISABETH → 349). Mostra a prévia e só grava
-ao aplicar. Não há "marcar todas" em lote fora disso. **Só a Dex Gold vende para a Aurora:**
-Copiar, .xlsx e Verificar enviadas só aparecem com ela selecionada (`vendeParaAurora`, pelo
-CNPJ, em `linhas.ts`); a L'FEMME vê só Relatório PDF e DANFEs.
+ao aplicar. Não há "marcar todas" em lote fora disso. **Dex Gold e L'FEMME vendem para a Aurora**
+(L'FEMME desde 17/11/2026): Copiar, .xlsx, Verificar enviadas, documentos e remessas aparecem com
+uma delas selecionada (`vendeParaAurora`, pelo CNPJ, em `linhas.ts`). Remessa numerada por empresa,
+a partir de 1 (`9076`; a Dex segue da 11).
 
 **Remessa à Aurora (13/11/2026, `9065`, `src/client/remessa/`).** Além da planilha, a Aurora
 recebe um ZIP com uma pasta por compra: documento do cliente (frente/verso, vários arquivos), foto
 da balança, Nota Fiscal e comprovante de pagamento. Os arquivos ficam na tabela `documento`
 (tipos `identidade`, `foto_balanca`, `danfe_entrada`, `comprovante_pagamento`) e no bucket privado
-`remessa` (`{compra_id}/{uuid}-{nome}`, só PNG/JPG/PDF, 20 MB). Em Compras (só Dex): coluna
+`remessa` (`{compra_id}/{uuid}-{nome}`, só PNG/JPG/PDF, 20 MB). Em Compras (Dex e L'FEMME): coluna
 **Remessa** ("3/4", abre os arquivos, e "remessa nº N" quando já está numa), **Organizar remessa**
 (14/11/2026, `9072`: só as selecionadas → Validar, que tira e mostra as que já estão em remessa e avisa
 arquivo faltando → Confirmar a remessa → Baixar ZIP e relatório; **uma compra só pode estar em uma
@@ -433,6 +434,12 @@ a Nubank PJ da Dex o usuário cadastra.
 **Relatórios em pausa (13/11/2026):** a página mostra "Página em desenvolvimento / atualização" para
 todos. O código fica em `RelatoriosCompletos` (`src/pages/Relatorios.tsx`), sem DRE e com Fluxo de
 caixa só para PJ; para reabrir, trocar o default export.
+
+**Conciliação em pausa (17/11/2026):** mesmo aviso de Relatórios, para todos; a tela fica em
+`ConciliacaoCompleta` (`src/pages/Conciliacao.tsx`). **Painel PJ (17/11/2026):** Operação = Compras ·
+Vendas · Resultado (vendas − compras, de `fn_painel_periodo`); A receber / A pagar destacam o que
+falta (a vencer + vencido), com recebido/pago e o total do período embaixo; a seção de alertas saiu
+do Painel (os alertas continuam no banco).
 
 ## Pendências deste repo
 
