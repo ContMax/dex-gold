@@ -72,7 +72,6 @@ export default function Painel() {
       <section aria-labelledby="painel-titulos" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="painel-titulos" className="text-lg font-semibold">Títulos que vencem {frase}</h2>
-          <span className="text-xs text-muted-foreground">Vencido: passou do vencimento e não foi quitado até hoje.</span>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <Titulos titulo="A receber" verbo="Recebido" verboTotal="a receber" carregando={carregando} previsto={p?.receber_previsto} quitado={p?.receber_quitado}
@@ -140,7 +139,6 @@ function Titulos({ titulo, verbo, verboTotal, carregando, previsto, quitado, aVe
   previsto?: number; quitado?: number; aVencer?: number; vencido?: number; qtd?: number;
 }) {
   const total = previsto ?? 0;
-  const pct = (x?: number) => (total > 0 ? `${((x ?? 0) / total) * 100}%` : "0%");
   const emAberto = (aVencer ?? 0) + (vencido ?? 0);
   const partes = [
     { rotulo: "A vencer", valor: aVencer, cor: "bg-amber-400", texto: "text-amber-700", destaque: false },
@@ -157,9 +155,14 @@ function Titulos({ titulo, verbo, verboTotal, carregando, previsto, quitado, aVe
         <CardTitle className="text-3xl tabular-nums">{carregando ? "…" : brl(emAberto)}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex h-2.5 overflow-hidden rounded-full bg-muted" role="img"
+        {/* Na barra: quitado (verde), depois a vencer e vencido na ponta. Cada estado
+            com valor cresce na proporção dele, mas nunca fica com menos de 8 px —
+            R$ 450 a vencer contra R$ 431 mil pago ainda aparece como uma ponta. */}
+        <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted" role="img"
           aria-label={partes.map((l) => `${l.rotulo} ${brl(l.valor ?? 0)}`).join(", ")}>
-          {total > 0 && partes.map((l) => <div key={l.rotulo} className={l.cor} style={{ width: pct(l.valor) }} />)}
+          {[partes[2], partes[0], partes[1]].filter((l) => (l.valor ?? 0) > 0).map((l) => (
+            <div key={l.rotulo} className={l.cor} style={{ flex: `${l.valor} 1 0`, minWidth: 8 }} />
+          ))}
         </div>
         <dl className="space-y-1.5 text-sm">
           {partes.map((l) => (
