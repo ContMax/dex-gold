@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 import { useEntidade } from "@/hooks/useEntidade";
 import { usePeriodo } from "@/hooks/usePeriodo";
 import { num } from "@/lib/format";
@@ -7,16 +9,22 @@ import { cn } from "@/lib/utils";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { useContasDoMes, useResumoPf } from "@/client/pf/dados";
 import { ContasDoMes, EntrouSaiu, PorCategoria } from "@/client/pf/Pecas";
+import { CategoriaDialog, type Cat } from "@/client/pf/CategoriaDialog";
 
 // Painel da pessoa física do sócio, no Painel (ContMax) e no Dashboard (dono).
-// Objetivo: quanto entrou, quanto saiu, para onde foi e quais contas do mês
-// faltam. Sem saldo de banco: o extrato é importado à mão, e um saldo que parece
-// certo e não está é pior do que nenhum (9059). Números: fn_pf_resumo.
+// Desde 17/11/2026 os gastos moram aqui (a tela "Gastos" saiu): quanto entrou,
+// quanto saiu, os gastos por categoria (clicáveis), de onde veio o dinheiro e as
+// contas do mês. Sem saldo de banco: o extrato é importado à mão, e um saldo que
+// parece certo e não está é pior do que nenhum (9059). Números: fn_pf_resumo.
+// Extrato, fatura do cartão e contas fixas ficam em Pagar / Receber.
 
-export function PainelPessoaFisica({ podeOperar }: { podeOperar: boolean }) {
+export function PainelPessoaFisica({ podeOperar: podePorTela }: { podeOperar: boolean }) {
+  const { somenteLeitura } = useAuth();
+  const podeOperar = podePorTela && !somenteLeitura;
   const { entidades, entidadeId } = useEntidade();
   const { de, ate, rotulo, frase } = usePeriodo();
   const entidade = entidades.find((e) => e.id === entidadeId);
+  const [aberta, setAberta] = useState<Cat | null>(null);
 
   const resumo = useResumoPf(entidadeId, de, ate);
   const contas = useContasDoMes(entidadeId, de, ate);
@@ -40,21 +48,27 @@ export function PainelPessoaFisica({ podeOperar }: { podeOperar: boolean }) {
         <EntrouSaiu r={r} frase={frase} ate={ate} />
 
         <div className="grid gap-6 lg:grid-cols-12">
-          <PorCategoria r={r} natureza="pagar" titulo="Para onde foi o dinheiro" limite={6} className="lg:col-span-7"
-            rodape={
+          <PorCategoria r={r} natureza="pagar" titulo="Gastos" onAbrir={setAberta} className="lg:col-span-7"
+            rodape={podeOperar && faltam > 0 ? (
               <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t px-6 py-3 text-xs">
-                {podeOperar && faltam > 0
-                  ? <Link to="/lancamentos" className="font-medium text-amber-800 underline-offset-4 hover:underline">{num(faltam, 0)} linhas do extrato a classificar</Link>
-                  : <span />}
-                <Link to="/lancamentos" className="inline-flex items-center gap-1 underline-offset-4 hover:underline">
-                  Ver em Gastos <ArrowRight className="size-3" aria-hidden />
+                <Link to="/lancamentos?aba=classificar" className="font-medium text-amber-800 underline-offset-4 hover:underline">
+                  {num(faltam, 0)} {faltam === 1 ? "linha" : "linhas"} do extrato a classificar
+                </Link>
+                <Link to="/lancamentos?aba=classificar" className="inline-flex items-center gap-1 underline-offset-4 hover:underline">
+                  Classificar <ArrowRight className="size-3" aria-hidden />
                 </Link>
               </div>
-            } />
-          <ContasDoMes titulos={contas.data} carregando={contas.isLoading} erro={contas.error as Error | null} frase={frase}
-            className="lg:col-span-5" />
+            ) : undefined} />
+          <div className="space-y-6 lg:col-span-5">
+            <PorCategoria r={r} natureza="receber" titulo="De onde veio" onAbrir={setAberta} />
+            <ContasDoMes titulos={contas.data} carregando={contas.isLoading} erro={contas.error as Error | null} frase={frase} />
+          </div>
         </div>
       </div>
+
+      {aberta && de && ate && (
+        <CategoriaDialog cat={aberta} entidadeId={entidadeId} de={de} ate={ate} frase={frase} podeMudar={podeOperar} onClose={() => setAberta(null)} />
+      )}
     </div>
   );
 }

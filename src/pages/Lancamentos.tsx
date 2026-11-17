@@ -24,12 +24,13 @@ import { FiltroPeriodo } from "@/components/FiltroPeriodo";
 import { Paginacao, usePagina } from "@/components/Paginacao";
 import { Search } from "lucide-react";
 import { usePeriodo } from "@/hooks/usePeriodo";
-import { GastosPessoaFisica } from "@/client/pf/GastosPessoaFisica";
+import { ClassificarExtrato } from "@/client/pf/ClassificarExtrato";
+import { ContasFixas } from "@/client/pf/ContasFixas";
 import { TransferenciasLista } from "@/pages/Transferencias";
 
 type Lanc = Views<"vw_lancamento">;
 type Natureza = "pagar" | "receber";
-type Aba = Natureza | "transferencias";
+type Aba = Natureza | "transferencias" | "classificar" | "fixas";
 // Em aberto, Pagos e Todos (13/11/2026).
 type Situacao = "abertos" | "pagos" | "todos";
 
@@ -48,20 +49,26 @@ function avisoVencimento(venc: string | null | undefined, hojeIso: string) {
 
 const normalizar = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-// A pessoa física não tem aging nem "a pagar / a receber": vê para onde foi o
-// dinheiro (Gastos, 9059). A empresa continua com a tela de títulos.
+// Pessoa física (17/11/2026): a mesma tela de títulos da empresa, mais "A
+// classificar" (importar extrato e fatura do cartão, e lançar cada linha) e
+// "Contas fixas". Os gastos por categoria ficam no Painel. A empresa não muda.
 export default function Lancamentos() {
   const { entidades, entidadeId } = useEntidade();
   const ehPF = entidades.find((e) => e.id === entidadeId)?.tipo === "pf";
-  return ehPF ? <GastosPessoaFisica /> : <LancamentosEmpresa />;
+  return <LancamentosEmpresa ehPF={ehPF} />;
 }
 
-function LancamentosEmpresa() {
+function LancamentosEmpresa({ ehPF }: { ehPF: boolean }) {
   const { entidadeId } = useEntidade();
   const periodo = usePeriodo();
   const { userId, somenteLeitura } = useAuth();
   const [params, setParams] = useSearchParams();
-  const aba: Aba = params.get("aba") === "receber" ? "receber" : params.get("aba") === "transferencias" && !somenteLeitura ? "transferencias" : "pagar";
+  const pedida = params.get("aba");
+  const aba: Aba = pedida === "receber" ? "receber"
+    : pedida === "transferencias" && !somenteLeitura ? "transferencias"
+    : (pedida === "classificar" || pedida === "fixas") && ehPF && !somenteLeitura ? pedida
+    : "pagar";
+  const ehLista = aba === "pagar" || aba === "receber";
   const natureza: Natureza = aba === "receber" ? "receber" : "pagar";
   const [situacao, setSituacao] = useState<Situacao>("abertos");
   const [categoria, setCategoria] = useState("todas");
@@ -87,7 +94,7 @@ function LancamentosEmpresa() {
   const pagos = situacao === "pagos";
   const lancamentos = useQuery({
     queryKey: ["lancamentos", entidadeId, natureza, situacao, periodo.de, periodo.ate],
-    enabled: !!entidadeId && aba !== "transferencias",
+    enabled: !!entidadeId && ehLista,
     queryFn: () =>
       fetchAll<Lanc>((f, t) => {
         let q = supabase.from("vw_lancamento").select("*").eq("entidade_id", entidadeId).eq("natureza", natureza);
@@ -139,6 +146,18 @@ function LancamentosEmpresa() {
     },
   });
 
+  // Linhas do extrato/fatura esperando classificação (só PF): o número na aba.
+  const aClassificar = useQuery({
+    queryKey: ["conciliacao", "pf-a-classificar", entidadeId],
+    enabled: !!entidadeId && ehPF && !somenteLeitura,
+    queryFn: async () => {
+      const { count, error } = await supabase.from("vw_extrato_pendente").select("*", { count: "exact", head: true }).eq("entidade_id", entidadeId);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+  const faltam = aClassificar.data ?? 0;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -149,15 +168,24 @@ function LancamentosEmpresa() {
               <TabsTrigger value="pagar">A pagar</TabsTrigger>
               <TabsTrigger value="receber">A receber</TabsTrigger>
               {!somenteLeitura && <TabsTrigger value="transferencias">Transferências</TabsTrigger>}
+              {ehPF && !somenteLeitura && (
+                <TabsTrigger value="classificar">
+                  A classificar
+                  {faltam > 0 && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold tabular-nums text-amber-900">{faltam}</span>}
+                </TabsTrigger>
+              )}
+              {ehPF && !somenteLeitura && <TabsTrigger value="fixas">Contas fixas</TabsTrigger>}
             </TabsList>
           </Tabs>
         </div>
-        {!somenteLeitura && aba !== "transferencias" && (
+        {!somenteLeitura && ehLista && (
           <Button onClick={() => setEditar("")} disabled={!entidadeId}>Novo lançamento</Button>
         )}
       </div>
 
-      {aba === "transferencias" ? <TransferenciasLista /> : (<>
+      {aba === "classificar" ? <ClassificarExtrato entidadeId={entidadeId} />
+        : aba === "fixas" ? <ContasFixas entidadeId={entidadeId} />
+        : aba === "transferencias" ? <TransferenciasLista /> : (<>
       <div className="flex flex-wrap items-end gap-3">
         <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

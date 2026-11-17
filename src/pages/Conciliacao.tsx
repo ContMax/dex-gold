@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
-import { contaConfere, lerOfx, type OfxDescartada } from "@/lib/ofx";
+import { useImportarExtrato } from "@/lib/useImportarExtrato";
 import { useEntidade } from "@/hooks/useEntidade";
 import { useAuth } from "@/hooks/useAuth";
 import { useContas } from "@/hooks/useCadastros";
@@ -16,9 +16,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Wrench } from "lucide-react";
 import { SugestoesExtrato } from "@/components/SugestoesExtrato";
-
-const resumoDescartadas = (linhas: OfxDescartada[]) =>
-  linhas.slice(0, 5).map((d) => `${d.data ?? "sem data"} ${d.valor ?? "sem valor"}, ${d.motivo}`).join("; ") + (linhas.length > 5 ? "; …" : "");
 
 type Extrato = Views<"vw_extrato_pendente">;
 type Baixa = Views<"vw_baixa_pendente">;
@@ -101,60 +98,7 @@ export function ConciliacaoCompleta() {
     onError: erro,
   });
 
-  const importar = useMutation({
-    mutationFn: async (arquivo: File) => {
-      const ofx = await lerOfx(arquivo);
-      // Arquivo de outra conta não entra: recusa antes de gravar qualquer linha.
-      const conta = contas.data?.find((c) => c.id === contaId);
-      if (conta && !contaConfere(conta.numero, ofx.conta)) {
-        const banco = ofx.conta.banco ? ` (banco ${ofx.conta.banco})` : "";
-        throw new Error(`Este arquivo é da conta ${ofx.conta.numero}${banco}; a conta escolhida é ${conta.nome}. Escolha a conta certa no seletor e importe de novo.`);
-      }
-      if (ofx.transacoes.length === 0) {
-        throw new Error(ofx.descartadas.length
-          ? `Nenhuma transação legível: ${ofx.descartadas.length} linha(s) ignorada(s) (${resumoDescartadas(ofx.descartadas)}).`
-          : "Nenhuma transação encontrada no arquivo.");
-      }
-
-      // Mesmo arquivo de novo: reaproveita a importação em vez de duplicar.
-      let importacaoId: string;
-      const existente = await supabase.from("importacao_extrato").select("id").eq("conta_id", contaId).eq("hash_sha256", ofx.hash).maybeSingle();
-      if (existente.error) throw existente.error;
-      if (existente.data) {
-        importacaoId = existente.data.id;
-      } else {
-        const { data, error } = await supabase.from("importacao_extrato").insert({
-          conta_id: contaId, arquivo_nome: arquivo.name, hash_sha256: ofx.hash,
-          periodo_ini: ofx.periodoIni, periodo_fim: ofx.periodoFim, linhas: ofx.transacoes.length, importado_por: userId,
-        }).select("id").single();
-        if (error) throw error;
-        importacaoId = data.id;
-      }
-
-      // O índice único (conta_id, fitid) é o que permite reimportar sem duplicar.
-      const { data: novas, error } = await supabase
-        .from("extrato_item")
-        .upsert(
-          ofx.transacoes.map((t) => ({ conta_id: contaId, importacao_id: importacaoId, fitid: t.fitid, data: t.data, valor: t.valor, descricao: t.descricao, memo: t.memo })),
-          { onConflict: "conta_id,fitid", ignoreDuplicates: true },
-        )
-        .select("id");
-      if (error) throw error;
-      const contagem = await supabase.from("importacao_extrato").update({ linhas_novas: novas.length }).eq("id", importacaoId);
-      if (contagem.error) throw contagem.error;
-      return { total: ofx.transacoes.length, novas: novas.length, descartadas: ofx.descartadas };
-    },
-    onSuccess: ({ total, novas, descartadas }) => {
-      if (descartadas.length) {
-        // Não pode passar batido: a linha ignorada não entrou no extrato.
-        toast.warning(`${total} linha(s) lida(s), ${novas} nova(s). ${descartadas.length} linha(s) do arquivo ignorada(s): ${resumoDescartadas(descartadas)}.`, { duration: 15000 });
-      } else {
-        toast.success(`${total} linha(s) no arquivo, ${novas} nova(s).`);
-      }
-      limpar();
-    },
-    onError: erro,
-  });
+  const importar = useImportarExtrato(contas.data?.find((c) => c.id === contaId), userId);
 
   const s = saldo.data;
 
