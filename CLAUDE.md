@@ -225,11 +225,17 @@ ou venda (saída) **sem clique**:
   `bling_sincronizar_url` e `bling_cron_secret` (ver o cabeçalho da `9042`). Sem os do Vault, a
   varredura não dispara, e nada quebra.
 
-**Pessoa física = Gastos (11/11/2026, `9059`–`9061`).** Com Gabriel/Laura selecionados,
-"Pagar / Receber" vira **Gastos** (`src/client/pf/`): entrou/saiu, por categoria PF, contas do
-mês, "A classificar" (linha do extrato → lançamento + baixa + conciliação, com categoria
-sugerida por `categoria_regra`) e contas fixas (`lancamento_modelo`, pg_cron
-`lancamentos-fixos`). Sem aging e sem saldo de banco na PF. Ver `SCHEMA.md`.
+**Pessoa física (11/11/2026, `9059`–`9061`; reorganizada em 17/11/2026).** Com Gabriel/Laura
+selecionados, o menu não tem Conciliação, Compras nem Vendas (o `Layout` esconde e redireciona para
+o Painel). **Painel** (`PainelPessoaFisica`): entrou/saiu, **Gastos** por categoria (clicável,
+`pf/CategoriaDialog.tsx`), de onde veio e contas do mês. **Pagar / Receber**: a mesma tela de
+títulos da PJ + **A classificar** (botão *Importar extrato ou fatura (.ofx)*, hook
+`src/lib/useImportarExtrato.ts`, o mesmo da Conciliação; linha → lançamento + baixa + conciliação,
+categoria sugerida por `categoria_regra`) + **Contas fixas** (`lancamento_modelo`, pg_cron
+`lancamentos-fixos`). **Cartão de crédito** = uma conta da PF (Cadastros → Contas bancárias); a
+fatura .ofx entra nela e cada compra vira gasto. O pagamento da fatura no banco (e o "pagamento
+recebido" na fatura) vem como **Ignorar** (`extrato_item.ignorado`, "Pagamento de fatura do
+cartão"), para não contar duas vezes. Sem aging e sem saldo de banco na PF. Ver `SCHEMA.md`.
 ⚠ Função *security invoker* guarda com `pode_consultar()`, não com `fn_pode_ler()` (essa só
 roda dentro de *security definer*; dá "permission denied" para o usuário logado).
 
