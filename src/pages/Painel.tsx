@@ -65,7 +65,7 @@ export default function Painel() {
           <Numero titulo="Vendas" valor={v(p?.vendas_valor)}
             detalhe={p ? `${num(p.vendas_qtd, 0)} ${p.vendas_qtd === 1 ? "venda" : "vendas"}` : undefined}
             link={{ to: "/vendas", rotulo: "Ver vendas" }} />
-          <Resultado carregando={carregando} valor={p ? p.vendas_valor - p.compras_valor : undefined} frase={frase} />
+          <Resultado carregando={carregando} valor={p ? p.vendas_valor - p.compras_valor : undefined} />
         </div>
       </section>
 
@@ -117,27 +117,24 @@ function Numero({ titulo, valor, detalhe, link }: { titulo: string; valor: strin
 
 // Resultado da operação no período: vendas menos compras, os dois números já
 // prontos de fn_painel_periodo.
-function Resultado({ carregando, valor, frase }: { carregando: boolean; valor: number | undefined; frase: string }) {
+function Resultado({ carregando, valor }: { carregando: boolean; valor: number | undefined }) {
   const n = valor ?? 0;
   const pronto = !carregando && valor != null;
   return (
     <Card className="flex flex-col">
       <CardHeader className="pb-2">
-        <CardDescription>Resultado (vendas − compras)</CardDescription>
+        <CardDescription>Resultado</CardDescription>
         <CardTitle className={cn("text-3xl tabular-nums", pronto && (n < 0 ? "text-rose-700" : "text-emerald-700"))}>
           {pronto ? brl(n) : "…"}
         </CardTitle>
       </CardHeader>
-      <CardContent className="mt-auto text-sm text-muted-foreground">
-        {!pronto ? "…" : n < 0 ? `Comprou mais do que vendeu ${frase}` : `Vendas menos compras ${frase}`}
-      </CardContent>
     </Card>
   );
 }
 
 // Previsto = quitado + a vencer + vencido. O número grande é o que falta (a vencer
-// + vencido); a barra mostra a divisão; vencido é âmbar (estado, não falha —
-// DESIGN.md), quitado é o verde de "quitado".
+// + vencido); a barra mostra a divisão. Cores (17/11/2026, pedido do usuário):
+// recebido/pago verde, a vencer amarelo, vencido vermelho — na barra e no número.
 function Titulos({ titulo, verbo, verboTotal, carregando, previsto, quitado, aVencer, vencido, qtd }: {
   titulo: string; verbo: string; verboTotal: string; carregando: boolean;
   previsto?: number; quitado?: number; aVencer?: number; vencido?: number; qtd?: number;
@@ -146,9 +143,9 @@ function Titulos({ titulo, verbo, verboTotal, carregando, previsto, quitado, aVe
   const pct = (x?: number) => (total > 0 ? `${((x ?? 0) / total) * 100}%` : "0%");
   const emAberto = (aVencer ?? 0) + (vencido ?? 0);
   const partes = [
-    { rotulo: "A vencer", valor: aVencer, cor: "bg-slate-300", destaque: false },
-    { rotulo: "Vencido", valor: vencido, cor: "bg-amber-500", destaque: (vencido ?? 0) > 0 },
-    { rotulo: verbo, valor: quitado, cor: "bg-emerald-600", destaque: false },
+    { rotulo: "A vencer", valor: aVencer, cor: "bg-amber-400", texto: "text-amber-700", destaque: false },
+    { rotulo: "Vencido", valor: vencido, cor: "bg-rose-600", texto: "text-rose-700", destaque: (vencido ?? 0) > 0 },
+    { rotulo: verbo, valor: quitado, cor: "bg-emerald-600", texto: "text-emerald-700", destaque: false },
   ];
   return (
     <Card>
@@ -170,7 +167,7 @@ function Titulos({ titulo, verbo, verboTotal, carregando, previsto, quitado, aVe
               <dt className="flex items-center gap-2 text-muted-foreground">
                 <span className={cn("size-2 rounded-full", l.cor)} aria-hidden />{l.rotulo}
               </dt>
-              <dd className={cn("tabular-nums", l.destaque && "font-semibold text-amber-800")}>{carregando ? "…" : brl(l.valor ?? 0)}</dd>
+              <dd className={cn("tabular-nums font-medium", l.texto, l.destaque && "font-semibold")}>{carregando ? "…" : brl(l.valor ?? 0)}</dd>
             </div>
           ))}
           <div className="flex items-center justify-between gap-2 border-t pt-1.5">
