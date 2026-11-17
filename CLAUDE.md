@@ -435,6 +435,12 @@ a Nubank PJ da Dex o usuário cadastra.
 todos. O código fica em `RelatoriosCompletos` (`src/pages/Relatorios.tsx`), sem DRE e com Fluxo de
 caixa só para PJ; para reabrir, trocar o default export.
 
+**Conciliação em pausa (17/11/2026):** mesmo aviso de Relatórios, para todos; a tela fica em
+`ConciliacaoCompleta` (`src/pages/Conciliacao.tsx`). **Painel PJ (17/11/2026):** Operação = Compras ·
+Vendas · Resultado (vendas − compras, de `fn_painel_periodo`); A receber / A pagar destacam o que
+falta (a vencer + vencido), com recebido/pago e o total do período embaixo; a seção de alertas saiu
+do Painel (os alertas continuam no banco).
+
 ## Pendências deste repo
 
 - **Backup** — a organização está no plano **Pro** (confirmado em 29/10/2026): backup diário,
