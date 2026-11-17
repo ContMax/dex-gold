@@ -1,97 +1,19 @@
-import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
-import { useAuth } from "@/hooks/useAuth";
-import { useEntidade } from "@/hooks/useEntidade";
-import { usePeriodo } from "@/hooks/usePeriodo";
 import { invalidarFinanceiro, queryClient } from "@/lib/queryClient";
 import { brl, data as fmtData } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { FiltroPeriodo } from "@/components/FiltroPeriodo";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useCategoriasPf, useContasDoMes, useResumoPf, type ResumoPf } from "@/client/pf/dados";
-import { ContasDoMes, EntrouSaiu, PorCategoria } from "@/client/pf/Pecas";
-import { ClassificarExtrato } from "@/client/pf/ClassificarExtrato";
-import { ContasFixas } from "@/client/pf/ContasFixas";
+import { useCategoriasPf, type ResumoPf } from "@/client/pf/dados";
 
-// "Pagar / Receber" da pessoa física vira "Gastos" (9059): para onde foi o
-// dinheiro no período, sem aging nem saldo de banco. O que vem do extrato é
-// classificado em "A classificar"; contas que se repetem, em "Contas fixas".
+// Os movimentos de uma categoria da pessoa física no período, abertos ao clicar
+// em Gastos (Painel). Quem opera troca a categoria de um lançamento errado aqui.
 
-type Cat = ResumoPf["categorias"][number];
+export type Cat = ResumoPf["categorias"][number];
 
-export function GastosPessoaFisica() {
-  const { entidades, entidadeId } = useEntidade();
-  const { somenteLeitura } = useAuth();
-  const { de, ate, rotulo, frase } = usePeriodo();
-  const entidade = entidades.find((e) => e.id === entidadeId);
-  const [aba, setAba] = useState("resumo");
-  const [aberta, setAberta] = useState<Cat | null>(null);
-
-  const resumo = useResumoPf(entidadeId, de, ate);
-  const contas = useContasDoMes(entidadeId, de, ate);
-  const r = resumo.data;
-  const faltam = r ? r.a_classificar.entradas_qtd + r.a_classificar.saidas_qtd : 0;
-
-  return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="titulo-pagina">Gastos</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{entidade?.nome ?? "…"} · pessoa física · {rotulo}</p>
-        </div>
-        <FiltroPeriodo />
-      </header>
-
-      {resumo.isError && <p role="alert" className="text-sm text-destructive">{(resumo.error as Error).message}</p>}
-
-      <EntrouSaiu r={r} frase={frase} ate={ate} />
-
-      <Tabs value={aba} onValueChange={setAba}>
-        <TabsList>
-          <TabsTrigger value="resumo">Por categoria</TabsTrigger>
-          {!somenteLeitura && (
-            <TabsTrigger value="classificar">
-              A classificar
-              {faltam > 0 && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold tabular-nums text-amber-900">{faltam}</span>}
-            </TabsTrigger>
-          )}
-          {!somenteLeitura && <TabsTrigger value="fixas">Contas fixas</TabsTrigger>}
-        </TabsList>
-
-        <TabsContent value="resumo" className="mt-4">
-          <div className="grid gap-6 lg:grid-cols-12">
-            <PorCategoria r={r} natureza="pagar" titulo="Para onde foi" onAbrir={setAberta} className="lg:col-span-7" />
-            <div className="space-y-6 lg:col-span-5">
-              <PorCategoria r={r} natureza="receber" titulo="De onde veio" onAbrir={setAberta} />
-              <ContasDoMes titulos={contas.data} carregando={contas.isLoading} erro={contas.error as Error | null} frase={frase} />
-            </div>
-          </div>
-        </TabsContent>
-        {!somenteLeitura && (
-          <TabsContent value="classificar" className="mt-4">
-            <ClassificarExtrato entidadeId={entidadeId} />
-          </TabsContent>
-        )}
-        {!somenteLeitura && (
-          <TabsContent value="fixas" className="mt-4">
-            <ContasFixas entidadeId={entidadeId} />
-          </TabsContent>
-        )}
-      </Tabs>
-
-      {aberta && de && ate && (
-        <CategoriaDialog cat={aberta} entidadeId={entidadeId} de={de} ate={ate} frase={frase} podeMudar={!somenteLeitura} onClose={() => setAberta(null)} />
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- o que entrou numa categoria
 
 type Mov = {
   id: string; data: string; valor: number;
@@ -99,7 +21,7 @@ type Mov = {
   lancamento: { id: string; descricao: string; categoria_id: string | null; automatico: boolean };
 };
 
-function CategoriaDialog({ cat, entidadeId, de, ate, frase, podeMudar, onClose }: {
+export function CategoriaDialog({ cat, entidadeId, de, ate, frase, podeMudar, onClose }: {
   cat: Cat; entidadeId: string; de: string; ate: string; frase: string; podeMudar: boolean; onClose: () => void;
 }) {
   const { folhas } = useCategoriasPf();

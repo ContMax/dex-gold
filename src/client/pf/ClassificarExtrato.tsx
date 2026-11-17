@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useContas } from "@/hooks/useCadastros";
+import { useAuth } from "@/hooks/useAuth";
+import { useImportarExtrato } from "@/lib/useImportarExtrato";
 import { invalidarFinanceiro, queryClient } from "@/lib/queryClient";
 import { brl, data as fmtData } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,11 @@ import { useCategoriasPf } from "@/client/pf/dados";
 type Escolha = { valor: string; marcada: boolean; regra: string | null };
 
 const FIXA = "fixa:";
+// "Ignorar" (17/11/2026): a linha não é gasto nem entrada. O caso de sempre é a
+// fatura do cartão: as compras entram pela fatura importada na conta do cartão, e
+// o pagamento dela no banco (ou o "pagamento recebido" na fatura) contaria duas vezes.
+const IGNORAR = "ignorar";
+const ehFatura = (texto: string | null) => /fatura|pagamento recebido/i.test(texto ?? "");
 
 /** Nome de quem está do outro lado, tirado do texto do banco — o padrão da regra. */
 export function nomeDoExtrato(texto: string | null) {
@@ -37,8 +43,10 @@ export function nomeDoExtrato(texto: string | null) {
 
 export function ClassificarExtrato({ entidadeId }: { entidadeId: string }) {
   const contas = useContas(entidadeId);
+  const { userId } = useAuth();
   const { folhas } = useCategoriasPf();
   const [contaId, setContaId] = useState("");
+  const arquivoRef = useRef<HTMLInputElement>(null);
 
   // Quantas linhas pendentes cada conta tem: abre na que tem mais.
   const pendentes = useQuery({
@@ -54,6 +62,7 @@ export function ClassificarExtrato({ entidadeId }: { entidadeId: string }) {
   });
   const porPendencia = [...(contas.data ?? [])].sort((a, b) => (pendentes.data?.[b.id] ?? 0) - (pendentes.data?.[a.id] ?? 0));
   const conta = contaId || porPendencia[0]?.id || "";
+  const importar = useImportarExtrato(contas.data?.find((c) => c.id === conta), userId);
 
   const linhas = useQuery({
     queryKey: ["conciliacao", "pf-classificar", conta],
@@ -68,15 +77,17 @@ export function ClassificarExtrato({ entidadeId }: { entidadeId: string }) {
   const naoIdentificado = folhas.find((c) => c.codigo === "7.99")?.id ?? "";
   const outrasEntradas = folhas.find((c) => c.codigo === "6.9")?.id ?? "";
 
-  // Escolha inicial: conciliação certa > conta fixa > regra > não identificado.
-  // Só vem marcada a linha que o sistema reconheceu.
+  // Escolha inicial: conciliação certa > conta fixa > pagamento de fatura (ignorar)
+  // > regra > não identificado. Só vem marcada a linha que o sistema reconheceu.
   const iniciais = useMemo(() => {
     const m: Record<string, Escolha> = {};
     for (const l of linhas.data ?? []) {
+      const fatura = !l.sugestao_tipo && !l.fixa_id && ehFatura(l.texto);
       const valor = l.sugestao_tipo ? "conc"
         : l.fixa_id ? FIXA + l.fixa_id
+        : fatura ? IGNORAR
         : l.categoria_id ?? (l.natureza === "pagar" ? naoIdentificado : outrasEntradas);
-      const marcada = (l.sugestao_tipo != null && l.sugestao_confianca === "certa") || !!l.fixa_id || !!l.categoria_id;
+      const marcada = (l.sugestao_tipo != null && l.sugestao_confianca === "certa") || !!l.fixa_id || fatura || !!l.categoria_id;
       m[l.extrato_item_id] = { valor, marcada, regra: null };
     }
     return m;
@@ -96,7 +107,12 @@ export function ClassificarExtrato({ entidadeId }: { entidadeId: string }) {
       let n = 0;
       for (const l of marcadas) {
         const e = escolhas[l.extrato_item_id];
-        if (e.valor === "conc") {
+        if (e.valor === IGNORAR) {
+          const motivo = ehFatura(l.texto) ? "Pagamento de fatura do cartão" : "Ignorada em A classificar (não é gasto nem entrada)";
+          const { error } = await supabase.from("extrato_item").update({ ignorado: true, ignorado_motivo: motivo }).eq("id", l.extrato_item_id);
+          if (error) throw new Error(`${fmtData(l.data)} ${brl(l.valor)}: ${error.message}`);
+          n++;
+        } else if (e.valor === "conc") {
           // Sugestão de conciliação: as RPCs da 9034, como na tela de Conciliação.
           const { error } = l.sugestao_tipo === "baixa"
             ? await supabase.rpc("fn_conciliar_extrato", { p_extrato: l.extrato_item_id, p_baixas: l.sugestao_ids ?? [] })
@@ -117,7 +133,7 @@ export function ClassificarExtrato({ entidadeId }: { entidadeId: string }) {
       return n;
     },
     onSuccess: (n) => {
-      toast.success(`${n} ${n === 1 ? "linha lançada" : "linhas lançadas"}.`);
+      toast.success(`${n} ${n === 1 ? "linha resolvida" : "linhas resolvidas"}.`);
       invalidarFinanceiro();
       queryClient.invalidateQueries({ queryKey: ["pf"] });
     },
@@ -129,7 +145,7 @@ export function ClassificarExtrato({ entidadeId }: { entidadeId: string }) {
   });
 
   if (contas.data && contas.data.length === 0) {
-    return <p className="rounded-lg border bg-background p-6 text-sm text-muted-foreground">Nenhuma conta cadastrada para esta pessoa.</p>;
+    return <p className="rounded-lg border bg-background p-6 text-sm text-muted-foreground">Nenhuma conta cadastrada para esta pessoa. Cadastre a conta do banco e o cartão em Cadastros → Contas bancárias.</p>;
   }
 
   return (
@@ -138,14 +154,24 @@ export function ClassificarExtrato({ entidadeId }: { entidadeId: string }) {
         <div>
           <h2 className="text-lg font-semibold">A classificar</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Linhas do extrato ainda sem lançamento. Confira a categoria e lance; o que o sistema reconheceu já vem marcado.
-            {" "}Extrato novo entra por <Link to="/conciliacao" className="underline underline-offset-4">Conciliação</Link>.
+            Linhas do extrato e da fatura ainda sem lançamento. Confira a categoria e lance; o que o sistema reconheceu já vem marcado.
+          </p>
+          <p className="mt-1 max-w-2xl text-xs text-muted-foreground">
+            Cartão de crédito: cadastre o cartão como uma conta (Cadastros → Contas bancárias, ex.: “Cartão Nubank”), escolha-o aqui e
+            importe a fatura .ofx. Cada compra vira um gasto; o pagamento da fatura no banco vem como “Ignorar”, para não contar duas vezes.
           </p>
         </div>
-        <Select value={conta} onValueChange={setContaId}>
-          <SelectTrigger className="w-64" aria-label="Conta"><SelectValue placeholder="Conta" /></SelectTrigger>
-          <SelectContent>{porPendencia.map((c) => <SelectItem key={c.id} value={c.id}>{c.nome} · {pendentes.data?.[c.id] ?? 0}</SelectItem>)}</SelectContent>
-        </Select>
+        <div className="flex flex-wrap items-end gap-2">
+          <Select value={conta} onValueChange={setContaId}>
+            <SelectTrigger className="w-64" aria-label="Conta"><SelectValue placeholder="Conta" /></SelectTrigger>
+            <SelectContent>{porPendencia.map((c) => <SelectItem key={c.id} value={c.id}>{c.nome} · {pendentes.data?.[c.id] ?? 0}</SelectItem>)}</SelectContent>
+          </Select>
+          <input ref={arquivoRef} type="file" accept=".ofx,.OFX" className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) importar.mutate(f); e.target.value = ""; }} />
+          <Button variant="outline" disabled={!conta || importar.isPending} onClick={() => arquivoRef.current?.click()}>
+            {importar.isPending ? "Importando…" : "Importar extrato ou fatura (.ofx)"}
+          </Button>
+        </div>
       </div>
 
       {linhas.isError ? (
@@ -176,7 +202,7 @@ export function ClassificarExtrato({ entidadeId }: { entidadeId: string }) {
                   const e = escolhas[l.extrato_item_id];
                   if (!e) return null;
                   const opcoes = folhas.filter((c) => c.natureza === l.natureza);
-                  const ehCategoria = e.valor !== "conc" && !e.valor.startsWith(FIXA);
+                  const ehCategoria = e.valor !== "conc" && e.valor !== IGNORAR && !e.valor.startsWith(FIXA);
                   const semRegra = ehCategoria && (e.valor === naoIdentificado || e.valor === outrasEntradas);
                   return (
                     <tr key={l.extrato_item_id} className={cn("border-b align-top", !e.marcada && "text-muted-foreground")}>
@@ -196,6 +222,7 @@ export function ClassificarExtrato({ entidadeId }: { entidadeId: string }) {
                             {l.sugestao_tipo && <SelectItem value="conc">Conciliar: {l.sugestao_texto}</SelectItem>}
                             {l.fixa_id && <SelectItem value={FIXA + l.fixa_id}>Conta fixa: {l.fixa_descricao}</SelectItem>}
                             {opcoes.map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>)}
+                            <SelectItem value={IGNORAR}>Ignorar (não é gasto, ex.: fatura)</SelectItem>
                           </SelectContent>
                         </Select>
                       </td>

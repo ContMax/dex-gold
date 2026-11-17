@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,18 +13,21 @@ import { menu, pode } from "@/client/acesso";
 import { useMinhasAbertas } from "@/client/demandas/useDemandas";
 import Notificacoes from "@/client/demandas/Notificacoes";
 
+const FORA_DA_PF = ["/conciliacao", "/compras", "/vendas"];
+
 export default function Layout() {
   const { session, papel, somenteLeitura } = useAuth();
   // Quem só lê (dono) começa pelo Dashboard, não pelo Painel de operação.
   const { data: minhasAbertas } = useMinhasAbertas();
   const { entidades, entidadeId, setEntidadeId } = useEntidade();
-  // Na pessoa física, "Pagar / Receber" é a tela de gastos (9059).
+  // Pessoa física (17/11/2026): sem Conciliação, Compras e Vendas — o extrato e a
+  // fatura do cartão entram por Pagar / Receber → A classificar; os gastos ficam no Painel.
   const ehPF = entidades.find((e) => e.id === entidadeId)?.tipo === "pf";
   const rotas = menu
-    .filter((r) => pode(papel, r.papeis))
-    .map((r) => (r.to === "/" && somenteLeitura ? { ...r, label: "Dashboard" }
-      : r.to === "/lancamentos" && ehPF ? { ...r, label: "Gastos" } : r));
+    .filter((r) => pode(papel, r.papeis) && !(ehPF && FORA_DA_PF.includes(r.to)))
+    .map((r) => (r.to === "/" && somenteLeitura ? { ...r, label: "Dashboard" } : r));
   const { pathname } = useLocation();
+  const foraDaPf = ehPF && FORA_DA_PF.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const navRef = useRef<HTMLElement>(null);
   // O cabeçalho veste a marca da empresa escolhida (src/client/marca.ts). Numa PF,
   // a da empresa de que ela é sócia majoritária (9028): Laura na L'Femme.
@@ -106,7 +109,7 @@ export default function Layout() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 print:max-w-none print:p-0">
-        <Outlet />
+        {foraDaPf ? <Navigate to="/" replace /> : <Outlet />}
       </main>
       <footer className="mx-auto flex max-w-7xl items-center justify-end gap-2 px-4 pb-6 opacity-70 print:hidden">
         <span className="font-apoio text-[11px] uppercase tracking-[0.2em] text-muted-foreground">powered by</span>
