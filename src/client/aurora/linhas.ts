@@ -17,9 +17,9 @@ import { cpf as fmtCpf, data as fmtData } from "@/lib/format";
 
 type Compra = Views<"vw_compra">;
 
-// Quem vende para a Aurora: só a Dex Gold. A L'FEMME não (06/11/2026). Pelo CNPJ,
+// Quem vende para a Aurora: Dex Gold e, desde 17/11/2026, a L'FEMME. Pelo CNPJ,
 // como a marca (marca.ts) — nome de entidade muda, CNPJ não.
-const CNPJS_AURORA = new Set(["44439352000113"]);
+const CNPJS_AURORA = new Set(["44439352000113", "54589103000168"]);
 export const vendeParaAurora = (documento: string | null | undefined) => CNPJS_AURORA.has((documento ?? "").replace(/\D/g, ""));
 
 export const CANCELADA = "OPERAÇÃO CANCELADA";
