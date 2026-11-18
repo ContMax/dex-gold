@@ -32,6 +32,9 @@ Dex Gold e L'FEMME vendem para a Aurora (`vendeParaAurora`, pelos CNPJs 44.439.3
   `fn_registrar_remessa` recusa com "NF … (nome) já está na remessa nº N" (`9072`).
   Remessa errada **não se refaz criando outra**: corrige-se a existente (com migration/SQL revisado).
 - Só compra **confirmada** entra. Cancelada nunca é enviada (trigger `9062` zera `enviado`).
+- Compra **vendida a outra empresa** ("Vendido para", `9077`: `comprador_nome` ou um cliente com
+  `compra_ouro` que não é a Aurora) não entra na remessa nem no Verificar enviadas. `enviado` sem
+  comprador vira AURORA pelo trigger `compra_comprador`.
 - Numeração por empresa, sequencial: as levas 1–9 vieram das pastas (`9073`); a primeira montada no
   portal é a nº 10 (`9071`).
 - **Situação** (`remessa.situacao`): `montada` (criada no portal — toda remessa nova), `enviada`

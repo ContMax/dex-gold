@@ -24,32 +24,38 @@ const SEM_CONTA = "__nenhuma__";
 const REPETICOES: { value: Repeticao; label: string; ajuda: string }[] = [
   { value: "unica", label: "Única", ajuda: "" },
   { value: "parcelado", label: "Parcelado", ajuda: "O valor é dividido entre as parcelas, com vencimentos mês a mês e a mesma competência." },
-  { value: "recorrente", label: "Recorrente", ajuda: "O mesmo valor todo mês — aluguel, salário, mensalidade. Vencimento e competência avançam juntos." },
+  { value: "recorrente", label: "Recorrente", ajuda: "O mesmo valor todo mês — aluguel, salário, mensalidade. Emissão, vencimento e competência avançam juntos." },
 ];
 
 const mais = (iso: string, meses: number) => format(addMonths(parseISO(iso), meses), "yyyy-MM-dd");
 const mesDe = (iso: string) => iso.slice(0, 7);
 
-type Parcela = { parcela: number; vencimento: string; competencia: string; valor: number };
+type Parcela = { parcela: number; emissao: string; vencimento: string; competencia: string; valor: number };
 
 /**
  * O que a tela vai gravar, enquanto se digita. É pré-visualização do formulário,
  * não saldo: o banco grava exatamente estas linhas, e o trigger da 9023 ainda
  * normaliza a competência para o dia 1.
  */
-function gerarParcelas(repeticao: Repeticao, n: number, valor: number, vencimento: string, competenciaMes: string): Parcela[] {
+function gerarParcelas(repeticao: Repeticao, n: number, valor: number, emissao: string, vencimento: string, competenciaMes: string): Parcela[] {
   const competencia = `${competenciaMes}-01`;
-  if (repeticao === "unica" || n < 2) return [{ parcela: 1, vencimento, competencia, valor }];
+  if (repeticao === "unica" || n < 2) return [{ parcela: 1, emissao, vencimento, competencia, valor }];
 
+  // Recorrente: cada mês é uma cobrança nova, então a emissão anda junto (18/11/2026).
+  // Antes ficava a do 1º mês em todas, e o filtro por emissão mostrava os 12 meses em dezembro.
   if (repeticao === "recorrente") {
-    return Array.from({ length: n }, (_, i) => ({ parcela: i + 1, vencimento: mais(vencimento, i), competencia: mais(competencia, i), valor }));
+    return Array.from({ length: n }, (_, i) => ({
+      parcela: i + 1, emissao: mais(emissao, i), vencimento: mais(vencimento, i), competencia: mais(competencia, i), valor,
+    }));
   }
 
-  // Parcelado: centavos que sobram da divisão vão para a última parcela.
+  // Parcelado: uma compra só, dividida — a emissão é a mesma em todas.
+  // Centavos que sobram da divisão vão para a última parcela.
   const centavos = Math.round(valor * 100);
   const base = Math.floor(centavos / n);
   return Array.from({ length: n }, (_, i) => ({
     parcela: i + 1,
+    emissao,
     vencimento: mais(vencimento, i),
     competencia,
     valor: (i === n - 1 ? centavos - base * (n - 1) : base) / 100,
@@ -156,8 +162,8 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
   const valorNum = Number(valor) || 0;
   const n = repeticao === "unica" ? 1 : Math.max(2, Math.min(60, Math.trunc(Number(vezes) || 0)));
   const parcelas = useMemo(
-    () => (vencimento && competenciaMes && valorNum > 0 ? gerarParcelas(editando ? "unica" : repeticao, n, valorNum, vencimento, competenciaMes) : []),
-    [editando, repeticao, n, valorNum, vencimento, competenciaMes],
+    () => (emissao && vencimento && competenciaMes && valorNum > 0 ? gerarParcelas(editando ? "unica" : repeticao, n, valorNum, emissao, vencimento, competenciaMes) : []),
+    [editando, repeticao, n, valorNum, emissao, vencimento, competenciaMes],
   );
   const parcelaZerada = parcelas.some((p) => p.valor <= 0);
   const valido = descricao.trim() !== "" && !!categoriaId && !!emissao && !!vencimento && !!competenciaMes && valorNum > 0 && !parcelaZerada;
@@ -190,6 +196,7 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
         ...comum,
         entidade_id: entidadeId,
         natureza,
+        emissao: p.emissao,
         vencimento: p.vencimento,
         competencia: p.competencia,
         valor: p.valor,
@@ -309,6 +316,7 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
                 {parcelas.map((p) => (
                   <div key={p.parcela} className="flex justify-between border-b px-3 py-1 last:border-b-0">
                     <span className="text-muted-foreground">{p.parcela}/{parcelas.length}</span>
+                    {repeticao === "recorrente" && <span className="text-muted-foreground">emis. {fmtData(p.emissao)}</span>}
                     <span>venc. {fmtData(p.vencimento)}</span>
                     <span className="text-muted-foreground">comp. {fmtData(p.competencia).slice(3)}</span>
                     <span className="font-medium">{brl(p.valor)}</span>

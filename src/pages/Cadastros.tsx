@@ -345,7 +345,10 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
               <TableCell className="font-mono text-xs">{x.documento ? fmtDocumento(x.documento) : "—"}</TableCell>
               <TableCell className="text-xs">{x.cidade ? x.cidade + (x.uf ? "/" + x.uf : "") : "—"}</TableCell>
               <TableCell className="text-xs text-muted-foreground">{x.celular ? fmtTelefone(x.celular) : (x.email ?? "—")}</TableCell>
-              <TableCell>{x.ativo ? "ativo" : "inativo"}</TableCell>
+              <TableCell>
+                {x.ativo ? "ativo" : "inativo"}
+                {x.compra_ouro && <div className="text-xs text-muted-foreground">compra nosso ouro</div>}
+              </TableCell>
               {!somenteLeitura && (
                 <TableCell className="text-right">
                   <Button variant="ghost" size="sm" className="h-7 px-2" onClick={(e) => { e.stopPropagation(); setExcluir(x); }}>Excluir</Button>
@@ -410,6 +413,14 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
 
             <div className="col-span-6"><Campo label="Observações"><Input value={f.observacao ?? ""} onChange={(e) => setEdit({ ...f, observacao: e.target.value || null })} /></Campo></div>
             <div className="col-span-6 flex items-center gap-2"><input type="checkbox" checked={f.ativo ?? true} onChange={(e) => setEdit({ ...f, ativo: e.target.checked })} /><Label>Ativo</Label></div>
+            {/* Empresa que compra o nosso ouro: aparece no "Vendido para" de Compras (9077). */}
+            {!ehPF && (
+              <div className="col-span-6 flex items-center gap-2">
+                <input id="compra-ouro" type="checkbox" checked={f.compra_ouro ?? false} onChange={(e) => setEdit({ ...f, compra_ouro: e.target.checked })} />
+                <Label htmlFor="compra-ouro">Compra nosso ouro</Label>
+                <span className="text-xs text-muted-foreground">aparece em "Vendido para" nas Compras</span>
+              </div>
+            )}
           </fieldset>
           {!somenteLeitura && <DialogFooter>
             <Button disabled={!f.nome || !!aviso || salvar.isPending} onClick={() => salvar.mutate({
@@ -422,6 +433,7 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
               complemento: f.complemento ?? null, bairro: f.bairro ?? null, cidade: f.cidade ?? null, uf: f.uf ?? null,
               email: f.email ?? null, email_nfe: f.email_nfe ?? null, celular: f.celular ?? null, fone: f.fone ?? null,
               ativo: f.ativo ?? true, observacao: f.observacao ?? null,
+              compra_ouro: ehPF ? false : (f.compra_ouro ?? false),
             })}>Salvar</Button>
           </DialogFooter>}
         </DialogContent>
