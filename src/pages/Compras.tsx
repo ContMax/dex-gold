@@ -27,6 +27,7 @@ import { ColarNaAurora } from "@/client/aurora/ColarNaAurora";
 import { linhasAurora, temDanfe, vendeParaAurora } from "@/client/aurora/linhas";
 import { VerificarEnviadas } from "@/client/aurora/VerificarEnviadas";
 import { CORES_ENVIADA, LINHA_ENVIADA, MarcaEnviada } from "@/client/aurora/enviadoVisual";
+import { CompradorDialog, vendidaAAurora } from "@/client/aurora/CompradorDialog";
 import { CabecalhoOrdenavel, comparar, type Ordem } from "@/client/ordenacao";
 import { AnexosCompraDialog, type CompraDoDialog } from "@/client/remessa/AnexosCompraDialog";
 import { HistoricoRemessas, OrganizarRemessa } from "@/client/remessa/RemessaAurora";
@@ -40,11 +41,11 @@ const composicaoBr = (v: string | null) => v?.replace(/(\d)\.(?!\d)/g, "$1").rep
 // Rascunho não entra na aba (05/11/2026): o foco são as confirmadas.
 const SITUACOES = { confirmada: "Confirmadas", cancelada: "Canceladas", todas: "Todas" } as const;
 type FiltroSituacao = keyof typeof SITUACOES;
-// "Enviado" = já informado à Aurora (06/11/2026).
-const ENVIADO = { todas: "Enviadas ou não", nao: "Não enviadas", sim: "Enviadas" } as const;
+// "Enviado" = já informado à Aurora (06/11/2026); desde a 9077, vendida a alguém (a Aurora ou outra empresa).
+const ENVIADO = { todas: "Enviadas ou não", nao: "Não enviadas", sim: "Enviadas", aurora: "Aurora", outra: "Outra empresa" } as const;
 type FiltroEnviado = keyof typeof ENVIADO;
 const SITUACOES_CAB: Record<string, string> = { confirmada: "Confirmadas", cancelada: "Canceladas", todas: "Todas" };
-const ENVIADO_CAB: Record<string, string> = { todas: "Todas", sim: "Sim", nao: "Não" };
+const ENVIADO_CAB: Record<string, string> = { todas: "Todas", sim: "Sim", aurora: "Aurora", outra: "Outra empresa", nao: "Não" };
 
 /** Filtro no cabeçalho da coluna: o nome da coluna e, fora do padrão, o valor escolhido em destaque. */
 function FiltroCabecalho({ rotulo, valor, padrao, opcoes, onChange }: {
@@ -99,15 +100,8 @@ export default function Compras() {
       return q.order("data", { ascending: false }).order("id").range(f, t);
     }),
   });
-  // "Enviado" é marcado à mão (9053); a policy compra_upd deixa só admin/operador.
-  const enviado = useMutation({
-    mutationFn: async (c: Compra) => {
-      const { error } = await supabase.from("compra").update({ enviado: !c.enviado }).eq("id", c.id!);
-      if (error) throw error;
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["compras"] }),
-    onError: (e: Error) => toast.error(e.message),
-  });
+  // "Enviado" é marcado à mão (9053) com "Vendido para" (9077); a policy compra_upd deixa só admin/operador.
+  const [compradorDe, setCompradorDe] = useState<Compra | null>(null);
 
   // O PDF vem pela bling-notas e baixa direto, sem aba nova. Enquanto isso o
   // ícone gira e nenhum outro botão de DANFE responde.
@@ -134,7 +128,10 @@ export default function Compras() {
   const termoDigitos = digitos(busca);
   const linhas = (compras.data ?? [])
     .filter((c) => situacao === "todas" || c.situacao === situacao)
-    .filter((c) => filtroEnviado === "todas" || !!c.enviado === (filtroEnviado === "sim"))
+    .filter((c) => filtroEnviado === "todas"
+      || (filtroEnviado === "aurora" ? vendidaAAurora(c)
+        : filtroEnviado === "outra" ? !!c.enviado && !vendidaAAurora(c)
+        : !!c.enviado === (filtroEnviado === "sim")))
     .filter((c) => !termo || normalizar(c.pessoa_nome).includes(termo) || (termoDigitos.length > 0 && digitos(c.cpf).includes(termoDigitos)));
   const chegada = (c: Compra) => `${c.data ?? ""} ${c.created_at ?? ""}`;
   const ordenadas = [...linhas].sort((a, b) =>
@@ -182,7 +179,8 @@ export default function Compras() {
   const pendenciaDe = new Map((pendencias.data ?? []).map((p) => [p.compra_id, p]));
   const [anexosDe, setAnexosDe] = useState<CompraDoDialog | null>(null);
   // A remessa é sempre escolhida linha a linha (14/11/2026): só as marcadas e confirmadas.
-  const paraRemessa = marcadas.filter((c) => c.situacao === "confirmada").map((c) => c.id!);
+  // Vendida a outra empresa (9077) não vai para a Aurora.
+  const paraRemessa = marcadas.filter((c) => c.situacao === "confirmada" && (!c.enviado || vendidaAAurora(c))).map((c) => c.id!);
   const colunas = aurora ? 12 : 11;
 
   const marcarEnviadas = useMutation({
@@ -471,8 +469,8 @@ export default function Compras() {
               <TableRow
                 key={c.id}
                 data-state={selecionadas.has(c.id!) ? "selected" : undefined}
-                className={c.enviado ? `cursor-pointer ${LINHA_ENVIADA}` : "cursor-pointer"}
-                style={c.enviado ? CORES_ENVIADA : undefined}
+                className={vendidaAAurora(c) ? `cursor-pointer ${LINHA_ENVIADA}` : "cursor-pointer"}
+                style={vendidaAAurora(c) ? CORES_ENVIADA : undefined}
                 onClick={(e) => {
                   // Botões da linha (teor, DANFE, enviado) fazem a coisa deles, não marcam.
                   if ((e.target as HTMLElement).closest("button, a, input")) return;
@@ -514,7 +512,7 @@ export default function Compras() {
                       onClick={() => setTeorDe(c)}
                       className={c.composicao
                         ? "text-left hover:underline"
-                        : c.enviado
+                        : vendidaAAurora(c)
                           ? "rounded border border-dashed border-amber-200/70 px-1.5 py-0.5 text-amber-200 hover:bg-white/10"
                           : "rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
                     >
@@ -560,25 +558,29 @@ export default function Compras() {
                   {c.situacao === "cancelada" ? (
                     <span className="text-muted-foreground">—</span>
                   ) : somenteLeitura ? (
-                    c.enviado ? (
+                    vendidaAAurora(c) ? (
                       <span className="inline-flex items-center gap-1.5 font-medium" title="Enviada à Aurora (Alpha Minerals)">
                         <MarcaEnviada />
                       </span>
+                    ) : c.enviado ? (
+                      <span className="font-medium" title={`Vendida para ${c.comprador}`}>{c.comprador}</span>
                     ) : (
                       <span className="text-muted-foreground">Não</span>
                     )
                   ) : (
                     <button
                       type="button"
-                      onClick={() => enviado.mutate(c)}
-                      disabled={enviado.isPending && enviado.variables?.id === c.id}
-                      aria-pressed={!!c.enviado}
-                      title={c.enviado ? "Enviada à Aurora (Alpha Minerals) — clique para desmarcar" : "Marcar como enviado"}
-                      className={c.enviado
+                      onClick={() => setCompradorDe(c)}
+                      aria-haspopup="dialog"
+                      title={vendidaAAurora(c) ? "Enviada à Aurora (Alpha Minerals) — clique para mudar"
+                        : c.enviado ? `Vendida para ${c.comprador} — clique para mudar` : "Marcar para quem foi vendida"}
+                      className={vendidaAAurora(c)
                         ? "inline-flex items-center whitespace-nowrap rounded border border-white/40 px-1.5 py-0.5 font-medium text-white hover:bg-white/10"
-                        : "rounded border px-2 py-0.5 text-muted-foreground hover:bg-muted"}
+                        : c.enviado
+                          ? "max-w-[12rem] truncate rounded border px-2 py-0.5 text-left font-medium hover:bg-muted"
+                          : "rounded border px-2 py-0.5 text-muted-foreground hover:bg-muted"}
                     >
-                      {c.enviado ? <MarcaEnviada /> : "Não"}
+                      {vendidaAAurora(c) ? <MarcaEnviada /> : c.enviado ? c.comprador : "Não"}
                     </button>
                   )}
                 </TableCell>
@@ -595,6 +597,7 @@ export default function Compras() {
         onCopiouTudo={() => colarDe && oferecerEnviado(colarDe)}
       />
       <TeorDialog compra={teorDe} onOpenChange={(aberto) => !aberto && setTeorDe(null)} />
+      <CompradorDialog compra={compradorDe} onOpenChange={(aberto) => !aberto && setCompradorDe(null)} />
       <AnexosCompraDialog compra={anexosDe} onOpenChange={(aberto) => !aberto && setAnexosDe(null)} />
     </div>
   );
@@ -619,10 +622,10 @@ function CelulaRemessa({ compra, pendencia, carregando, onAbrir }: {
       onClick={() => onAbrir(pendencia)}
       title={`${textoFaltando(faltando)} — clique para ver ou anexar os arquivos`}
       className={faltando.length === 0
-        ? compra.enviado
+        ? vendidaAAurora(compra)
           ? "inline-flex items-center gap-1 whitespace-nowrap rounded border border-white/40 px-1.5 py-0.5 text-white hover:bg-white/10"
           : "inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-emerald-700 hover:bg-muted dark:text-emerald-400"
-        : compra.enviado
+        : vendidaAAurora(compra)
           ? "inline-flex items-center gap-1 whitespace-nowrap rounded border border-dashed border-amber-200/70 px-1.5 py-0.5 text-amber-200 hover:bg-white/10"
           : "inline-flex items-center gap-1 whitespace-nowrap rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
     >

@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.17"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       alerta: {
@@ -671,6 +696,7 @@ export type Database = {
           cidade: string | null
           codigo: string
           complemento: string | null
+          compra_ouro: boolean
           contribuinte: string | null
           created_at: string
           data_nascimento: string | null
@@ -699,6 +725,7 @@ export type Database = {
           cidade?: string | null
           codigo: string
           complemento?: string | null
+          compra_ouro?: boolean
           contribuinte?: string | null
           created_at?: string
           data_nascimento?: string | null
@@ -727,6 +754,7 @@ export type Database = {
           cidade?: string | null
           codigo?: string
           complemento?: string | null
+          compra_ouro?: boolean
           contribuinte?: string | null
           created_at?: string
           data_nascimento?: string | null
@@ -796,6 +824,8 @@ export type Database = {
           cancelada_motivo: string | null
           cliente_id: string | null
           competencia: string | null
+          comprador_id: string | null
+          comprador_nome: string | null
           created_at: string
           criado_por: string | null
           data: string
@@ -819,6 +849,8 @@ export type Database = {
           cancelada_motivo?: string | null
           cliente_id?: string | null
           competencia?: string | null
+          comprador_id?: string | null
+          comprador_nome?: string | null
           created_at?: string
           criado_por?: string | null
           data: string
@@ -842,6 +874,8 @@ export type Database = {
           cancelada_motivo?: string | null
           cliente_id?: string | null
           competencia?: string | null
+          comprador_id?: string | null
+          comprador_nome?: string | null
           created_at?: string
           criado_por?: string | null
           data?: string
@@ -871,6 +905,13 @@ export type Database = {
           {
             foreignKeyName: "compra_cliente_id_fkey"
             columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_comprador_id_fkey"
+            columns: ["comprador_id"]
             isOneToOne: false
             referencedRelation: "cliente"
             referencedColumns: ["id"]
@@ -3646,6 +3687,10 @@ export type Database = {
           cliente_id: string | null
           competencia: string | null
           composicao: string | null
+          comprador: string | null
+          comprador_documento: string | null
+          comprador_id: string | null
+          comprador_nome: string | null
           cpf: string | null
           created_at: string | null
           custo_grama_bruta: number | null
@@ -3688,6 +3733,13 @@ export type Database = {
           {
             foreignKeyName: "compra_cliente_id_fkey"
             columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_comprador_id_fkey"
+            columns: ["comprador_id"]
             isOneToOne: false
             referencedRelation: "cliente"
             referencedColumns: ["id"]
@@ -4958,6 +5010,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       forma_pagamento: [

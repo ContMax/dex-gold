@@ -118,7 +118,14 @@ VAREJO"). Em Compras (lista por data) há checkbox por linha e uma barra que age
 **selecionadas ou, sem seleção, a lista inteira**: Relatório PDF (`src/client/relatorioCompras.ts`)
 e DANFEs (.zip) — na Dex, **Baixar ZIP para Remessa** (ver abaixo). **Copiar para a Aurora e Planilha .xlsx exigem seleção** (o que vai para a
 Aurora é escolhido linha a linha). `compra.enviado` = já informado à Aurora (filtro "Enviado"
-ao lado da situação). **Verificar enviadas** (`src/client/aurora/VerificarEnviadas.tsx`): a
+ao lado da situação). **Vendido para** (18/11/2026, `9077`, `src/client/aurora/CompradorDialog.tsx`):
+clicar no "Não"/"Sim" abre a escolha do comprador — um cliente com **"Compra nosso ouro"**
+(`cliente.compra_ouro`, Cadastros → Clientes; hoje só a AURORA) ou um nome livre
+(`compra.comprador_nome`, fica só na compra; empresa se cadastra em Clientes). Trigger
+`compra_comprador`: enviado sem comprador = AURORA (remessa, "Marcar enviadas" e Verificar
+enviadas só gravam `enviado`); não enviado = sem comprador. Cor e logo da Alpha só para a Aurora
+(`vendidaAAurora`, pelo `vw_compra.comprador_documento`); vendida a outra empresa mostra o nome,
+fica fora do Verificar enviadas e da remessa. **Verificar enviadas** (`src/client/aurora/VerificarEnviadas.tsx`): a
 planilha da Aurora é uma só e cumulativa, então ele lê a planilha **baixada** (CSV ou .xlsx;
 o portal não acessa o SharePoint), pega as NFs da coluna NOTA FISCAL (COMPRA) e compara com
 **todas** as compras da empresa: NF na planilha = Sim, fora = Não. **Compra cancelada nunca é
