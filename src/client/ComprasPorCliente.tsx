@@ -6,6 +6,7 @@ import { brl, data as fmtData, documento, num } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTeoresCompra } from "@/client/TeorCompra";
 import { CORES_ENVIADA, LINHA_ENVIADA, LOGO_ALPHA, MarcaEnviada } from "@/client/aurora/enviadoVisual";
+import { vendidaAAurora } from "@/client/aurora/CompradorDialog";
 import { CabecalhoOrdenavel, comparar, type Ordem } from "@/client/ordenacao";
 
 // Compras agrupadas por cliente no período do filtro (05/11/2026): as datas
@@ -26,7 +27,8 @@ type Grupo = {
   valor: number;
   gramas: Map<number, number>;
   semTeor: boolean;
-  enviadas: number;
+  enviadas: number; // à Aurora
+  outras: number; // vendidas a outra empresa (9077)
 };
 
 type ColunaOrdem = "cliente" | "peso" | "valor";
@@ -73,12 +75,14 @@ export function ComprasPorCliente({ compras, aurora, entidadeId, de, ate, vazio 
   for (const c of compras) {
     // O CPF/CNPJ é o que diz "mesmo cliente": vem em toda compra, e cliente_id/pessoa_id variam conforme a origem.
     const chave = c.cpf?.replace(/\D/g, "") || c.pessoa_id || c.cliente_id || c.pessoa_nome || c.id!;
-    const g: Grupo = grupos.get(chave) ?? { chave, nome: c.pessoa_nome, cpf: c.cpf, compras: 0, datas: [], peso: 0, valor: 0, gramas: new Map(), semTeor: false, enviadas: 0 };
+    const g: Grupo = grupos.get(chave) ?? { chave, nome: c.pessoa_nome, cpf: c.cpf, compras: 0, datas: [], peso: 0, valor: 0, gramas: new Map(), semTeor: false, enviadas: 0, outras: 0 };
     g.compras += 1;
     if (c.data) g.datas.push(c.data);
     g.peso += c.peso_ouro_g ?? 0; // só o ouro; prata/outros estão nas gramas por teor
     g.valor += c.valor_pago ?? 0;
-    if (c.enviado) g.enviadas += 1;
+    // Aurora e outra empresa (9077) contam separado: só a Aurora pinta a linha.
+    if (vendidaAAurora(c)) g.enviadas += 1;
+    else if (c.enviado) g.outras += 1;
     const doItem = itensPorCompra.get(c.id!);
     if (doItem?.length) {
       for (const i of doItem) g.gramas.set(i.teor_id, (g.gramas.get(i.teor_id) ?? 0) + Number(i.gramas_brutas));
@@ -155,8 +159,13 @@ export function ComprasPorCliente({ compras, aurora, entidadeId, de, ate, vazio 
                     {g.enviadas}/{g.compras}
                     <span className="sr-only"> enviadas à Aurora</span>
                   </span>
-                ) : (
+                ) : g.outras === 0 ? (
                   <span className="text-muted-foreground">Não</span>
+                ) : null}
+                {g.outras > 0 && (
+                  <div className="mt-0.5 whitespace-nowrap text-[11px]">
+                    {g.outras === 1 ? "1 vendida a outra empresa" : `${g.outras} vendidas a outra empresa`}
+                  </div>
                 )}
               </TableCell>
             )}

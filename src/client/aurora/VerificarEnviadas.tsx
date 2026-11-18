@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { FileSearch, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
+import { CNPJ_AURORA } from "@/client/aurora/CompradorDialog";
 import { queryClient } from "@/lib/queryClient";
 import { fetchAll } from "@/lib/fetchAll";
 import { data as fmtData } from "@/lib/format";
@@ -48,11 +49,14 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
     try {
       const planilha = await nfsDaPlanilha(arquivo);
       if (!planilha.nfs.size) throw new Error("Não achei nenhuma NF na coluna NOTA FISCAL (COMPRA) desse arquivo.");
-      const compras = await fetchAll<Compra>((f, t) =>
-        supabase.from("vw_compra").select("id, nf_entrada, enviado, pessoa_nome, data, situacao, pessoa_id, valor_pago")
+      const todas = await fetchAll<Compra & Pick<Views<"vw_compra">, "comprador_documento">>((f, t) =>
+        supabase.from("vw_compra").select("id, nf_entrada, enviado, pessoa_nome, data, situacao, pessoa_id, valor_pago, comprador_documento")
           .eq("entidade_id", entidadeId).not("nf_entrada", "is", null)
           .order("data").order("id").range(f, t),
       );
+      // Vendida a outra empresa (9077) não está na planilha da Aurora por definição: fica de fora,
+      // senão voltaria para "Não".
+      const compras = todas.filter((c) => !c.enviado || c.comprador_documento === CNPJ_AURORA);
       setResultado({ ...compararEnviadas(compras, planilha.nfs), arquivo: arquivo.name, achouCabecalho: planilha.achouCabecalho, nfs: planilha.nfs.size });
     } catch (e) {
       toast.error((e as Error).message);
