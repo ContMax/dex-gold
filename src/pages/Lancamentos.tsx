@@ -52,6 +52,16 @@ const normalizar = (v: string | null | undefined) => (v ?? "").normalize("NFD").
 // Pessoa física (17/11/2026): a mesma tela de títulos da empresa, mais "A
 // classificar" (importar extrato e fatura do cartão, e lançar cada linha) e
 // "Contas fixas". Os gastos por categoria ficam no Painel. A empresa não muda.
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+/** "parcela 2/12 · até abr/2027": o vencimento da última parcela que não foi cancelada. */
+function textoParcela(l: { parcela: number | null; parcela_total: number | null; vencimento: string | null }, ultimo?: string) {
+  const base = `parcela ${l.parcela}/${l.parcela_total}`;
+  if (!ultimo) return base;
+  const [ano, mes] = ultimo.split("-");
+  if (ultimo === l.vencimento) return `${base} · última`;
+  return `${base} · até ${MESES[Number(mes) - 1]}/${ano}`;
+}
+
 export default function Lancamentos() {
   const { entidades, entidadeId } = useEntidade();
   const ehPF = entidades.find((e) => e.id === entidadeId)?.tipo === "pf";
@@ -143,6 +153,30 @@ function LancamentosEmpresa({ ehPF }: { ehPF: boolean }) {
       const { data, error } = await supabase.rpc("fn_autores_lancamentos", { p_ids: manuais });
       if (error) throw error;
       return Object.fromEntries(data.map((a) => [a.lancamento_id, a]));
+    },
+  });
+
+  // Parcelado/recorrente: até quando vai (18/11/2026). As parcelas de um mesmo
+  // lançamento nasceram no mesmo insert — mesma descrição e mesmo created_at
+  // (que a vw_lancamento não traz: vem da tabela). Conta só as não canceladas.
+  const repetidos = pag.visiveis.filter((l) => (l.parcela_total ?? 1) > 1 && !l.automatico).map((l) => l.id!);
+  const ateQuando = useQuery({
+    queryKey: ["lancamentos", "ate-quando", entidadeId, repetidos],
+    enabled: repetidos.length > 0,
+    queryFn: async () => {
+      const { data: proprios, error: e1 } = await supabase.from("lancamento").select("id, descricao, created_at").in("id", repetidos);
+      if (e1) throw e1;
+      const criadosEm = [...new Set(proprios.map((r) => r.created_at))];
+      const { data: irmaos, error: e2 } = await supabase.from("lancamento")
+        .select("descricao, created_at, vencimento")
+        .eq("entidade_id", entidadeId).eq("cancelado", false).in("created_at", criadosEm);
+      if (e2) throw e2;
+      const ultimo = new Map<string, string>();
+      for (const r of irmaos) {
+        const k = `${r.descricao}|${r.created_at}`;
+        if (!ultimo.has(k) || r.vencimento > ultimo.get(k)!) ultimo.set(k, r.vencimento);
+      }
+      return new Map(proprios.map((r) => [r.id, ultimo.get(`${r.descricao}|${r.created_at}`)]));
     },
   });
 
@@ -246,7 +280,7 @@ function LancamentosEmpresa({ ehPF }: { ehPF: boolean }) {
                         ? "gerado pelo sistema"
                         : [
                           autor ? `lançado por ${autor.autor ?? "—"} em ${fmtData(autor.lancado_em?.slice(0, 10))}` : "lançado à mão",
-                          (l.parcela_total ?? 1) > 1 ? `parcela ${l.parcela}/${l.parcela_total}` : null,
+                          (l.parcela_total ?? 1) > 1 ? textoParcela(l, ateQuando.data?.get(l.id!)) : null,
                           l.documento,
                         ].filter(Boolean).join(" · ")}
                     </div>
