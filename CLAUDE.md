@@ -116,8 +116,9 @@ nota tem um valor só, então a mista com ouro conta inteira no ouro; por quilat
 AURORA MINERALS, informa a origem numa planilha deles no SharePoint ("OPERAÇÕES - REC JOIAS
 VAREJO"). Em Compras (lista por data) há checkbox por linha e uma barra que age sobre as
 **selecionadas ou, sem seleção, a lista inteira**: Relatório PDF (`src/client/relatorioCompras.ts`)
-e DANFEs (.zip) — na Dex, **Baixar ZIP para Remessa** (ver abaixo). **Copiar para a Aurora e Planilha .xlsx exigem seleção** (o que vai para a
-Aurora é escolhido linha a linha). `compra.enviado` = já informado à Aurora (filtro "Enviado"
+e DANFEs (.zip) — na Dex, **Baixar ZIP para Remessa** (ver abaixo). **Planilha .xlsx exige seleção** (o que vai para a Aurora é escolhido linha a linha);
+**Copiar para a Aurora** fica na remessa à Aurora: após confirmar e no histórico, ao lado do ZIP e do
+relatório (19/11/2026). A barra mostra, uma por linha: valor pago, ouro bruto, ouro puro e prata/outros. `compra.enviado` = já informado à Aurora (filtro "Enviado"
 ao lado da situação). **Vendido para** (18/11/2026, `9077`, `src/client/aurora/CompradorDialog.tsx`):
 clicar no "Não"/"Sim" abre a escolha do comprador — um cliente com **"Compra nosso ouro"**
 (`cliente.compra_ouro`, Cadastros → Clientes; hoje só a AURORA) ou um nome livre

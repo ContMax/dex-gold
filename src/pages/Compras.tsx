@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, ClipboardCopy, FileArchive, FileDown, FileSpreadsheet, Loader2, Search } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileArchive, FileDown, FileSpreadsheet, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
@@ -23,7 +23,6 @@ import { ResumoTeores, TeorDialog, useTeoresPeriodo, useValoresPeriodo } from "@
 import { ComprasPorCliente } from "@/client/ComprasPorCliente";
 import { marcaDaEmpresa } from "@/client/marca";
 import { empresaDaMarca, rotuloEntidadeCompleto } from "@/lib/entidade";
-import { ColarNaAurora } from "@/client/aurora/ColarNaAurora";
 import { linhasAurora, temDanfe, vendeParaAurora } from "@/client/aurora/linhas";
 import { VerificarEnviadas } from "@/client/aurora/VerificarEnviadas";
 import { CORES_ENVIADA, LINHA_ENVIADA, MarcaEnviada } from "@/client/aurora/enviadoVisual";
@@ -156,6 +155,8 @@ export default function Compras() {
   const alvoValor = alvoValidas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const alvoPeso = alvoValidas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), 0);
   const alvoFora = alvoValidas.reduce((s, c) => s + (c.peso_outros_g ?? 0), 0);
+  // Ouro puro declarado (só ouro), a mesma conta do resumo por quilate e da remessa.
+  const alvoPuro = alvoValidas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), 0);
   const todasMarcadas = linhas.length > 0 && marcadas.length === linhas.length;
   const cabecalhoRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -206,7 +207,6 @@ export default function Compras() {
     });
   };
 
-  const [colarDe, setColarDe] = useState<Compra[] | null>(null);
   const [acao, setAcao] = useState<"pdf" | "xlsx" | "zip" | null>(null);
   const [progressoZip, setProgressoZip] = useState<[number, number] | null>(null);
   const descricaoAlvo = `${de && ate ? `Período: ${fmtData(de)} a ${fmtData(ate)}` : "Todo o período"} · ${
@@ -344,32 +344,37 @@ export default function Compras() {
         </Tabs>
       </div>
       {compras.isSuccess && linhas.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
+        <div className="flex flex-wrap items-start gap-2 rounded-md border bg-muted/40 px-3 py-2">
+          {/* Uma informação por linha (19/11/2026), com o ouro puro. */}
           <div className="mr-auto text-sm tabular-nums" aria-live="polite">
-            <b>{marcadas.length ? `Selecionadas (${marcadas.length})` : `Todas da lista (${linhas.length})`}</b>
-            <span className="text-muted-foreground"> · {brl(alvoValor)}{alvoPeso > 0 && <> · {num(alvoPeso, 1)} g de ouro</>}{alvoFora > 0 && <> · {num(alvoFora, 1)} g de prata/outros</>}</span>
-            {marcadas.length > 0 && (
-              <button type="button" className="ml-2 text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={() => setSelecionadas(new Set())}>
-                limpar seleção
-              </button>
-            )}
+            <p>
+              <b>{marcadas.length ? `Selecionadas (${marcadas.length})` : `Todas da lista (${linhas.length})`}</b>
+              {marcadas.length > 0 && (
+                <button type="button" className="ml-2 text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={() => setSelecionadas(new Set())}>
+                  limpar seleção
+                </button>
+              )}
+            </p>
+            <dl className="mt-1 grid grid-cols-[auto_auto] justify-start gap-x-3 gap-y-0.5">
+              <dt className="text-muted-foreground">Valor pago</dt>
+              <dd className="text-right">{brl(alvoValor)}</dd>
+              <dt className="text-muted-foreground">Ouro bruto</dt>
+              <dd className="text-right">{num(alvoPeso, 1)} g</dd>
+              <dt className="text-muted-foreground">Ouro puro</dt>
+              <dd className="text-right">{num(alvoPuro, 2)} g</dd>
+              {alvoFora > 0 && <>
+                <dt className="text-muted-foreground">Prata/outros</dt>
+                <dd className="text-right">{num(alvoFora, 1)} g</dd>
+              </>}
+            </dl>
           </div>
           <Button size="sm" variant="outline" onClick={handleRelatorioCompras} disabled={acao !== null}>
             {acao === "pdf" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Relatório PDF
           </Button>
           {/* O que vai para a Aurora é sempre escolhido linha a linha. */}
+          {/* "Copiar para a Aurora" fica na remessa (após confirmar e no histórico, 19/11/2026). */}
           {aurora && <>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setColarDe(marcadas)}
-            disabled={acao !== null || marcadas.length === 0}
-            title={marcadas.length === 0 ? "Selecione as compras que vão para a Aurora" : undefined}
-          >
-            <ClipboardCopy className="mr-2 h-4 w-4" />
-            Copiar para a Aurora
-          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -590,12 +595,6 @@ export default function Compras() {
         </Table>
         )}
       </div>
-      <ColarNaAurora
-        linhas={linhasAurora(colarDe ?? [])}
-        aberto={colarDe !== null}
-        onOpenChange={(aberto) => !aberto && setColarDe(null)}
-        onCopiouTudo={() => colarDe && oferecerEnviado(colarDe)}
-      />
       <TeorDialog compra={teorDe} onOpenChange={(aberto) => !aberto && setTeorDe(null)} />
       <CompradorDialog compra={compradorDe} onOpenChange={(aberto) => !aberto && setCompradorDe(null)} />
       <AnexosCompraDialog compra={anexosDe} onOpenChange={(aberto) => !aberto && setAnexosDe(null)} />
