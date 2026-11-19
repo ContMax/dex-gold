@@ -23,18 +23,27 @@ Dex Gold e L'FEMME vendem para a Aurora (`vendeParaAurora`, pelos CNPJs 44.439.3
 
 ## Regras
 
-- **Só ouro vai à Aurora.** O "bruto" da remessa é o ouro bruto (`vw_compra.peso_ouro_g`, `9074`),
+- **Para quem e o que vai (19/11/2026, `9078`).** "Organizar remessa" começa no passo **Para quem**:
+  um cliente com **"Compra nosso ouro"** (Cadastros → Clientes, PJ e ativo; Aurora vem marcada) e
+  **O que vai**: Ouro (padrão) · Prata e outros metais · Tudo. Gravado em `remessa.comprador_id` e
+  `remessa.metal`; as remessas anteriores são todas Aurora/ouro. **Numeração por comprador**
+  (`unique (entidade, comprador, numero)`): a Aurora segue a sequência, empresa nova começa no nº 1.
+  Confirmar marca a compra como vendida àquele comprador. ZIP `remessa-<comprador>-N-<data>`,
+  PDF "Remessa à Aurora nº N" / "Remessa para <empresa> nº N".
+- **Ouro.** O "bruto" da remessa de ouro é o ouro bruto (`vw_compra.peso_ouro_g`, `9074`),
   não o peso da nota: numa nota mista (NF 63990386: 2,0 g 18k + 41,1 g prata) vão 2,0 g. Prata e
   outros metais aparecem como "fora" e compra sem nenhum ouro é recusada. Sem teor informado, o peso
-  da nota inteiro conta como ouro (não há como separar).
+  da nota inteiro conta como ouro (não há como separar; `fn_compra_tem_parte`).
 
-- **Uma compra só pode estar em uma remessa.** Índice único `remessa_compra(compra_id)` e
-  `fn_registrar_remessa` recusa com "NF … (nome) já está na remessa nº N" (`9072`).
+- **Cada parte da compra vai em uma remessa só.** `remessa_compra.parte` (`ouro` | `outros`) com índice
+  único `(compra_id, parte)` (`9078`, no lugar do `remessa_compra(compra_id)` da `9072`). A mista pode
+  mandar o ouro à Aurora e a prata a outra empresa; "Tudo" grava as partes que ainda faltam e recusa a
+  compra que não tem mais nenhuma ("NF … já está na remessa nº N de <comprador> (ouro)").
   Remessa errada **não se refaz criando outra**: corrige-se a existente (com migration/SQL revisado).
 - Só compra **confirmada** entra. Cancelada nunca é enviada (trigger `9062` zera `enviado`).
 - Compra **vendida a outra empresa** ("Vendido para", `9077`: `comprador_nome` ou um cliente com
-  `compra_ouro` que não é a Aurora) não entra na remessa nem no Verificar enviadas. `enviado` sem
-  comprador vira AURORA pelo trigger `compra_comprador`.
+  `compra_ouro`) sem remessa só entra numa remessa para esse mesmo comprador; fica fora do Verificar
+  enviadas. `enviado` sem comprador vira AURORA pelo trigger `compra_comprador`.
 - Numeração por empresa, sequencial: as levas 1–9 vieram das pastas (`9073`); a primeira montada no
   portal é a nº 10 (`9071`).
 - **Situação** (`remessa.situacao`): `montada` (criada no portal — toda remessa nova), `enviada`
