@@ -14,7 +14,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle, ArrowLeft, Ban, CheckCircle2, ChevronDown, ChevronRight, Download, FileDown, History, Loader2, PackageCheck, PackagePlus,
+  AlertTriangle, ArrowLeft, Ban, CheckCircle2, ChevronDown, ClipboardCopy, ChevronRight, Download, FileDown, History, Loader2, PackageCheck, PackagePlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +26,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CNPJ_AURORA, rotuloComprador, useCompradores } from "@/client/aurora/CompradorDialog";
+import { ColarNaAurora } from "@/client/aurora/ColarNaAurora";
+import { linhasAurora } from "@/client/aurora/linhas";
 import { nomeDeArquivo } from "@/client/pdf";
 import { buscarPendencias, invalidarRemessa, type Pendencia } from "./useRemessa";
 import { baixarRemessaZip } from "./remessaZip";
@@ -297,8 +299,8 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
             </div>
           ) : passo === "quem" ? (
             <div className="space-y-4 text-sm">
-              <fieldset className="space-y-1.5">
-                <legend className="mb-1.5 font-medium">Para qual empresa vai a remessa?</legend>
+              <div className="space-y-1.5">
+                <Label htmlFor="remessa-comprador">Para qual empresa vai a remessa?</Label>
                 {compradores.isLoading ? (
                   <p className="text-muted-foreground">Carregando…</p>
                 ) : compradores.isError ? (
@@ -306,17 +308,17 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
                 ) : !compradores.data?.length ? (
                   <p className="text-muted-foreground">Nenhuma empresa marcada "Compra nosso ouro" em Cadastros → Clientes.</p>
                 ) : (
-                  compradores.data.map((c) => (
-                    <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-muted">
-                      <input type="radio" name="remessa-comprador" value={c.id} checked={compradorId === c.id} onChange={() => setCompradorId(c.id)} className="accent-foreground" />
-                      <span>{rotuloComprador(c)}</span>
-                    </label>
-                  ))
+                  <Select value={compradorId} onValueChange={setCompradorId}>
+                    <SelectTrigger id="remessa-comprador"><SelectValue placeholder="Escolha a empresa" /></SelectTrigger>
+                    <SelectContent>
+                      {compradores.data.map((c) => <SelectItem key={c.id} value={c.id}>{rotuloComprador(c)}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 )}
                 <p className="text-xs text-muted-foreground">
                   Empresa nova: cadastre em Cadastros → Clientes e marque "Compra nosso ouro".
                 </p>
-              </fieldset>
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="remessa-metal">O que vai na remessa?</Label>
                 <Select value={metal} onValueChange={(v) => setMetal(v as Metal)}>
@@ -554,6 +556,8 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
 function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remessa: Remessa; empresa: string; logoEmpresa: string; nova?: boolean }) {
   const [progresso, setProgresso] = useState<[number, number] | null>(null);
   const [gerandoPdf, setGerandoPdf] = useState(false);
+  const [colando, setColando] = useState(false);
+  const aurora = remessa.comprador_documento === CNPJ_AURORA;
   const detalhe = useQuery({
     queryKey: ["remessas", "detalhe", remessa.id],
     queryFn: async () => {
@@ -663,7 +667,17 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remes
               {gerandoPdf ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
               Baixar relatório da remessa
             </Button>
+            {/* Planilha da Aurora: só na remessa à Aurora (19/11/2026). */}
+            {aurora && (
+              <Button size="sm" variant="outline" onClick={() => setColando(true)} disabled={!detalhe.data?.length}>
+                <ClipboardCopy className="mr-2 h-4 w-4" />
+                Copiar para a planilha Aurora
+              </Button>
+            )}
           </div>
+          {aurora && (
+            <ColarNaAurora linhas={linhasAurora(detalhe.data ?? [])} aberto={colando} onOpenChange={setColando} />
+          )}
         </>
       )}
     </div>

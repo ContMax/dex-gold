@@ -16,7 +16,8 @@ description: Processo de remessa (leva) da Dex Gold / VO Joias à Aurora (Alpha 
 3. Para **vender o ouro à Aurora (Alpha Minerals)**, a Dex junta um lote de compras numa **remessa**
    (no dia a dia, "leva"): um ZIP com **uma pasta por compra**. O ZIP é a remessa completa.
 4. A Dex também informa cada compra na **planilha da Aurora** (SharePoint, "OPERAÇÕES - REC JOIAS
-   VAREJO") — Copiar para a Aurora / Planilha .xlsx / Verificar enviadas em Compras.
+   VAREJO") — **Copiar para a planilha Aurora** na remessa à Aurora (após confirmar e no histórico,
+   19/11/2026); Planilha .xlsx / Verificar enviadas na barra de Compras.
 5. Depois vem a **venda à Aurora** (NF de saída, recebimento em 1.3 Venda Aurora).
 
 Dex Gold e L'FEMME vendem para a Aurora (`vendeParaAurora`, pelos CNPJs 44.439.352 e 54.589.103; L'FEMME desde 17/11/2026). Numeração por empresa: a L'FEMME começa na 1 (`9076`), a Dex segue da 11.
