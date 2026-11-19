@@ -23,6 +23,7 @@ import { brl, data as fmtData, hoje, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CNPJ_AURORA, rotuloComprador, useCompradores } from "@/client/aurora/CompradorDialog";
@@ -55,7 +56,8 @@ type Remessa = {
   situacao: string;
   enviada_em: string | null;
   observacao: string | null;
-  comprador_id: string;
+  /** Nulo quando o comprador foi digitado ("Outra empresa", 9079). */
+  comprador_id: string | null;
   comprador: string;
   comprador_documento: string | null;
   metal: Metal;
@@ -126,6 +128,27 @@ const origemRemessa = (r: Remessa) =>
 
 type Passo = "quem" | "validar" | "confirmar" | "pronta";
 
+const OUTRA = "__outra__";
+/** Como o banco grava o nome digitado: sem espaço sobrando (fn_registrar_remessa, 9079). */
+const normalizarNome = (n: string) => n.trim().replace(/\s+/g, " ");
+
+/** Nomes já digitados (nas compras e nas remessas), como sugestão para "Outra empresa". */
+function useNomesDigitados(ativo: boolean) {
+  return useQuery({
+    queryKey: ["compradores_digitados", "remessa"],
+    enabled: ativo,
+    queryFn: async () => {
+      const [compras, remessas] = await Promise.all([
+        supabase.from("compra").select("comprador_nome").not("comprador_nome", "is", null).limit(500),
+        supabase.from("remessa").select("comprador_nome").not("comprador_nome", "is", null).limit(500),
+      ]);
+      if (compras.error) throw compras.error;
+      if (remessas.error) throw remessas.error;
+      return [...new Set([...compras.data, ...remessas.data].map((d) => d.comprador_nome!))].sort();
+    },
+  });
+}
+
 /** A compra tem a parte? Sem itens, o peso conta como ouro (como no banco, fn_compra_tem_parte). */
 const temParte = (g: Gramas | undefined, parte: Parte) =>
   parte === "outros" ? (g?.fora ?? 0) > 0 : (g?.bruto ?? 0) > 0 || (g?.fora ?? 0) === 0;
@@ -173,14 +196,24 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
   const [compradorId, setCompradorId] = useState("");
   const [metal, setMetal] = useState<Metal>("ouro");
 
+  // "Outra empresa" (9079): nome digitado, que fica só na remessa e na compra.
+  const [outraNome, setOutraNome] = useState("");
+  const outra = compradorId === OUTRA;
+  const nomeOutra = normalizarNome(outraNome);
+
   const compradores = useCompradores();
+  const sugestoes = useNomesDigitados(aberto);
   const comprador = compradores.data?.find((c) => c.id === compradorId);
   // A Aurora vem escolhida; sem ela, a primeira da lista.
   useEffect(() => {
-    if (compradorId || !compradores.data?.length) return;
-    setCompradorId((compradores.data.find((c) => c.documento === CNPJ_AURORA) ?? compradores.data[0]).id);
+    if (compradorId || !compradores.data) return;
+    setCompradorId((compradores.data.find((c) => c.documento === CNPJ_AURORA) ?? compradores.data[0])?.id ?? OUTRA);
   }, [compradores.data, compradorId]);
-  const paraQuem = comprador ? nomeComprador({ comprador: comprador.nome, comprador_documento: comprador.documento }) : "";
+  const paraQuem = outra ? nomeOutra : comprador ? nomeComprador({ comprador: comprador.nome, comprador_documento: comprador.documento }) : "";
+  const compradorOk = outra ? nomeOutra !== "" : !!comprador;
+  /** A compra já foi vendida (sem remessa) a quem está escolhido? */
+  const mesmoComprador = (p: Pendencia) =>
+    outra ? p.comprador_id == null && normalizarNome(p.comprador_nome ?? "").toLowerCase() === nomeOutra.toLowerCase() : p.comprador_id === compradorId;
 
   const validacao = useQuery({
     queryKey: ["remessa_pendencias", entidadeId, "ids", compras],
@@ -207,7 +240,7 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
     if (tem.length === 0) semParte.push(p);
     else if (soltas.length === 0) jaEmRemessa.push(p);
     // Vendida a outra empresa sem remessa ("Vendido para", 9077).
-    else if (p.enviado && p.comprador_id !== compradorId && p.ultima_remessa == null) vendidaOutra.push(p);
+    else if (p.enviado && !mesmoComprador(p) && p.ultima_remessa == null) vendidaOutra.push(p);
     else livres.push({ p, partes: soltas });
   }
   const gramasLivre = ({ p, partes: pts }: { p: Pendencia; partes: Parte[] }): Gramas => {
@@ -242,25 +275,28 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
   };
 
   const handleConfirmar = async () => {
-    if (!comprador) return;
+    if (!compradorOk) return;
     setConfirmando(true);
     try {
       const ids = livres.map(({ p }) => p.compra_id);
-      const { data: numero, error } = await supabase.rpc("fn_registrar_remessa", {
-        p_entidade: entidadeId, p_compras: ids, p_comprador: comprador.id, p_metal: metal,
-      });
+      const { data: numero, error } = await supabase.rpc("fn_registrar_remessa", outra
+        ? { p_entidade: entidadeId, p_compras: ids, p_metal: metal, p_comprador_nome: nomeOutra }
+        : { p_entidade: entidadeId, p_compras: ids, p_metal: metal, p_comprador: comprador!.id });
       if (error) throw error;
+      // A recém-criada: a mais nova da empresa com esse número.
       const { data: r, error: erroR } = await supabase
         .from("remessa")
-        .select("id, numero, criada_em, situacao, enviada_em, observacao, comprador_id, metal")
+        .select("id, numero, criada_em, situacao, enviada_em, observacao, comprador_id, comprador_nome, metal")
         .eq("entidade_id", entidadeId)
-        .eq("comprador_id", comprador.id)
         .eq("numero", numero)
+        .order("criada_em", { ascending: false })
+        .limit(1)
         .single();
       if (erroR) throw erroR;
       setCriada({
         ...r, metal: r.metal as Metal, criada_por: null, compras: ids, incompletas: incompletas.length,
-        comprador: comprador.nome, comprador_documento: comprador.documento,
+        comprador: outra ? (r.comprador_nome ?? nomeOutra) : comprador!.nome,
+        comprador_documento: outra ? null : comprador!.documento,
       });
       setPasso("pronta");
       toast.success(`Remessa nº ${numero} para ${paraQuem} montada com ${plural(ids.length, "compra", "compras")}.`);
@@ -305,18 +341,34 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
                   <p className="text-muted-foreground">Carregando…</p>
                 ) : compradores.isError ? (
                   <p className="text-destructive">{(compradores.error as Error).message}</p>
-                ) : !compradores.data?.length ? (
-                  <p className="text-muted-foreground">Nenhuma empresa marcada "Compra nosso ouro" em Cadastros → Clientes.</p>
                 ) : (
                   <Select value={compradorId} onValueChange={setCompradorId}>
                     <SelectTrigger id="remessa-comprador"><SelectValue placeholder="Escolha a empresa" /></SelectTrigger>
                     <SelectContent>
-                      {compradores.data.map((c) => <SelectItem key={c.id} value={c.id}>{rotuloComprador(c)}</SelectItem>)}
+                      {(compradores.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{rotuloComprador(c)}</SelectItem>)}
+                      <SelectItem value={OUTRA}>Outra empresa</SelectItem>
                     </SelectContent>
                   </Select>
                 )}
+                {outra && (
+                  <>
+                    <Input
+                      autoFocus
+                      list="remessa-compradores-digitados"
+                      value={outraNome}
+                      onChange={(e) => setOutraNome(e.target.value)}
+                      placeholder="Nome da empresa"
+                      aria-label="Nome da empresa"
+                    />
+                    <datalist id="remessa-compradores-digitados">
+                      {(sugestoes.data ?? []).map((n) => <option key={n} value={n} />)}
+                    </datalist>
+                  </>
+                )}
                 <p className="text-xs text-muted-foreground">
-                  Empresa nova: cadastre em Cadastros → Clientes e marque "Compra nosso ouro".
+                  {outra
+                    ? "O nome fica só na remessa e nas compras. Para a empresa aparecer na lista, cadastre-a (com CNPJ) em Cadastros → Clientes e marque \"Compra nosso ouro\"."
+                    : "Empresa nova: cadastre-a (com CNPJ) em Cadastros → Clientes e marque \"Compra nosso ouro\", ou escolha \"Outra empresa\"."}
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -403,7 +455,7 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
             {passo === "quem" && (
               <>
                 <Button variant="outline" onClick={fechar}>Cancelar</Button>
-                <Button onClick={() => setPasso("validar")} disabled={!comprador}>Continuar</Button>
+                <Button onClick={() => setPasso("validar")} disabled={!compradorOk}>Continuar</Button>
               </>
             )}
             {passo === "validar" && (
@@ -486,7 +538,7 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
     },
   });
   // Mais de um comprador na lista: mostra de quem é cada remessa.
-  const variosCompradores = new Set((remessas.data ?? []).map((r) => r.comprador_id)).size > 1;
+  const variosCompradores = new Set((remessas.data ?? []).map((r) => r.comprador_id ?? r.comprador)).size > 1;
   return (
     <>
       <Button size="sm" variant="outline" onClick={() => setAberto(true)}>

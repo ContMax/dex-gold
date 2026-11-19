@@ -152,7 +152,8 @@ da balança, Nota Fiscal e comprovante de pagamento. Os arquivos ficam na tabela
 arquivo faltando → Confirmar a remessa → Baixar ZIP e relatório; **cada parte da compra só pode estar em
 uma remessa**, índice único; a NF vem do Bling quando não há uma anexada; falta e falha vão para o
 LEIA-ME.txt). **Para quem e o que vai** (19/11/2026, `9078`): o primeiro passo escolhe o comprador
-(cliente com "Compra nosso ouro"; Aurora marcada) e o metal (Ouro · Prata e outros metais · Tudo);
+(dropdown: cliente com "Compra nosso ouro", Aurora marcada, ou **Outra empresa** com nome digitado em
+`remessa.comprador_nome`, `9079`) e o metal (Ouro · Prata e outros metais · Tudo);
 numeração **por comprador** (empresa nova começa no nº 1); cada **parte** da compra (ouro / outros) vai
 em uma remessa só (`remessa_compra.parte`, único com `compra_id`). Remessa nova nasce **montada**; `enviada`/`parada` vieram das levas 1–9, importadas
 das pastas pela `9073` (leva 8 parada: ouro foi para a fábrica). Processo inteiro no skill
