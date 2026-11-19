@@ -47,6 +47,14 @@ export type Pendencia = {
   comprovantes: number;
   faltando: string[];
   ultima_remessa: number | null;
+  /** Nº da remessa em que foi cada parte da compra (9078): o ouro e a prata/outros. */
+  remessa_ouro: number | null;
+  remessa_outros: number | null;
+  /** Comprador(es) das remessas em que a compra está. */
+  remessa_comprador: string | null;
+  /** "Vendido para" da compra (9077). */
+  comprador_id: string | null;
+  comprador_nome: string | null;
 };
 
 export function invalidarRemessa(compraId?: string) {

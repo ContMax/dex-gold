@@ -1,6 +1,6 @@
-// Relatório em PDF de uma remessa à Aurora (14/11/2026): as compras que foram no
-// ZIP, com ouro bruto (sem prata/outros), ouro puro, teor, valor e o que faltava na hora. Canceladas
-// depois aparecem em cinza e não somam.
+// Relatório em PDF de uma remessa (14/11/2026; comprador e metal desde 19/11/2026, 9078): as
+// compras que foram no ZIP, com o peso da parte enviada (ouro bruto e puro, prata/outros ou os dois),
+// teor, valor e o que faltava na hora. Canceladas depois aparecem em cinza e não somam.
 
 import { cabecalho, MARGEM, nomeDeArquivo, rodape } from "@/client/pdf";
 import { teoresDeOuro } from "@/client/aurora/linhas";
@@ -21,8 +21,12 @@ export type CompraDoRelatorio = {
   faltando: string[];
 };
 
-export async function baixarRelatorioRemessa({ numero, criadaEm, criadaPor, situacao, importada, compras, empresa, logoEmpresa, hoje }: {
+export async function baixarRelatorioRemessa({ numero, comprador, metal, criadaEm, criadaPor, situacao, importada, compras, empresa, logoEmpresa, hoje }: {
   numero: number;
+  /** "Aurora" ou o nome da empresa compradora. */
+  comprador: string;
+  /** O que foi: ouro, outros (prata e outros metais) ou tudo. */
+  metal: "ouro" | "outros" | "tudo";
   criadaEm: string;
   criadaPor: string | null;
   /** "Montada", "Enviada em 16/07/2026" ou "Parada". */
@@ -39,7 +43,7 @@ export async function baixarRelatorioRemessa({ numero, criadaEm, criadaPor, situ
   const quando = new Date(criadaEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
   const inicio = await cabecalho(doc, {
     logoEmpresa,
-    titulo: `Remessa à Aurora nº ${numero}`,
+    titulo: `Remessa ${comprador === "Aurora" ? "à Aurora" : `para ${comprador}`} nº ${numero}`,
     linhas: [
       empresa,
       importada
@@ -49,33 +53,51 @@ export async function baixarRelatorioRemessa({ numero, criadaEm, criadaPor, situ
   });
 
   const validas = compras.filter((c) => c.situacao !== "cancelada");
+  // Colunas de peso conforme o que foi: ouro (bruto, puro, teor e a prata "fora"),
+  // prata/outros (só o peso deles) ou tudo (ouro e, na composição, a prata junto).
+  const g = (v: number | null | undefined, casas: number) => (v != null ? `${num(v, casas)} g` : "—");
+  const outros = (c: CompraDoRelatorio) => c.peso_outros_g ?? 0;
+  const pesos = (c: CompraDoRelatorio): [string, string, string] =>
+    metal === "outros"
+      ? [g(c.peso_outros_g, 1), c.composicao ?? "—", ""]
+      : [
+          g(c.peso_ouro_g, 1),
+          g(c.gramas_finas_declaradas, 2),
+          (teoresDeOuro(c.composicao) || "—") + (outros(c) > 0
+            ? metal === "tudo" ? ` + ${num(outros(c), 1)} g prata/outros` : ` (fora: ${num(outros(c), 1)} g prata/outros)`
+            : ""),
+        ];
   const corpo = compras.map((c) => [
     fmtData(c.data),
     (c.pessoa_nome ?? "").trim() + (c.situacao === "cancelada" ? " (cancelada depois)" : ""),
     documento(c.cpf),
     c.nf_entrada ?? "—",
-    c.peso_ouro_g != null ? `${num(c.peso_ouro_g, 1)} g` : "—",
-    c.gramas_finas_declaradas != null ? `${num(c.gramas_finas_declaradas, 2)} g` : "—",
-    (teoresDeOuro(c.composicao) || "—") + ((c.peso_outros_g ?? 0) > 0 ? ` (fora: ${num(c.peso_outros_g!, 1)} g prata/outros)` : ""),
+    ...pesos(c),
     brl(c.valor_pago),
     c.faltando.join(", "),
   ]);
   const bruto = validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), 0);
   const puro = validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), 0);
+  const fora = validas.reduce((s, c) => s + outros(c), 0);
   const valor = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
-  corpo.push([`${validas.length} ${validas.length === 1 ? "compra" : "compras"}`, "Total", "", "", `${num(bruto, 1)} g`, `${num(puro, 2)} g`, "", brl(valor), ""]);
+  const totalPesos = metal === "outros"
+    ? [`${num(fora, 1)} g`, "", ""]
+    : [`${num(bruto, 1)} g`, `${num(puro, 2)} g`, metal === "tudo" && fora > 0 ? `+ ${num(fora, 1)} g prata/outros` : ""];
+  corpo.push([`${validas.length} ${validas.length === 1 ? "compra" : "compras"}`, "Total", "", "", ...totalPesos, brl(valor), ""]);
   const LINHA_TOTAL = corpo.length - 1;
-  const DIREITA = [4, 5, 7];
+  const DIREITA = metal === "outros" ? [4, 7] : [4, 5, 7];
 
   autoTable(doc, {
     startY: inicio,
     margin: { left: MARGEM, right: MARGEM, bottom: 18 },
-    head: [["Data", "Cliente", "CPF/CNPJ", "NF", "Ouro bruto", "Ouro puro", "Teor", "Valor pago", "Faltava"]],
+    head: [["Data", "Cliente", "CPF/CNPJ", "NF",
+      ...(metal === "outros" ? ["Prata/outros", "Composição", ""] : ["Ouro bruto", "Ouro puro", metal === "tudo" ? "Teor e prata/outros" : "Teor"]),
+      "Valor pago", "Faltava"]],
     body: corpo,
     theme: "plain",
     styles: { font: "helvetica", fontSize: 9, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, textColor: 40 },
     headStyles: { fontStyle: "bold", textColor: 255, fillColor: [43, 43, 43] },
-    columnStyles: { 4: { halign: "right" }, 5: { halign: "right" }, 7: { halign: "right" } },
+    columnStyles: Object.fromEntries(DIREITA.map((i) => [i, { halign: "right" as const }])),
     didParseCell: (c) => {
       if (c.section === "head" && DIREITA.includes(c.column.index)) c.cell.styles.halign = "right";
       if (c.section !== "body") return;
@@ -96,5 +118,5 @@ export async function baixarRelatorioRemessa({ numero, criadaEm, criadaPor, situ
   });
 
   rodape(doc);
-  doc.save(`relatorio-remessa-${numero}-${nomeDeArquivo(empresa)}-${hoje}.pdf`);
+  doc.save(`relatorio-remessa-${nomeDeArquivo(comprador)}-${numero}-${nomeDeArquivo(empresa)}-${hoje}.pdf`);
 }
