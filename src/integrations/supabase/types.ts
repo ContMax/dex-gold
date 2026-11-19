@@ -2706,7 +2706,8 @@ export type Database = {
       }
       remessa: {
         Row: {
-          comprador_id: string
+          comprador_id: string | null
+          comprador_nome: string | null
           criada_em: string
           criada_por: string | null
           entidade_id: string
@@ -2718,7 +2719,8 @@ export type Database = {
           situacao: string
         }
         Insert: {
-          comprador_id: string
+          comprador_id?: string | null
+          comprador_nome?: string | null
           criada_em?: string
           criada_por?: string | null
           entidade_id: string
@@ -2730,7 +2732,8 @@ export type Database = {
           situacao?: string
         }
         Update: {
-          comprador_id?: string
+          comprador_id?: string | null
+          comprador_nome?: string | null
           criada_em?: string
           criada_por?: string | null
           entidade_id?: string
@@ -4743,6 +4746,7 @@ export type Database = {
       fn_registrar_remessa: {
         Args: {
           p_comprador?: string
+          p_comprador_nome?: string
           p_compras: string[]
           p_entidade: string
           p_metal?: string
@@ -4755,6 +4759,10 @@ export type Database = {
           p_natureza: Database["public"]["Enums"]["natureza_lancamento"]
           p_texto: string
         }
+        Returns: string
+      }
+      fn_remessa_chave_comprador: {
+        Args: { p_id: string; p_nome: string }
         Returns: string
       }
       fn_remessa_pendencias: {
