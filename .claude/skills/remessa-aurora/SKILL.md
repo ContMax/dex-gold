@@ -25,7 +25,9 @@ Dex Gold e L'FEMME vendem para a Aurora (`vendeParaAurora`, pelos CNPJs 44.439.3
 ## Regras
 
 - **Para quem e o que vai (19/11/2026, `9078`).** "Organizar remessa" começa no passo **Para quem**:
-  um cliente com **"Compra nosso ouro"** (Cadastros → Clientes, PJ e ativo; Aurora vem marcada) e
+  dropdown com os clientes **"Compra nosso ouro"** (Cadastros → Clientes, PJ e ativo; Aurora vem marcada)
+  ou **Outra empresa** com o nome digitado (`remessa.comprador_nome` e `compra.comprador_nome`, `9079`;
+  numera pelo nome, sem diferença de maiúscula/espaço) e
   **O que vai**: Ouro (padrão) · Prata e outros metais · Tudo. Gravado em `remessa.comprador_id` e
   `remessa.metal`; as remessas anteriores são todas Aurora/ouro. **Numeração por comprador**
   (`unique (entidade, comprador, numero)`): a Aurora segue a sequência, empresa nova começa no nº 1.
