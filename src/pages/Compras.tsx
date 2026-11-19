@@ -179,8 +179,8 @@ export default function Compras() {
   const pendenciaDe = new Map((pendencias.data ?? []).map((p) => [p.compra_id, p]));
   const [anexosDe, setAnexosDe] = useState<CompraDoDialog | null>(null);
   // A remessa é sempre escolhida linha a linha (14/11/2026): só as marcadas e confirmadas.
-  // Vendida a outra empresa (9077) não vai para a Aurora.
-  const paraRemessa = marcadas.filter((c) => c.situacao === "confirmada" && (!c.enviado || vendidaAAurora(c))).map((c) => c.id!);
+  // O comprador e o metal se escolhem no diálogo (9078), que separa o que não pode ir.
+  const paraRemessa = marcadas.filter((c) => c.situacao === "confirmada").map((c) => c.id!);
   const colunas = aurora ? 12 : 11;
 
   const marcarEnviadas = useMutation({
@@ -635,8 +635,10 @@ function CelulaRemessa({ compra, pendencia, carregando, onAbrir }: {
     </button>
     {/* Uma compra só pode estar em uma remessa (9072): mostra em qual está. */}
     {remessa != null && (
-      <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground" title={`Está na remessa nº ${remessa}`}>
+      <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground"
+        title={`Está na remessa nº ${remessa}${pendencia?.remessa_comprador ? ` (${pendencia.remessa_comprador})` : ""}`}>
         remessa nº {remessa}
+        {pendencia?.remessa_comprador && !/AURORA/i.test(pendencia.remessa_comprador) && ` · ${pendencia.remessa_comprador}`}
       </span>
     )}
     </span>

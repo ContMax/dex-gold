@@ -18,6 +18,24 @@ export const vendidaAAurora = (c: Pick<Views<"vw_compra">, "enviado" | "comprado
 
 const OUTRA = "__outra__";
 
+/** Empresas que compram o nosso ouro: clientes ativos com "Compra nosso ouro" (9077). */
+export function useCompradores() {
+  return useQuery({
+    queryKey: ["compradores_ouro"],
+    // Marcada em Cadastros → Clientes em outra tela: busca de novo ao abrir.
+    staleTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("cliente").select("id, nome, documento").eq("compra_ouro", true).eq("ativo", true).order("nome");
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+/** "Aurora (Alpha Minerals)" para a Aurora; o nome do cadastro para as outras. */
+export const rotuloComprador = (c: { nome: string | null; documento: string | null }) =>
+  c.documento === CNPJ_AURORA ? "Aurora (Alpha Minerals)" : (c.nome ?? "");
+
 /**
  * "Vendido para" (18/11/2026, 9077): um cliente marcado como "Compra nosso ouro"
  * em Cadastros → Clientes (hoje a Aurora) ou um nome digitado, que fica só na
@@ -27,16 +45,7 @@ export function CompradorDialog({ compra, onOpenChange }: { compra: Compra | nul
   const [escolha, setEscolha] = useState("");
   const [nome, setNome] = useState("");
 
-  const compradores = useQuery({
-    queryKey: ["compradores_ouro"],
-    // Marcada em Cadastros → Clientes em outra tela: busca de novo ao abrir Compras.
-    staleTime: 0,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("cliente").select("id, nome, documento").eq("compra_ouro", true).eq("ativo", true).order("nome");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const compradores = useCompradores();
   // Nomes já digitados antes, como sugestão.
   const sugestoes = useQuery({
     queryKey: ["compradores_digitados"],
@@ -101,7 +110,7 @@ export function CompradorDialog({ compra, onOpenChange }: { compra: Compra | nul
             {(compradores.data ?? []).map((c) => (
               <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-muted">
                 <input type="radio" name="comprador" value={c.id} checked={escolha === c.id} onChange={() => setEscolha(c.id)} className="accent-foreground" />
-                <span>{c.documento === CNPJ_AURORA ? `Aurora (Alpha Minerals)` : c.nome}</span>
+                <span>{rotuloComprador(c)}</span>
               </label>
             ))}
             <label className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-muted">

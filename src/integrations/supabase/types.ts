@@ -12,31 +12,6 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.17"
   }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
   public: {
     Tables: {
       alerta: {
@@ -2731,36 +2706,49 @@ export type Database = {
       }
       remessa: {
         Row: {
+          comprador_id: string
           criada_em: string
           criada_por: string | null
           entidade_id: string
           enviada_em: string | null
           id: string
+          metal: string
           numero: number
           observacao: string | null
           situacao: string
         }
         Insert: {
+          comprador_id: string
           criada_em?: string
           criada_por?: string | null
           entidade_id: string
           enviada_em?: string | null
           id?: string
+          metal?: string
           numero: number
           observacao?: string | null
           situacao?: string
         }
         Update: {
+          comprador_id?: string
           criada_em?: string
           criada_por?: string | null
           entidade_id?: string
           enviada_em?: string | null
           id?: string
+          metal?: string
           numero?: number
           observacao?: string | null
           situacao?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "remessa_comprador_id_fkey"
+            columns: ["comprador_id"]
+            isOneToOne: false
+            referencedRelation: "cliente"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "remessa_criada_por_fkey"
             columns: ["criada_por"]
@@ -2802,16 +2790,19 @@ export type Database = {
         Row: {
           compra_id: string
           faltando: string[]
+          parte: string
           remessa_id: string
         }
         Insert: {
           compra_id: string
           faltando?: string[]
+          parte?: string
           remessa_id: string
         }
         Update: {
           compra_id?: string
           faltando?: string[]
+          parte?: string
           remessa_id?: string
         }
         Relationships: [
@@ -4585,6 +4576,10 @@ export type Database = {
         }[]
       }
       fn_compra_faltando: { Args: { p_compra: string }; Returns: string[] }
+      fn_compra_tem_parte: {
+        Args: { p_compra: string; p_parte: string }
+        Returns: boolean
+      }
       fn_conciliar_automatico: {
         Args: { p_conta: string; p_tolerancia_dias?: number }
         Returns: number
@@ -4746,7 +4741,12 @@ export type Database = {
       }
       fn_promover_admins_iniciais: { Args: never; Returns: number }
       fn_registrar_remessa: {
-        Args: { p_compras: string[]; p_entidade: string }
+        Args: {
+          p_comprador?: string
+          p_compras: string[]
+          p_entidade: string
+          p_metal?: string
+        }
         Returns: number
       }
       fn_regra_categoria: {
@@ -4767,6 +4767,8 @@ export type Database = {
         Returns: {
           balanca: number
           compra_id: string
+          comprador_id: string
+          comprador_nome: string
           comprovantes: number
           data: string
           documentos: number
@@ -4775,6 +4777,9 @@ export type Database = {
           nf_entrada: string
           notas: number
           pessoa_nome: string
+          remessa_comprador: string
+          remessa_ouro: number
+          remessa_outros: number
           tem_chave: boolean
           ultima_remessa: number
         }[]
@@ -4782,12 +4787,16 @@ export type Database = {
       fn_remessas: {
         Args: { p_entidade: string }
         Returns: {
+          comprador: string
+          comprador_documento: string
+          comprador_id: string
           compras: string[]
           criada_em: string
           criada_por: string
           enviada_em: string
           id: string
           incompletas: number
+          metal: string
           numero: number
           observacao: string
           situacao: string
@@ -5010,9 +5019,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       forma_pagamento: [
