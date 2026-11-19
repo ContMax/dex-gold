@@ -16,6 +16,8 @@ import type { Views } from "@/integrations/supabase/client";
 import { cpf as fmtCpf, data as fmtData } from "@/lib/format";
 
 type Compra = Views<"vw_compra">;
+/** O que a linha da Aurora usa da compra (a remessa busca só essas colunas). */
+export type CompraAurora = Pick<Compra, "id" | "situacao" | "nf_entrada" | "data" | "pessoa_nome" | "cpf" | "peso_ouro_g" | "gramas_finas_declaradas" | "composicao" | "valor_pago">;
 
 // Quem vende para a Aurora: Dex Gold e, desde 17/11/2026, a L'FEMME. Pelo CNPJ,
 // como a marca (marca.ts) — nome de entidade muda, CNPJ não.
@@ -73,7 +75,7 @@ export function teoresDeOuro(composicao: string | null | undefined): string {
   return [...new Set(rotulosDaComposicao(composicao).filter((r) => /^\d+(\/\d+)?k$/i.test(r)))].join("/");
 }
 
-export function linhaAurora(c: Compra): LinhaAurora {
+export function linhaAurora(c: CompraAurora): LinhaAurora {
   const cancelada = c.situacao === "cancelada";
   const base = { compraId: c.id!, cancelada, nf: c.nf_entrada ?? "", descricao: "", controle: "" };
   // Instrução 3 da Aurora: cancelada leva só o aviso no nome e a NF.
@@ -95,7 +97,7 @@ export function linhaAurora(c: Compra): LinhaAurora {
 export const temDanfe = (c: Compra) => !!c.nf_entrada_chave && c.situacao !== "cancelada";
 
 /** Na ordem da planilha: mais antiga primeiro. */
-export const linhasAurora = (compras: Compra[]) =>
+export const linhasAurora = (compras: CompraAurora[]) =>
   [...compras]
     .sort((a, b) => (a.data ?? "").localeCompare(b.data ?? "") || (a.nf_entrada ?? "").localeCompare(b.nf_entrada ?? ""))
     .map(linhaAurora);
