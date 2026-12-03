@@ -41,7 +41,7 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
   const input = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
   const [aplicando, setAplicando] = useState(false);
-  const [resultado, setResultado] = useState<(Comparacao & { arquivo: string; achouCabecalho: boolean; nfs: number }) | null>(null);
+  const [resultado, setResultado] = useState<(Comparacao & { arquivo: string; achouCabecalho: boolean; nfs: number; emRemessa: (Compra & { remessa: number })[] }) | null>(null);
 
   const handleArquivo = async (arquivo: File | undefined) => {
     if (!arquivo || !entidadeId) return;
@@ -57,7 +57,22 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
       // Vendida a outra empresa (9077) não está na planilha da Aurora por definição: fica de fora,
       // senão voltaria para "Não".
       const compras = todas.filter((c) => !c.enviado || c.comprador_documento === CNPJ_AURORA);
-      setResultado({ ...compararEnviadas(compras, planilha.nfs), arquivo: arquivo.name, achouCabecalho: planilha.achouCabecalho, nfs: planilha.nfs.size });
+      // Compra que está numa remessa não volta para "Não" (9080): fica Sim e aparece à parte.
+      const naRemessa = await fetchAll<{ compra_id: string; remessa: { numero: number } }>((f, t) =>
+        supabase.from("remessa_compra").select("compra_id, remessa:remessa_id!inner(numero, entidade_id)")
+          .eq("remessa.entidade_id", entidadeId)
+          .order("compra_id").order("parte").range(f, t),
+      );
+      const remessaDe = new Map(naRemessa.map((r) => [r.compra_id, r.remessa.numero]));
+      const comparacao = compararEnviadas(compras, planilha.nfs);
+      setResultado({
+        ...comparacao,
+        paraNao: comparacao.paraNao.filter((c) => !remessaDe.has(c.id!)),
+        emRemessa: comparacao.paraNao.filter((c) => remessaDe.has(c.id!)).map((c) => ({ ...c, remessa: remessaDe.get(c.id!)! })),
+        arquivo: arquivo.name,
+        achouCabecalho: planilha.achouCabecalho,
+        nfs: planilha.nfs.size,
+      });
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -112,10 +127,21 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
               <ul className="space-y-1 text-sm tabular-nums">
                 <li><b>{resultado.paraSim.length}</b> passam para <b className="text-emerald-700 dark:text-emerald-400">Sim</b></li>
                 <li><b>{resultado.paraNao.length}</b> voltam para <b>Não</b> (NF não está na planilha)</li>
+                {resultado.emRemessa.length > 0 && (
+                  <li><b>{resultado.emRemessa.length}</b> não estão na planilha, mas estão numa remessa: ficam <b>Sim</b></li>
+                )}
                 <li className="text-muted-foreground">{resultado.iguais} já estavam certas</li>
               </ul>
               <Lista titulo={`Ver as ${resultado.paraSim.length} que passam para Sim`} compras={resultado.paraSim} />
               <Lista titulo={`Ver as ${resultado.paraNao.length} que voltam para Não`} compras={resultado.paraNao} />
+              {resultado.emRemessa.length > 0 && (
+                <details className="rounded border px-3 py-2 text-sm">
+                  <summary className="cursor-pointer">Ver as {resultado.emRemessa.length} que ficam Sim por estar em remessa</summary>
+                  <ul className="mt-2 max-h-40 space-y-0.5 overflow-auto text-xs tabular-nums text-muted-foreground">
+                    {resultado.emRemessa.map((c) => <li key={c.id}>{fmtData(c.data)} · NF {c.nf_entrada} · {c.pessoa_nome} · remessa nº {c.remessa}</li>)}
+                  </ul>
+                </details>
+              )}
               {resultado.reemitidas.length > 0 && (
                 <details className="rounded border px-3 py-2 text-sm">
                   <summary className="cursor-pointer">

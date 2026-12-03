@@ -55,6 +55,11 @@ Dex Gold e L'FEMME vendem para a Aurora (`vendeParaAurora`, pelos CNPJs 44.439.3
   até lá, não há botão para trocar.
 - Confirmar a remessa marca as compras como **Enviado = Sim** (`compra.enviado`), que também é o
   "Sim" da planilha da Aurora. A leva 8 (parada) ficou com Enviado = Não.
+- **Trava (`9080`, 03/12/2026):** compra enviada que está numa remessa não volta para "Não" nem
+  troca de comprador ("Essa compra já está na remessa nº N"). Para desfazer, **Excluir remessa** no
+  histórico (admin/operador, `fn_excluir_remessa`): as compras que não estão em outra remessa voltam
+  para "Não"; os anexos ficam nas compras. Só a mudança é barrada: as que já estavam "Não" dentro de
+  remessa (leva 8, a nº 13 em 03/12) podem ser marcadas Sim.
 
 ## Montar uma remessa no portal (Compras, Dex Gold)
 

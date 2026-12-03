@@ -161,6 +161,7 @@ das pastas pela `9073` (leva 8 parada: ouro foi para a fábrica). Processo intei
 **Só ouro vai à Aurora** (16/11/2026, `9074`): o bruto da remessa, da planilha da Aurora e a coluna
 "Peso ouro" de Compras usam `vw_compra.peso_ouro_g`; prata/outros (`peso_outros_g`) aparecem à parte
 ("fora") e compra só de prata não entra na remessa. Ex.: NF 63990386 = 2,0 g 18k + 41,1 g prata.
+**Trava e exclusão** (03/12/2026, `9080`): compra **enviada** que está numa remessa não volta para "Não" nem troca de comprador (trigger `compra_em_remessa`, "Essa compra já está na remessa nº N"; o "Vendido para" mostra o aviso e o Verificar enviadas deixa essas como Sim). Cancelar a compra continua valendo. No histórico, **Excluir remessa** (admin/operador, qualquer remessa, `fn_excluir_remessa`): as compras dela que não estão em outra voltam para "Não"; anexos ficam.
 **Remessas** (histórico com valor pago, ouro bruto e ouro puro por remessa e por compra, "Baixar o ZIP" e **relatório da remessa** em PDF, `relatorioRemessa.ts`, 14/11/2026). Confirmar a remessa chama `fn_registrar_remessa`, que grava
 `remessa`/`remessa_compra` (com o que faltava na hora) e **marca as compras como enviadas**; o ZIP
 vem depois (se falhar, a remessa fica e se baixa de novo pelo histórico). **Quem anexa:** ContMax e o **funcionário** da empresa da compra
