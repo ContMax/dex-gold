@@ -10,14 +10,19 @@
 //
 // Situação: remessa nova nasce "montada"; "enviada" (com a data) e "parada"
 // vieram das levas antigas (9073). A troca de situação pela tela vem depois.
+//
+// Excluir (03/12/2026, 9080): no histórico, para admin/operador. As compras da
+// remessa que não estão em outra voltam para "Não enviado". Enquanto a compra
+// está numa remessa, o "Vendido para" não deixa voltar para "Não".
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle, ArrowLeft, Ban, CheckCircle2, ChevronDown, ClipboardCopy, ChevronRight, Download, FileDown, History, Loader2, PackageCheck, PackagePlus,
+  AlertTriangle, ArrowLeft, Ban, CheckCircle2, ChevronDown, ClipboardCopy, ChevronRight, Download, FileDown, History, Loader2, PackageCheck, PackagePlus, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { queryClient } from "@/lib/queryClient";
 import { brl, data as fmtData, hoje, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -594,7 +599,9 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
                       </span>
                     )}
                   </button>
-                  {expandida === r.id && <DetalheRemessa remessa={r} empresa={empresa} logoEmpresa={logoEmpresa} />}
+                  {expandida === r.id && (
+                    <DetalheRemessa remessa={r} empresa={empresa} logoEmpresa={logoEmpresa} onExcluida={() => setExpandida(null)} />
+                  )}
                 </li>
               ))}
             </ul>
@@ -605,7 +612,15 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
   );
 }
 
-function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remessa: Remessa; empresa: string; logoEmpresa: string; nova?: boolean }) {
+function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluida }: {
+  remessa: Remessa;
+  empresa: string;
+  logoEmpresa: string;
+  nova?: boolean;
+  onExcluida?: () => void;
+}) {
+  const { somenteLeitura } = useAuth();
+  const [excluindo, setExcluindo] = useState<"confirmar" | "gravando" | null>(null);
   const [progresso, setProgresso] = useState<[number, number] | null>(null);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [colando, setColando] = useState(false);
@@ -676,6 +691,20 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remes
       setGerandoPdf(false);
     }
   };
+  const handleExcluir = async () => {
+    setExcluindo("gravando");
+    const { error } = await supabase.rpc("fn_excluir_remessa", { p_remessa: remessa.id });
+    if (error) {
+      toast.error(error.message);
+      setExcluindo("confirmar");
+      return;
+    }
+    toast.success(`Remessa nº ${remessa.numero} excluída.`);
+    setExcluindo(null);
+    invalidarRemessa();
+    queryClient.invalidateQueries({ queryKey: ["compras"] });
+    onExcluida?.();
+  };
   const comOuro = remessa.metal !== "outros";
   const comOutros = remessa.metal !== "ouro";
   return (
@@ -726,7 +755,35 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false }: { remes
                 Copiar para a planilha Aurora
               </Button>
             )}
+            {!nova && !somenteLeitura && (
+              <Button size="sm" variant="ghost" className="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => setExcluindo("confirmar")}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Excluir remessa
+              </Button>
+            )}
           </div>
+          {!nova && !somenteLeitura && (
+            <Dialog open={excluindo !== null} onOpenChange={(aberto) => !aberto && excluindo !== "gravando" && setExcluindo(null)}>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Excluir a remessa nº {remessa.numero}?</DialogTitle>
+                  <DialogDescription>
+                    Remessa de {quem}, com {plural(remessa.compras.length, "compra", "compras")}. As compras voltam para
+                    "Não enviado" (as que não estão em outra remessa) e podem entrar numa remessa nova. Os arquivos anexados
+                    ficam nas compras. Não dá para desfazer.
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter className="gap-2">
+                  <Button variant="outline" onClick={() => setExcluindo(null)} disabled={excluindo === "gravando"}>Cancelar</Button>
+                  <Button variant="destructive" onClick={handleExcluir} disabled={excluindo === "gravando"}>
+                    {excluindo === "gravando" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+                    Excluir remessa
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )}
           {aurora && (
             <ColarNaAurora linhas={linhasAurora(detalhe.data ?? [])} aberto={colando} onOpenChange={setColando} />
           )}

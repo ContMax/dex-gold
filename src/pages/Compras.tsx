@@ -596,10 +596,18 @@ export default function Compras() {
         )}
       </div>
       <TeorDialog compra={teorDe} onOpenChange={(aberto) => !aberto && setTeorDe(null)} />
-      <CompradorDialog compra={compradorDe} onOpenChange={(aberto) => !aberto && setCompradorDe(null)} />
+      <CompradorDialog compra={compradorDe} remessa={remessaDaCompra(compradorDe && pendenciaDe.get(compradorDe.id!))}
+        onOpenChange={(aberto) => !aberto && setCompradorDe(null)} />
       <AnexosCompraDialog compra={anexosDe} onOpenChange={(aberto) => !aberto && setAnexosDe(null)} />
     </div>
   );
+}
+
+// Em que remessa(s) a compra está, para travar o "Vendido para" (9080).
+function remessaDaCompra(p: Pendencia | null | undefined) {
+  if (!p) return null;
+  const numeros = [...new Set([p.remessa_ouro, p.remessa_outros, p.ultima_remessa].filter((n): n is number => n != null))].sort((a, b) => a - b);
+  return numeros.length ? { numeros, comprador: p.remessa_comprador } : null;
 }
 
 // Arquivos da remessa na linha: "4/4" completa, aviso com o que falta.

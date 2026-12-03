@@ -41,7 +41,12 @@ export const rotuloComprador = (c: { nome: string | null; documento: string | nu
  * em Cadastros → Clientes (hoje a Aurora) ou um nome digitado, que fica só na
  * compra. Empresa nova se cadastra em Clientes, não aqui.
  */
-export function CompradorDialog({ compra, onOpenChange }: { compra: Compra | null; onOpenChange: (aberto: boolean) => void }) {
+export function CompradorDialog({ compra, remessa, onOpenChange }: {
+  compra: Compra | null;
+  /** A compra já está numa remessa: não volta para "Não" nem troca de comprador (9080). */
+  remessa?: { numeros: number[]; comprador: string | null } | null;
+  onOpenChange: (aberto: boolean) => void;
+}) {
   const [escolha, setEscolha] = useState("");
   const [nome, setNome] = useState("");
 
@@ -88,6 +93,7 @@ export function CompradorDialog({ compra, onOpenChange }: { compra: Compra | nul
   });
 
   const valido = escolha !== "" && (escolha !== OUTRA || nome.trim() !== "");
+  const travada = !!compra?.enviado && !!remessa?.numeros.length;
 
   return (
     <Dialog open={compra !== null} onOpenChange={onOpenChange}>
@@ -105,7 +111,13 @@ export function CompradorDialog({ compra, onOpenChange }: { compra: Compra | nul
             if (valido) salvar.mutate(true);
           }}
         >
-          <fieldset className="space-y-1.5" disabled={salvar.isPending}>
+          {travada && (
+            <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+              Essa compra já está na remessa nº {remessa!.numeros.join(", ")}
+              {remessa!.comprador ? ` (${remessa!.comprador})` : ""}. Para mudar, exclua a remessa no histórico de remessas.
+            </p>
+          )}
+          <fieldset className="space-y-1.5" disabled={salvar.isPending || travada}>
             <legend className="sr-only">Comprador</legend>
             {(compradores.data ?? []).map((c) => (
               <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-muted">
@@ -137,12 +149,16 @@ export function CompradorDialog({ compra, onOpenChange }: { compra: Compra | nul
             )}
           </fieldset>
           <DialogFooter className="gap-2 pt-2 sm:justify-between">
-            {compra?.enviado ? (
+            {compra?.enviado && !travada ? (
               <Button type="button" variant="ghost" onClick={() => salvar.mutate(false)} disabled={salvar.isPending}>
                 Não foi vendida
               </Button>
             ) : <span />}
-            <Button type="submit" disabled={!valido || salvar.isPending}>Salvar</Button>
+            {travada ? (
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Fechar</Button>
+            ) : (
+              <Button type="submit" disabled={!valido || salvar.isPending}>Salvar</Button>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>
