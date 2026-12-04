@@ -252,6 +252,16 @@ cartão"), para não contar duas vezes. Sem aging e sem saldo de banco na PF. Ve
 ⚠ Função *security invoker* guarda com `pode_consultar()`, não com `fn_pode_ler()` (essa só
 roda dentro de *security definer*; dá "permission denied" para o usuário logado).
 
+**Peso, aviso de R$ 25 mil e situação da remessa (04/12/2026).**
+- **Vendas:** admin/operador alteram o peso (clique na coluna Peso; grava em
+  `venda_balcao_item.peso_g`, por item; `src/client/PesoVendaDialog.tsx`). Só em Vendas.
+- **Compras:** CPF que soma **R$ 25 mil ou mais no ano** (por empresa, compras confirmadas, não
+  segue o filtro de período) ganha faixa no topo, lista com busca, DANFE e o que foi enviado, e
+  selo na linha que abre a lista na pessoa (`src/client/AvisoCpf25k.tsx`). **Só aviso**, como o
+  teto mensal de R$ 35 mil (`9049`): decisão do usuário, nada disso barra a operação.
+- **Remessas:** no histórico, admin/operador troca Montada · Enviada · Parada e a data de envio
+  (`fn_situacao_remessa`, `9081`). Não mexe no "Enviado" das compras.
+
 ## Comandos
 
 ```bash

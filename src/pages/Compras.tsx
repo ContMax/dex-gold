@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, FileArchive, FileDown, FileSpreadsheet, Lo
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
-import { danfe } from "@/client/bling";
+import { baixarDanfe } from "@/client/bling";
 import { fetchAll } from "@/lib/fetchAll";
 import { useEntidade } from "@/hooks/useEntidade";
 import { usePeriodo } from "@/hooks/usePeriodo";
@@ -31,6 +31,7 @@ import { CabecalhoOrdenavel, comparar, type Ordem } from "@/client/ordenacao";
 import { AnexosCompraDialog, type CompraDoDialog } from "@/client/remessa/AnexosCompraDialog";
 import { HistoricoRemessas, OrganizarRemessa } from "@/client/remessa/RemessaAurora";
 import { textoFaltando, usePendencias, type Pendencia } from "@/client/remessa/useRemessa";
+import { AvisoCpf25k, useMarca25k } from "@/client/AvisoCpf25k";
 
 type Compra = Views<"vw_compra">;
 
@@ -101,6 +102,8 @@ export default function Compras() {
   });
   // "Enviado" é marcado à mão (9053) com "Vendido para" (9077); a policy compra_upd deixa só admin/operador.
   const [compradorDe, setCompradorDe] = useState<Compra | null>(null);
+  const marca25k = useMarca25k(entidadeId);
+  const [ver25k, setVer25k] = useState<string | null>(null);
 
   // O PDF vem pela bling-notas e baixa direto, sem aba nova. Enquanto isso o
   // ícone gira e nenhum outro botão de DANFE responde.
@@ -108,14 +111,7 @@ export default function Compras() {
   const handleDanfe = async (compraId: string) => {
     setDanfeDe(compraId);
     try {
-      const { nome, pdf } = await danfe(compraId);
-      const bytes = Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = nome;
-      a.click();
-      URL.revokeObjectURL(url);
+      await baixarDanfe(compraId);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -297,6 +293,7 @@ export default function Compras() {
           </div>
         )}
       </div>
+      <AvisoCpf25k key={entidadeId} entidadeId={entidadeId} ver={ver25k} onVer={setVer25k} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-start gap-3">
           <FiltroPeriodo />
@@ -495,6 +492,7 @@ export default function Compras() {
                 <TableCell>
                   <div>{c.pessoa_nome}</div>
                   <div className="text-xs text-muted-foreground">{documento(c.cpf)}</div>
+                  <Selo25k marca={marca25k(c)} escuro={vendidaAAurora(c)} onVer={setVer25k} />
                 </TableCell>
                 <TableCell className="text-xs">{c.forma_pagamento?.replace("_", " + ").toUpperCase()}</TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">
@@ -600,6 +598,27 @@ export default function Compras() {
         onOpenChange={(aberto) => !aberto && setCompradorDe(null)} />
       <AnexosCompraDialog compra={anexosDe} onOpenChange={(aberto) => !aberto && setAnexosDe(null)} />
     </div>
+  );
+}
+
+// CPF que já chegou a R$ 25 mil no ano: o total do ano, não o desta compra.
+function Selo25k({ marca, escuro, onVer }: {
+  marca: { total: number; ano: string; cpf: string } | null;
+  escuro: boolean;
+  onVer: (cpf: string) => void;
+}) {
+  if (!marca) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onVer(marca.cpf)}
+      title={`Este CPF já vendeu ${brl(marca.total)} para esta empresa em ${marca.ano} — clique para ver as compras`}
+      className={cn("mt-1 flex w-fit items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-medium tabular-nums hover:underline",
+        escuro ? "border-amber-200/70 text-amber-200" : "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300")}
+    >
+      <AlertTriangle className="h-3 w-3" aria-hidden />
+      {brl(marca.total)} em {marca.ano}
+    </button>
   );
 }
 
