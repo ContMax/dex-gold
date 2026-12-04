@@ -51,5 +51,17 @@ export const listarNotas = (entidadeId: string, de: string, ate: string, tipo: 0
 export const danfe = (compraId: string) =>
   chamar<{ nome: string; pdf: string }>("bling-notas", { acao: "danfe", compra_id: compraId });
 
+// Baixa o PDF direto, sem aba nova.
+export async function baixarDanfe(compraId: string) {
+  const { nome, pdf } = await danfe(compraId);
+  const bytes = Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export const xmlDasNotas = (entidadeId: string, chaves: string[]) =>
   chamar<{ documentos: DocumentoBling[] }>("bling-notas", { acao: "xml", entidade_id: entidadeId, chaves }).then((r) => r.documentos);

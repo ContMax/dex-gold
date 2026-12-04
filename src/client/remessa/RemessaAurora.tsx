@@ -8,8 +8,9 @@
 // relatório. O ZIP vem depois de registrar: se falhar, a remessa fica e se
 // baixa de novo pelo histórico.
 //
-// Situação: remessa nova nasce "montada"; "enviada" (com a data) e "parada"
-// vieram das levas antigas (9073). A troca de situação pela tela vem depois.
+// Situação: remessa nova nasce "montada". No histórico, admin/operador troca à
+// mão entre Montada, Enviada (com a data) e Parada (04/12/2026, 9081). Só o
+// rótulo muda: não mexe no "Enviado" das compras.
 //
 // Excluir (03/12/2026, 9080): no histórico, para admin/operador. As compras da
 // remessa que não estão em outra voltam para "Não enviado". Enquanto a compra
@@ -612,6 +613,59 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
   );
 }
 
+const SITUACOES_REMESSA = [["montada", "Montada"], ["enviada", "Enviada"], ["parada", "Parada"]] as const;
+
+// Troca manual da situação (9081). Enviada sem data informada fica com a de hoje.
+function TrocarSituacao({ remessa }: { remessa: Remessa }) {
+  const [gravando, setGravando] = useState(false);
+  const gravar = async (situacao: string, enviadaEm?: string) => {
+    setGravando(true);
+    const { error } = await supabase.rpc("fn_situacao_remessa", { p_remessa: remessa.id, p_situacao: situacao, p_enviada_em: enviadaEm });
+    setGravando(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`Situação da remessa nº ${remessa.numero} atualizada.`);
+    invalidarRemessa();
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-1">
+      <span className="text-muted-foreground">Situação</span>
+      <div role="group" aria-label={`Situação da remessa nº ${remessa.numero}`} className="inline-flex overflow-hidden rounded-md border bg-background">
+        {SITUACOES_REMESSA.map(([valor, rotulo]) => (
+          <button
+            key={valor}
+            type="button"
+            disabled={gravando}
+            aria-pressed={remessa.situacao === valor}
+            onClick={() => remessa.situacao !== valor && gravar(valor)}
+            className={cn("border-l px-3 py-1 font-medium first:border-l-0 disabled:opacity-50",
+              remessa.situacao === valor ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {remessa.situacao === "enviada" && (
+        <label className="flex items-center gap-1.5 text-muted-foreground">
+          em
+          <Input
+            type="date"
+            className="h-7 w-36 text-xs text-foreground"
+            // A chave refaz o campo quando a data gravada muda; grava ao sair dele.
+            key={remessa.enviada_em ?? ""}
+            defaultValue={remessa.enviada_em ?? ""}
+            disabled={gravando}
+            onBlur={(e) => e.target.value && e.target.value !== remessa.enviada_em && gravar("enviada", e.target.value)}
+          />
+        </label>
+      )}
+      {gravando && <Loader2 className="size-3.5 animate-spin" aria-label="Gravando" />}
+    </div>
+  );
+}
+
 function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluida }: {
   remessa: Remessa;
   empresa: string;
@@ -715,6 +769,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
         <p className="text-destructive">{(detalhe.error as Error).message}</p>
       ) : (
         <>
+          {!nova && !somenteLeitura && <TrocarSituacao remessa={remessa} />}
           <ul className="max-h-72 space-y-0.5 overflow-auto">
             {detalhe.data?.map((c) => (
               <li key={c.id} className="tabular-nums">
