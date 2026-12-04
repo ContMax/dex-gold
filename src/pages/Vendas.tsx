@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
+import { PesoVendaDialog } from "@/client/PesoVendaDialog";
 
 type Venda = Views<"vw_venda_balcao">;
 
@@ -27,10 +28,21 @@ const SITUACOES = { todas: "Todas", confirmada: "Confirmadas", rascunho: "Rascun
 type FiltroSituacao = keyof typeof SITUACOES;
 const VAZIO: Record<FiltroSituacao, string> = { todas: "", confirmada: " confirmada", rascunho: " em rascunho", cancelada: " cancelada" };
 
+function PesoDaVenda({ v }: { v: Venda }) {
+  if (v.peso_g == null) return <span className="text-muted-foreground">—</span>;
+  return (
+    <>
+      <span>{num(v.peso_g, 1)} g</span>
+      {(v.itens_sem_peso ?? 0) > 0 && <span className="block text-xs text-muted-foreground">{v.itens_sem_peso} sem peso</span>}
+    </>
+  );
+}
+
 export default function Vendas() {
   const { entidadeId } = useEntidade();
   const { somenteLeitura } = useAuth();
   const [cancelando, setCancelando] = useState<Venda | null>(null);
+  const [pesando, setPesando] = useState<Venda | null>(null);
   const [motivo, setMotivo] = useState("");
   const [situacao, setSituacao] = useState<FiltroSituacao>("todas");
 
@@ -131,10 +143,12 @@ export default function Vendas() {
                 <TableCell className="max-w-xs truncate text-xs" title={v.resumo_itens ?? ""}>{v.resumo_itens ?? "—"}</TableCell>
                 {/* Peso da NF-e ou do cadastro do produto no Bling (9056); parcial quando algum item não tem. */}
                 <TableCell className="whitespace-nowrap text-right tabular-nums">
-                  {v.peso_g != null ? `${num(v.peso_g, 1)} g` : <span className="text-muted-foreground">—</span>}
-                  {v.peso_g != null && (v.itens_sem_peso ?? 0) > 0 && (
-                    <div className="text-xs text-muted-foreground">{v.itens_sem_peso} sem peso</div>
-                  )}
+                  {!somenteLeitura && v.situacao !== "cancelada" ? (
+                    <Button variant="ghost" size="sm" className="-mr-3 h-auto flex-col items-end gap-0 py-1 font-normal tabular-nums"
+                      title="Alterar peso" aria-label={`Alterar peso da venda nº ${v.numero}`} onClick={() => setPesando(v)}>
+                      <PesoDaVenda v={v} />
+                    </Button>
+                  ) : <PesoDaVenda v={v} />}
                 </TableCell>
                 <TableCell className="text-xs">{v.teores ?? <span className="text-muted-foreground">—</span>}</TableCell>
                 <TableCell className="text-right font-medium">
@@ -157,6 +171,8 @@ export default function Vendas() {
           </TableBody>
         </Table>
       </div>
+
+      {pesando && <PesoVendaDialog venda={{ id: pesando.id!, numero: pesando.numero }} onClose={() => setPesando(null)} />}
 
       <Dialog open={!!cancelando} onOpenChange={(o) => !o && setCancelando(null)}>
         <DialogContent className="max-w-lg">

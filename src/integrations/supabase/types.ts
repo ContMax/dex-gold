@@ -4888,6 +4888,10 @@ export type Database = {
         }[]
       }
       fn_rotulo_situacao_demanda: { Args: { p: string }; Returns: string }
+      fn_situacao_remessa: {
+        Args: { p_enviada_em?: string; p_remessa: string; p_situacao: string }
+        Returns: undefined
+      }
       fn_sugestoes_extrato: {
         Args: { p_conta: string }
         Returns: {
