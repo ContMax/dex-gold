@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SituacaoBadge } from "@/components/SituacaoBadge";
 import { PesoVendaDialog } from "@/client/PesoVendaDialog";
+import { StatusTituloDialog } from "@/client/StatusTituloDialog";
 
 type Venda = Views<"vw_venda_balcao">;
 
@@ -43,6 +44,7 @@ export default function Vendas() {
   const { somenteLeitura } = useAuth();
   const [cancelando, setCancelando] = useState<Venda | null>(null);
   const [pesando, setPesando] = useState<Venda | null>(null);
+  const [status, setStatus] = useState<Venda | null>(null);
   const [motivo, setMotivo] = useState("");
   const [situacao, setSituacao] = useState<FiltroSituacao>("todas");
 
@@ -121,7 +123,7 @@ export default function Vendas() {
               <TableHead>Teor</TableHead>
               <TableHead className="text-right">Total</TableHead>
               <TableHead>Recebimento</TableHead>
-              <TableHead>Título</TableHead>
+              <TableHead>Status</TableHead>
               <TableHead>Situação</TableHead>
               <TableHead />
             </TableRow>
@@ -159,7 +161,16 @@ export default function Vendas() {
                   <div>{rotuloForma(v.forma_recebimento)}</div>
                   <div className="text-muted-foreground">{v.a_prazo ? `a prazo · vence ${fmtData(v.vencimento)}` : "à vista"}</div>
                 </TableCell>
-                <TableCell>{v.titulo_situacao ? <SituacaoBadge situacao={v.titulo_situacao} /> : <span className="text-muted-foreground">—</span>}</TableCell>
+                {/* Status do título: sai das baixas. Admin/operador clica para marcar como recebido ou estornar. */}
+                <TableCell>
+                  {!v.titulo_situacao ? <span className="text-muted-foreground">—</span>
+                    : !somenteLeitura && v.lancamento_id && v.titulo_situacao !== "cancelado" ? (
+                      <button type="button" className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        title="Alterar status" aria-label={`Alterar status da venda nº ${v.numero}`} onClick={() => setStatus(v)}>
+                        <SituacaoBadge situacao={v.titulo_situacao} />
+                      </button>
+                    ) : <SituacaoBadge situacao={v.titulo_situacao} />}
+                </TableCell>
                 <TableCell><SituacaoBadge situacao={v.situacao} /></TableCell>
                 <TableCell className="text-right">
                   {!somenteLeitura && v.situacao !== "cancelada" && (
@@ -172,6 +183,15 @@ export default function Vendas() {
         </Table>
       </div>
 
+      {status && (
+        <StatusTituloDialog
+          venda={{
+            id: status.id!, numero: status.numero, entidade_id: status.entidade_id!, lancamento_id: status.lancamento_id!,
+            titulo_situacao: status.titulo_situacao!, titulo_saldo: status.titulo_saldo, total: status.total,
+          }}
+          onClose={() => setStatus(null)}
+        />
+      )}
       {pesando && <PesoVendaDialog venda={{ id: pesando.id!, numero: pesando.numero }} onClose={() => setPesando(null)} />}
 
       <Dialog open={!!cancelando} onOpenChange={(o) => !o && setCancelando(null)}>
