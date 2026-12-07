@@ -27,6 +27,9 @@ export default function Layout() {
     .filter((r) => pode(papel, r.papeis) && !(ehPF && FORA_DA_PF.includes(r.to)))
     .map((r) => (r.to === "/" && somenteLeitura ? { ...r, label: "Dashboard" } : r));
   const { pathname } = useLocation();
+  // Compras tem ~13 colunas: usa mais largura para não rolar para o lado.
+  const larga = pathname === "/compras";
+  const largura = larga ? "max-w-[1800px]" : "max-w-7xl";
   const foraDaPf = ehPF && FORA_DA_PF.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const navRef = useRef<HTMLElement>(null);
   // O cabeçalho veste a marca da empresa escolhida (src/client/marca.ts). Numa PF,
@@ -53,7 +56,7 @@ export default function Layout() {
         {/* Sempre duas linhas: marca + entidade + sair em cima, menu embaixo. Numa linha só
             os 8 itens + seletor + e-mail passam de 1.280px e a página ganhava rolagem
             horizontal. O menu rola dentro da própria faixa se não couber. */}
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+        <div className={cn("mx-auto flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3", largura)}>
           <NavLink
             to="/"
             className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--cab-destaque)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--cab-fundo)]"
@@ -108,10 +111,10 @@ export default function Layout() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-6 print:max-w-none print:p-0">
+      <main className={cn("mx-auto px-4 py-6 print:max-w-none print:p-0", largura)}>
         {foraDaPf ? <Navigate to="/" replace /> : <Outlet />}
       </main>
-      <footer className="mx-auto flex max-w-7xl items-center justify-end gap-2 px-4 pb-6 opacity-70 print:hidden">
+      <footer className={cn("mx-auto flex items-center justify-end gap-2 px-4 pb-6 opacity-70 print:hidden", largura)}>
         <span className="font-apoio text-[11px] uppercase tracking-[0.2em] text-muted-foreground">powered by</span>
         <img src={marca.logoPlataforma} alt={marca.plataforma} width={900} height={173} className="h-[18px] w-auto" />
       </footer>
