@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { vendidaAAurora } from "@/client/aurora/CompradorDialog";
-import { MarcaEnviada } from "@/client/aurora/enviadoVisual";
+import { corDaLinha, linhaEscura, linhaPintada, vendidaAAurora } from "@/client/aurora/CompradorDialog";
+import { estiloEnviada, MarcaEnviada } from "@/client/aurora/enviadoVisual";
 
 // Aviso na aba Compras (04/12/2026): CPF que já vendeu R$ 25 mil ou mais à empresa
 // no ano. Conta o ano inteiro, não o filtro de período da tela. Só compras
@@ -209,9 +209,11 @@ export function AvisoCpf25k({ entidadeId, ver, onVer }: {
                                     <td className="py-1.5 text-right tabular-nums">{brl(c.valor_pago)}</td>
                                     <td className="py-1.5 pl-4">
                                       {vendidaAAurora(c) ? (
-                                        <span className="inline-flex items-center gap-1.5 rounded bg-[#2F5D6A] px-1.5 py-0.5 text-white">
-                                          <MarcaEnviada /><span aria-hidden>Aurora</span>
+                                        <span className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5" style={estiloEnviada(corDaLinha(c))}>
+                                          <MarcaEnviada escura={linhaEscura(c)} /><span aria-hidden>Aurora</span>
                                         </span>
+                                      ) : linhaPintada(c) ? (
+                                        <span className="rounded px-1.5 py-0.5 font-medium" style={estiloEnviada(corDaLinha(c))}>{c.comprador}</span>
                                       ) : c.enviado ? (
                                         <span className="font-medium">{c.comprador}</span>
                                       ) : (

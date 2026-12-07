@@ -12,6 +12,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { CamposEndereco } from "@/components/CamposEndereco";
 import { ConfirmarExclusao } from "@/components/ConfirmarExclusao";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BolinhaCor, SeletorCor } from "@/client/aurora/SeletorCor";
 import IntegracoesBling from "@/client/Integracoes";
 import Usuarios from "@/client/Usuarios";
 import { Button } from "@/components/ui/button";
@@ -31,12 +32,12 @@ function useLista<T>(key: string, fn: () => PromiseLike<{ data: T[] | null; erro
 // (50 por página, com busca), não carregada inteira (13/11/2026).
 const POR_PAGINA = 50;
 
-function useClientesPagina(busca: string, pagina: number) {
+function useClientesPagina(busca: string, pagina: number, tipo: "pf" | "pj") {
   return useQuery({
-    queryKey: ["cad_clientes", busca, pagina],
+    queryKey: ["cad_clientes", tipo, busca, pagina],
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      let q = supabase.from("cliente").select("*", { count: "exact" });
+      let q = supabase.from("cliente").select("*", { count: "exact" }).eq("tipo_pessoa", tipo);
       const termo = busca.trim().replace(/[%,()]/g, " ");
       if (termo) {
         const digitos = termo.replace(/\D/g, "");
@@ -309,11 +310,12 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
   const [buscaDigitada, setBuscaDigitada] = useState("");
   const [busca, setBusca] = useState("");
   const [pagina, setPagina] = useState(0);
+  const [tipoLista, setTipoLista] = useState<"pf" | "pj">("pj");
   useEffect(() => {
     const t = setTimeout(() => { setBusca(buscaDigitada); setPagina(0); }, 300);
     return () => clearTimeout(t);
   }, [buscaDigitada]);
-  const lista = useClientesPagina(busca, pagina);
+  const lista = useClientesPagina(busca, pagina, tipoLista);
   const total = lista.data?.total ?? 0;
   const ultimaPagina = Math.max(0, Math.ceil(total / POR_PAGINA) - 1);
   const [edit, setEdit] = useState<Partial<Tables<"cliente">> | null>(null);
@@ -330,10 +332,16 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
 
   return (
     <>
+      <Tabs value={tipoLista} onValueChange={(v) => { setTipoLista(v as "pf" | "pj"); setPagina(0); }} className="mb-3">
+        <TabsList>
+          <TabsTrigger value="pj">Pessoa Jurídica</TabsTrigger>
+          <TabsTrigger value="pf">Pessoa Física</TabsTrigger>
+        </TabsList>
+      </Tabs>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Input className="w-full sm:w-80" value={buscaDigitada} onChange={(e) => setBuscaDigitada(e.target.value)} placeholder="Buscar por nome, código ou CPF/CNPJ…" aria-label="Buscar cliente" />
         <span className="text-sm tabular-nums text-muted-foreground" aria-live="polite">{lista.isSuccess ? `${total} cliente${total === 1 ? "" : "s"}` : "Carregando…"}</span>
-        {!somenteLeitura && <Button size="sm" className="ml-auto" onClick={() => setEdit({ tipo_pessoa: "pf", ativo: true })}>Novo cliente</Button>}
+        {!somenteLeitura && <Button size="sm" className="ml-auto" onClick={() => setEdit({ tipo_pessoa: tipoLista, ativo: true })}>Novo cliente</Button>}
       </div>
       <Table>
         <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nome</TableHead><TableHead>Documento</TableHead><TableHead>Cidade/UF</TableHead><TableHead>Contato</TableHead><TableHead>Situação</TableHead>{!somenteLeitura && <TableHead />}</TableRow></TableHeader>
@@ -341,7 +349,7 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
           {(lista.data?.linhas ?? []).map((x) => (
             <TableRow key={x.id} className="cursor-pointer" onClick={() => setEdit(x)}>
               <TableCell className="font-mono text-xs">{x.codigo}</TableCell>
-              <TableCell>{x.nome}</TableCell>
+              <TableCell>{x.compra_ouro && <BolinhaCor cor={x.cor} className="mr-2" />}{x.nome}</TableCell>
               <TableCell className="font-mono text-xs">{x.documento ? fmtDocumento(x.documento) : "—"}</TableCell>
               <TableCell className="text-xs">{x.cidade ? x.cidade + (x.uf ? "/" + x.uf : "") : "—"}</TableCell>
               <TableCell className="text-xs text-muted-foreground">{x.celular ? fmtTelefone(x.celular) : (x.email ?? "—")}</TableCell>
@@ -421,6 +429,14 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
                 <span className="text-xs text-muted-foreground">aparece em "Vendido para" nas Compras</span>
               </div>
             )}
+            {/* Cor da linha das compras enviadas a esta empresa (9082). */}
+            {!ehPF && f.compra_ouro && (
+              <div className="col-span-6 space-y-1">
+                <Label>Cor nas Compras</Label>
+                <SeletorCor valor={f.cor ?? null} onChange={(cor) => setEdit({ ...f, cor })} />
+                <p className="text-xs text-muted-foreground">Pinta a linha das compras vendidas a esta empresa. Sem cor, a linha fica sem destaque.</p>
+              </div>
+            )}
           </fieldset>
           {!somenteLeitura && <DialogFooter>
             <Button disabled={!f.nome || !!aviso || salvar.isPending} onClick={() => salvar.mutate({
@@ -434,6 +450,7 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
               email: f.email ?? null, email_nfe: f.email_nfe ?? null, celular: f.celular ?? null, fone: f.fone ?? null,
               ativo: f.ativo ?? true, observacao: f.observacao ?? null,
               compra_ouro: ehPF ? false : (f.compra_ouro ?? false),
+              cor: !ehPF && f.compra_ouro ? (f.cor ?? null) : null,
             })}>Salvar</Button>
           </DialogFooter>}
         </DialogContent>

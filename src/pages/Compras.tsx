@@ -25,8 +25,8 @@ import { marcaDaEmpresa } from "@/client/marca";
 import { empresaDaMarca, rotuloEntidadeCompleto } from "@/lib/entidade";
 import { linhasAurora, temDanfe, vendeParaAurora } from "@/client/aurora/linhas";
 import { VerificarEnviadas } from "@/client/aurora/VerificarEnviadas";
-import { CORES_ENVIADA, LINHA_ENVIADA, MarcaEnviada } from "@/client/aurora/enviadoVisual";
-import { CompradorDialog, vendidaAAurora } from "@/client/aurora/CompradorDialog";
+import { estiloEnviada, LINHA_ENVIADA, MarcaEnviada } from "@/client/aurora/enviadoVisual";
+import { CompradorDialog, corDaLinha, linhaEscura, linhaPintada, vendidaAAurora } from "@/client/aurora/CompradorDialog";
 import { CabecalhoOrdenavel, comparar, type Ordem } from "@/client/ordenacao";
 import { AnexosCompraDialog, type CompraDoDialog } from "@/client/remessa/AnexosCompraDialog";
 import { HistoricoRemessas, OrganizarRemessa } from "@/client/remessa/RemessaAurora";
@@ -471,8 +471,8 @@ export default function Compras() {
               <TableRow
                 key={c.id}
                 data-state={selecionadas.has(c.id!) ? "selected" : undefined}
-                className={vendidaAAurora(c) ? `cursor-pointer ${LINHA_ENVIADA}` : "cursor-pointer"}
-                style={vendidaAAurora(c) ? CORES_ENVIADA : undefined}
+                className={linhaPintada(c) ? `cursor-pointer ${LINHA_ENVIADA}` : "cursor-pointer"}
+                style={linhaPintada(c) ? estiloEnviada(corDaLinha(c)) : undefined}
                 onClick={(e) => {
                   // Botões da linha (teor, DANFE, enviado) fazem a coisa deles, não marcam.
                   if ((e.target as HTMLElement).closest("button, a, input")) return;
@@ -492,7 +492,7 @@ export default function Compras() {
                 <TableCell>
                   <div>{c.pessoa_nome}</div>
                   <div className="text-xs text-muted-foreground">{documento(c.cpf)}</div>
-                  <Selo25k marca={marca25k(c)} escuro={vendidaAAurora(c)} onVer={setVer25k} />
+                  <Selo25k marca={marca25k(c)} escuro={linhaPintada(c) && linhaEscura(c)} onVer={setVer25k} />
                 </TableCell>
                 <TableCell className="text-xs">{c.forma_pagamento?.replace("_", " + ").toUpperCase()}</TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">
@@ -515,8 +515,10 @@ export default function Compras() {
                       onClick={() => setTeorDe(c)}
                       className={c.composicao
                         ? "text-left hover:underline"
-                        : vendidaAAurora(c)
-                          ? "rounded border border-dashed border-amber-200/70 px-1.5 py-0.5 text-amber-200 hover:bg-white/10"
+                        : linhaPintada(c)
+                          ? linhaEscura(c)
+                            ? "rounded border border-dashed border-amber-200/70 px-1.5 py-0.5 text-amber-200 hover:bg-white/10"
+                            : "rounded border border-dashed border-amber-800/70 px-1.5 py-0.5 text-amber-900 hover:bg-black/10"
                           : "rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
                     >
                       {composicaoBr(c.composicao) ?? "Informar teor"}
@@ -563,7 +565,7 @@ export default function Compras() {
                   ) : somenteLeitura ? (
                     vendidaAAurora(c) ? (
                       <span className="inline-flex items-center gap-1.5 font-medium" title="Enviada à Aurora (Alpha Minerals)">
-                        <MarcaEnviada />
+                        <MarcaEnviada escura={linhaEscura(c)} />
                       </span>
                     ) : c.enviado ? (
                       <span className="font-medium" title={`Vendida para ${c.comprador}`}>{c.comprador}</span>
@@ -578,12 +580,14 @@ export default function Compras() {
                       title={vendidaAAurora(c) ? "Enviada à Aurora (Alpha Minerals) — clique para mudar"
                         : c.enviado ? `Vendida para ${c.comprador} — clique para mudar` : "Marcar para quem foi vendida"}
                       className={vendidaAAurora(c)
-                        ? "inline-flex items-center whitespace-nowrap rounded border border-white/40 px-1.5 py-0.5 font-medium text-white hover:bg-white/10"
-                        : c.enviado
-                          ? "max-w-[12rem] truncate rounded border px-2 py-0.5 text-left font-medium hover:bg-muted"
-                          : "rounded border px-2 py-0.5 text-muted-foreground hover:bg-muted"}
+                        ? "inline-flex items-center whitespace-nowrap rounded border border-current/40 px-1.5 py-0.5 font-medium hover:bg-black/10"
+                        : linhaPintada(c)
+                          ? "max-w-[12rem] truncate rounded border border-current/40 px-2 py-0.5 text-left font-medium hover:bg-black/10"
+                          : c.enviado
+                            ? "max-w-[12rem] truncate rounded border px-2 py-0.5 text-left font-medium hover:bg-muted"
+                            : "rounded border px-2 py-0.5 text-muted-foreground hover:bg-muted"}
                     >
-                      {vendidaAAurora(c) ? <MarcaEnviada /> : c.enviado ? c.comprador : "Não"}
+                      {vendidaAAurora(c) ? <MarcaEnviada escura={linhaEscura(c)} /> : c.enviado ? c.comprador : "Não"}
                     </button>
                   )}
                 </TableCell>

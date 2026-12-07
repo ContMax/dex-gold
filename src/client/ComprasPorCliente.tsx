@@ -5,8 +5,8 @@ import { fetchAll } from "@/lib/fetchAll";
 import { brl, data as fmtData, documento, num } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTeoresCompra } from "@/client/TeorCompra";
-import { CORES_ENVIADA, LINHA_ENVIADA, LOGO_ALPHA, MarcaEnviada } from "@/client/aurora/enviadoVisual";
-import { vendidaAAurora } from "@/client/aurora/CompradorDialog";
+import { estiloEnviada, LINHA_ENVIADA, LOGO_ALPHA, MarcaEnviada } from "@/client/aurora/enviadoVisual";
+import { corDaLinha, linhaEscura, linhaPintada, vendidaAAurora } from "@/client/aurora/CompradorDialog";
 import { CabecalhoOrdenavel, comparar, type Ordem } from "@/client/ordenacao";
 
 // Compras agrupadas por cliente no período do filtro (05/11/2026): as datas
@@ -29,6 +29,9 @@ type Grupo = {
   semTeor: boolean;
   enviadas: number; // à Aurora
   outras: number; // vendidas a outra empresa (9077)
+  pintadas: number; // linhas com cor (Aurora ou empresa com cor, 9082)
+  cores: Set<string>;
+  comprador: string | null;
 };
 
 type ColunaOrdem = "cliente" | "peso" | "valor";
@@ -75,12 +78,13 @@ export function ComprasPorCliente({ compras, aurora, entidadeId, de, ate, vazio 
   for (const c of compras) {
     // O CPF/CNPJ é o que diz "mesmo cliente": vem em toda compra, e cliente_id/pessoa_id variam conforme a origem.
     const chave = c.cpf?.replace(/\D/g, "") || c.pessoa_id || c.cliente_id || c.pessoa_nome || c.id!;
-    const g: Grupo = grupos.get(chave) ?? { chave, nome: c.pessoa_nome, cpf: c.cpf, compras: 0, datas: [], peso: 0, valor: 0, gramas: new Map(), semTeor: false, enviadas: 0, outras: 0 };
+    const g: Grupo = grupos.get(chave) ?? { chave, nome: c.pessoa_nome, cpf: c.cpf, compras: 0, datas: [], peso: 0, valor: 0, gramas: new Map(), semTeor: false, enviadas: 0, outras: 0, pintadas: 0, cores: new Set(), comprador: null };
     g.compras += 1;
     if (c.data) g.datas.push(c.data);
     g.peso += c.peso_ouro_g ?? 0; // só o ouro; prata/outros estão nas gramas por teor
     g.valor += c.valor_pago ?? 0;
     // Aurora e outra empresa (9077) contam separado: só a Aurora pinta a linha.
+    if (linhaPintada(c)) { g.pintadas += 1; g.cores.add(corDaLinha(c) ?? ""); g.comprador ??= c.comprador; }
     if (vendidaAAurora(c)) g.enviadas += 1;
     else if (c.enviado) g.outras += 1;
     const doItem = itensPorCompra.get(c.id!);
@@ -124,9 +128,11 @@ export function ComprasPorCliente({ compras, aurora, entidadeId, de, ate, vazio 
           <TableRow><TableCell colSpan={colunas} className="text-center text-muted-foreground">{vazio}</TableCell></TableRow>
         )}
         {linhas.map((g) => {
-          const todas = aurora && g.enviadas > 0 && g.enviadas === g.compras;
+          const todas = aurora && g.pintadas > 0 && g.pintadas === g.compras && g.cores.size === 1;
+          const cor = todas ? ([...g.cores][0] || null) : null;
+          const todasAurora = g.enviadas === g.compras;
           return (
-          <TableRow key={g.chave} className={todas ? LINHA_ENVIADA : undefined} style={todas ? CORES_ENVIADA : undefined}>
+          <TableRow key={g.chave} className={todas ? LINHA_ENVIADA : undefined} style={todas ? estiloEnviada(cor) : undefined}>
             <TableCell>
               <div>{g.nome}</div>
               <div className="text-xs text-muted-foreground">{documento(g.cpf)}</div>
@@ -149,9 +155,13 @@ export function ComprasPorCliente({ compras, aurora, entidadeId, de, ate, vazio 
             <TableCell className="text-right font-medium tabular-nums">{brl(g.valor)}</TableCell>
             {aurora && (
               <TableCell className="text-xs">
-                {todas ? (
+                {todas && !todasAurora ? (
+                  <span className="font-medium" title={`${g.compras} compras vendidas para ${g.comprador}`}>
+                    {g.comprador}{g.compras > 1 ? ` (${g.compras})` : ""}
+                  </span>
+                ) : todas ? (
                   <span className="inline-flex items-center gap-1.5 font-medium" title={g.compras === 1 ? "Enviada à Aurora (Alpha Minerals)" : `As ${g.compras} compras enviadas à Aurora (Alpha Minerals)`}>
-                    <MarcaEnviada texto={g.compras === 1 ? "Sim, enviada à Aurora" : `Todas as ${g.compras} enviadas à Aurora`} />
+                    <MarcaEnviada escura={linhaEscura({ enviado: true, comprador_documento: null, comprador_cor: cor })} texto={g.compras === 1 ? "Sim, enviada à Aurora" : `Todas as ${g.compras} enviadas à Aurora`} />
                   </span>
                 ) : g.enviadas > 0 ? (
                   <span className="inline-flex items-center gap-1.5 rounded bg-[#2F5D6A] px-1.5 py-0.5 font-medium tabular-nums text-white" title={`${g.enviadas} de ${g.compras} compras enviadas à Aurora`}>

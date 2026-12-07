@@ -682,6 +682,7 @@ export type Database = {
           complemento: string | null
           compra_ouro: boolean
           contribuinte: string | null
+          cor: string | null
           created_at: string
           data_nascimento: string | null
           documento: string | null
@@ -712,6 +713,7 @@ export type Database = {
           complemento?: string | null
           compra_ouro?: boolean
           contribuinte?: string | null
+          cor?: string | null
           created_at?: string
           data_nascimento?: string | null
           documento?: string | null
@@ -741,6 +743,7 @@ export type Database = {
           complemento?: string | null
           compra_ouro?: boolean
           contribuinte?: string | null
+          cor?: string | null
           created_at?: string
           data_nascimento?: string | null
           documento?: string | null
@@ -3732,6 +3735,7 @@ export type Database = {
           competencia: string | null
           composicao: string | null
           comprador: string | null
+          comprador_cor: string | null
           comprador_documento: string | null
           comprador_id: string | null
           comprador_nome: string | null
