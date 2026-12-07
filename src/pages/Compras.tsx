@@ -668,7 +668,6 @@ function CelulaRemessa({ compra, pendencia, carregando, onAbrir }: {
       <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground"
         title={`Está na remessa nº ${remessa}${pendencia?.remessa_comprador ? ` (${pendencia.remessa_comprador})` : ""}`}>
         remessa nº {remessa}
-        {pendencia?.remessa_comprador && !/AURORA/i.test(pendencia.remessa_comprador) && ` · ${pendencia.remessa_comprador}`}
       </span>
     )}
     </span>
