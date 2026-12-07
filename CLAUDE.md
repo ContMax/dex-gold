@@ -124,7 +124,11 @@ clicar no "Não"/"Sim" abre a escolha do comprador — um cliente com **"Compra 
 (`cliente.compra_ouro`, Cadastros → Clientes; hoje só a AURORA) ou um nome livre
 (`compra.comprador_nome`, fica só na compra; empresa se cadastra em Clientes). Trigger
 `compra_comprador`: enviado sem comprador = AURORA (remessa, "Marcar enviadas" e Verificar
-enviadas só gravam `enviado`); não enviado = sem comprador. Cor e logo da Alpha só para a Aurora
+enviadas só gravam `enviado`); não enviado = sem comprador. **Cor por empresa compradora** (07/12/2026, `9082`): `cliente.cor` (#RRGGBB, Cadastros → Clientes → PJ com
+"Compra nosso ouro": bolinha, hex e Copiar; lista dividida em Pessoa Jurídica · Pessoa Física) chega em
+`vw_compra.comprador_cor`; a linha enviada é pintada com ela (`estiloEnviada` em `enviadoVisual.tsx`, texto claro/escuro
+pela luminância; `linhaPintada` em `CompradorDialog.tsx`). Empresa sem cor = sem destaque; a Aurora vem com #2F5D6A.
+Cor e logo da Alpha só para a Aurora
 (`vendidaAAurora`, pelo `vw_compra.comprador_documento`); vendida a outra empresa mostra o nome,
 fica fora do Verificar enviadas e da remessa. **Verificar enviadas** (`src/client/aurora/VerificarEnviadas.tsx`): a
 planilha da Aurora é uma só e cumulativa, então ele lê a planilha **baixada** (CSV ou .xlsx;

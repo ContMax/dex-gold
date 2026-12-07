@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/queryClient";
 import { brl, data as fmtData } from "@/lib/format";
+import { corEhEscura, corValida } from "@/client/aurora/enviadoVisual";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +16,14 @@ export const CNPJ_AURORA = "52285473000186";
 /** A compra foi vendida à Aurora (cor e logo da Alpha na linha). */
 export const vendidaAAurora = (c: Pick<Views<"vw_compra">, "enviado" | "comprador_documento">) =>
   !!c.enviado && c.comprador_documento === CNPJ_AURORA;
+
+type CompraCor = Pick<Views<"vw_compra">, "enviado" | "comprador_documento" | "comprador_cor">;
+/** A linha é pintada: enviada à Aurora ou a uma empresa com cor cadastrada (9082). */
+export const linhaPintada = (c: CompraCor) => !!c.enviado && (c.comprador_documento === CNPJ_AURORA || corValida(c.comprador_cor));
+/** Cor da linha pintada (fundo); `null` cai no padrão da Alpha. */
+export const corDaLinha = (c: CompraCor) => c.comprador_cor ?? null;
+/** Fundo escuro? (texto branco e logo clara) */
+export const linhaEscura = (c: CompraCor) => corEhEscura(corDaLinha(c));
 
 const OUTRA = "__outra__";
 
