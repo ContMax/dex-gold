@@ -149,8 +149,8 @@ export default function Usuarios() {
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="u-senha">Senha</Label>
-                    <div className="flex gap-2">
-                      <Input id="u-senha" autoComplete="new-password" className="font-mono" value={edit.senha ?? ""} onChange={(e) => setEdit({ ...edit, senha: e.target.value })} />
+                    <div className="flex flex-wrap gap-2">
+                      <Input id="u-senha" autoComplete="new-password" className="min-w-[10rem] flex-1 font-mono" value={edit.senha ?? ""} onChange={(e) => setEdit({ ...edit, senha: e.target.value })} />
                       <Button type="button" variant="outline" onClick={() => setEdit({ ...edit, senha: gerarSenha() })}>Gerar</Button>
                       <Button type="button" variant="outline" onClick={() => navigator.clipboard.writeText(edit.senha ?? "").then(() => toast.success("Senha copiada."))}>Copiar</Button>
                     </div>

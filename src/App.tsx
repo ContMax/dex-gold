@@ -77,7 +77,7 @@ export default function App() {
             </Route>
           </Routes>
         </BrowserRouter>
-        <Toaster richColors position="top-right" closeButton duration={8000} />
+        <Toaster richColors position="top-right" closeButton duration={8000} mobileOffset={{ top: 72, left: 8, right: 8 }} />
       </AuthProvider>
     </QueryClientProvider>
   );

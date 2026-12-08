@@ -105,7 +105,8 @@ export function Medida({ rotulo, valor, cor, negativo, forte }: { rotulo: string
         {cor && <span className="size-2 rounded-sm" style={{ background: cor }} aria-hidden />}
         {rotulo}
       </dt>
-      <dd className={cn("mt-1 truncate tabular-nums", forte ? "text-xl font-semibold" : "text-lg font-medium", negativo && "text-rose-700")}>{valor}</dd>
+      {/* Dinheiro nunca é cortado com reticências: no celular o número diminui um passo e cabe inteiro. */}
+      <dd className={cn("mt-1 whitespace-nowrap tabular-nums", forte ? "text-lg font-semibold sm:text-xl" : "text-base font-medium sm:text-lg", negativo && "text-rose-700")}>{valor}</dd>
     </div>
   );
 }

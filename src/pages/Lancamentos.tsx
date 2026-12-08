@@ -195,7 +195,7 @@ function LancamentosEmpresa({ ehPF }: { ehPF: boolean }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-2">
+        <div className="min-w-0 max-w-full space-y-2">
           <h1 className="titulo-pagina">Pagar / Receber</h1>
           <Tabs value={aba} onValueChange={trocarAba}>
             <TabsList>
@@ -213,7 +213,7 @@ function LancamentosEmpresa({ ehPF }: { ehPF: boolean }) {
           </Tabs>
         </div>
         {!somenteLeitura && ehLista && (
-          <Button onClick={() => setEditar("")} disabled={!entidadeId}>Novo lançamento</Button>
+          <Button className="w-full sm:w-auto" onClick={() => setEditar("")} disabled={!entidadeId}>Novo lançamento</Button>
         )}
       </div>
 
@@ -226,16 +226,17 @@ function LancamentosEmpresa({ ehPF }: { ehPF: boolean }) {
           <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar descrição, NF…" aria-label="Buscar lançamento" className="pl-8" />
         </div>
         <Select value={situacao} onValueChange={(v) => { setSituacao(v as Situacao); setCategoria("todas"); }}>
-          <SelectTrigger className="w-40" aria-label="Situação"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[calc(50%-0.375rem)] sm:w-40" aria-label="Situação"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="abertos">Em aberto</SelectItem>
             <SelectItem value="pagos">{natureza === "pagar" ? "Pagos" : "Recebidos"}</SelectItem>
             <SelectItem value="todos">Todos</SelectItem>
           </SelectContent>
         </Select>
-        <FiltroPeriodo datasAcima />
+        {/* No celular: situação e categoria lado a lado, o período na linha de baixo. */}
+        <div className="max-sm:order-last max-sm:w-full"><FiltroPeriodo datasAcima /></div>
         <Select value={categoria} onValueChange={setCategoria}>
-          <SelectTrigger className="w-56" aria-label="Categoria"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[calc(50%-0.375rem)] sm:w-56" aria-label="Categoria"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="todas">Todas as categorias</SelectItem>
             {categoriasVistas.map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}
@@ -244,6 +245,65 @@ function LancamentosEmpresa({ ehPF }: { ehPF: boolean }) {
       </div>
 
       <div className="rounded-md border bg-background">
+        {/* Celular: cada título é uma linha de movimento. O que é, quando vence e quanto;
+            embaixo, a situação e as ações — pagar/receber à direita, longe do cancelar. */}
+        <ul className="divide-y md:hidden">
+          {lancamentos.isLoading && <li className="p-4 text-center text-sm text-muted-foreground">Carregando…</li>}
+          {!lancamentos.isLoading && linhas.length === 0 && (
+            <li className="p-4 text-center text-sm text-muted-foreground">
+              {termo ? `Nada encontrado para “${busca.trim()}”.` : pagos ? "Nada pago neste período." : situacao === "todos" ? "Nenhum lançamento." : `Nada ${verbo}.`}
+            </li>
+          )}
+          {pag.visiveis.map((l) => {
+            const autor = autores.data?.[l.id!];
+            const aberto = (l.saldo ?? 0) > 0 && !pagos;
+            const falta = aberto && (l.valor_baixado ?? 0) > 0 ? l.saldo : null;
+            const aviso = aberto ? avisoVencimento(l.vencimento, hojeIso) : null;
+            const podeEditar = !somenteLeitura && !l.automatico;
+            return (
+              <li key={l.id} className="px-3 py-3 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-medium leading-snug">{l.descricao}</p>
+                    <p className={cn("mt-0.5 text-xs tabular-nums", aviso ? `font-medium ${aviso.cor}` : "text-muted-foreground")}>
+                      {pagos ? (natureza === "pagar" ? "Pago em" : "Recebido em") : "Vence"} {fmtData(pagos ? l.ultima_baixa : l.vencimento)}
+                      {aviso && ` · ${aviso.texto}`}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-base font-semibold tabular-nums leading-snug">{brl(l.valor)}</p>
+                    {falta !== null && <p className="text-xs tabular-nums text-amber-700 dark:text-amber-400">falta {brl(falta)}</p>}
+                  </div>
+                </div>
+                <p className="mt-1 break-words text-xs text-muted-foreground">
+                  {[
+                    l.categoria_nome,
+                    l.automatico ? "gerado pelo sistema" : autor ? `lançado por ${autor.autor ?? "—"} em ${fmtData(autor.lancado_em?.slice(0, 10))}` : "lançado à mão",
+                    !l.automatico && (l.parcela_total ?? 1) > 1 ? textoParcela(l, ateQuando.data?.get(l.id!)) : null,
+                    !l.automatico ? l.documento : null,
+                  ].filter(Boolean).join(" · ")}
+                </p>
+                <div className="mt-2 flex min-h-9 items-center gap-1">
+                  <SituacaoBadge situacao={l.situacao} />
+                  {podeEditar && <Button size="sm" variant="ghost" className="ml-1" onClick={() => setEditar(l.id!)}>Editar</Button>}
+                  {podeEditar && (l.valor_baixado ?? 0) === 0 && (
+                    <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setCancelar(l)}>Cancelar</Button>
+                  )}
+                  {!somenteLeitura && (l.saldo ?? 0) > 0 && (
+                    <Button className="ml-auto" onClick={() => setBaixar(l)}>{natureza === "pagar" ? "Pagar" : "Receber"}</Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+          {linhas.length > 0 && (
+            <li className="flex items-baseline justify-between gap-3 bg-muted/40 px-3 py-2.5 text-sm font-medium">
+              <span>{pagos ? (natureza === "pagar" ? "Total pago" : "Total recebido") : situacao === "todos" ? "Total" : `Total ${verbo}`} · {linhas.length} lançamento{linhas.length === 1 ? "" : "s"}</span>
+              <span className="tabular-nums">{brl(total)}</span>
+            </li>
+          )}
+        </ul>
+        <div className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -320,6 +380,7 @@ function LancamentosEmpresa({ ehPF }: { ehPF: boolean }) {
             )}
           </TableBody>
         </Table>
+        </div>
         <Paginacao {...pag} />
       </div>
       </>)}

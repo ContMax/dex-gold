@@ -78,7 +78,7 @@ export function PesoVendaDialog({ venda, onClose }: { venda: { id: string; numer
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="max-h-[50vh] space-y-3 overflow-y-auto p-1">
+          <div className="max-h-[50dvh] space-y-3 overflow-y-auto p-1">
             {itens.isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
             {itens.isError && <p className="text-sm text-destructive">{itens.error.message}</p>}
             {itens.isSuccess && linhas.length === 0 && <p className="text-sm text-muted-foreground">Esta venda não tem itens com peso.</p>}

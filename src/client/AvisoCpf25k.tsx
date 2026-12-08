@@ -124,7 +124,7 @@ export function AvisoCpf25k({ entidadeId, ver, onVer }: {
       </div>
 
       <Dialog open={ver !== null} onOpenChange={(aberto) => !aberto && onVer(null)}>
-        <DialogContent className="flex max-h-[85vh] max-w-3xl flex-col">
+        <DialogContent className="flex max-h-[85dvh] max-w-3xl flex-col">
           <DialogHeader>
             <DialogTitle>CPF a partir de R$ 25 mil em {ano}</DialogTitle>
             {/* Só para leitor de tela (o Radix pede uma descrição). */}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { supabase, type Views } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetchAll";
@@ -85,20 +86,20 @@ export default function Vendas() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="titulo-pagina">Vendas</h1>
         {!somenteLeitura && (
-          <div className="flex gap-2">
-            <Button variant="outline" asChild><Link to="/vendas/importar">Importar NF-e</Link></Button>
-            <Button asChild><Link to="/vendas/nova">Nova venda</Link></Button>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <Button variant="outline" asChild className="flex-1 sm:flex-none"><Link to="/vendas/importar">Importar NF-e</Link></Button>
+            <Button asChild className="flex-1 sm:flex-none"><Link to="/vendas/nova">Nova venda</Link></Button>
           </div>
         )}
       </div>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-wrap items-start gap-3">
+        <div className="flex w-full flex-wrap items-start gap-3 sm:w-auto">
           <FiltroPeriodo />
           <Select value={situacao} onValueChange={(v) => setSituacao(v as FiltroSituacao)}>
-            <SelectTrigger className="w-40" aria-label="Situação"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-40" aria-label="Situação"><SelectValue /></SelectTrigger>
             <SelectContent>
               {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
             </SelectContent>
@@ -112,6 +113,68 @@ export default function Vendas() {
         )}
       </div>
       <div className="rounded-md border bg-background">
+        {/* Celular: cada venda é uma linha de movimento, com os itens por extenso. */}
+        <ul className="divide-y md:hidden">
+          {vendas.isLoading && <li className="p-4 text-center text-sm text-muted-foreground">Carregando…</li>}
+          {!vendas.isLoading && linhas.length === 0 && (
+            <li className="p-4 text-center text-sm text-muted-foreground">Nenhuma venda{VAZIO[situacao]} desta empresa {frase}.</li>
+          )}
+          {linhas.map((v) => {
+            const ativa = !somenteLeitura && v.situacao !== "cancelada";
+            return (
+              <li key={v.id} className="px-3 py-3 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-medium leading-snug">{v.cliente_nome ?? "Consumidor final"}</p>
+                    <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                      {fmtData(v.data)} · nº {v.numero}
+                      {v.cliente_documento && <> · <span className="whitespace-nowrap">{documento(v.cliente_documento)}</span></>}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-base font-semibold tabular-nums leading-snug">{brl(v.total)}</p>
+                    {(v.desconto ?? 0) > 0 && <p className="text-xs tabular-nums text-muted-foreground">desc. {brl(v.desconto)}</p>}
+                  </div>
+                </div>
+                {v.resumo_itens && <p className="mt-1.5 break-words text-xs">{v.resumo_itens}</p>}
+                <dl className="mt-2.5 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-xs">
+                  <dt className="text-muted-foreground">Peso</dt>
+                  <dd className="tabular-nums">
+                    {ativa ? (
+                      <button type="button" className="alvo-toque inline-flex items-center gap-1 rounded-md border px-2 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Alterar peso da venda nº ${v.numero}`} onClick={() => setPesando(v)}>
+                        <span><PesoDaVenda v={v} /></span>
+                        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                      </button>
+                    ) : <PesoDaVenda v={v} />}
+                    {v.teores && <span className="ml-2 text-muted-foreground">{v.teores}</span>}
+                  </dd>
+                  <dt className="text-muted-foreground">Recebimento</dt>
+                  <dd>{rotuloForma(v.forma_recebimento)} · {v.a_prazo ? `a prazo, vence ${fmtData(v.vencimento)}` : "à vista"}</dd>
+                  {v.titulo_situacao && <>
+                    <dt className="text-muted-foreground">Status</dt>
+                    <dd>
+                      {ativa && v.lancamento_id && v.titulo_situacao !== "cancelado" ? (
+                        <button type="button" className="alvo-toque inline-flex items-center gap-1 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          aria-label={`Alterar status da venda nº ${v.numero}`} onClick={() => setStatus(v)}>
+                          <SituacaoBadge situacao={v.titulo_situacao} />
+                          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                        </button>
+                      ) : <SituacaoBadge situacao={v.titulo_situacao} />}
+                    </dd>
+                  </>}
+                </dl>
+                {(v.situacao !== "confirmada" || ativa) && (
+                  <div className="mt-2 flex min-h-9 items-center justify-between gap-2">
+                    {v.situacao !== "confirmada" ? <SituacaoBadge situacao={v.situacao} /> : <span />}
+                    {ativa && <Button variant="ghost" size="sm" className="-mr-2 text-muted-foreground" onClick={() => { setCancelando(v); setMotivo(""); }}>Cancelar venda</Button>}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -181,6 +244,7 @@ export default function Vendas() {
             ))}
           </TableBody>
         </Table>
+        </div>
       </div>
 
       {status && (

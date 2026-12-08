@@ -63,7 +63,7 @@ export default function Notificacoes() {
           id={painelId}
           role="dialog"
           aria-label="Avisos"
-          className="absolute right-0 top-full z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] origin-top-right overflow-hidden rounded-lg border bg-background text-foreground shadow-lg duration-150 animate-in fade-in zoom-in-95 motion-reduce:animate-none"
+          className="fixed inset-x-2 top-[calc(4.25rem+env(safe-area-inset-top))] z-50 origin-top overflow-hidden sm:left-auto sm:right-4 sm:w-96 lg:absolute lg:right-0 lg:top-full lg:mt-2 lg:origin-top-right rounded-lg border bg-background text-foreground shadow-lg duration-150 animate-in fade-in zoom-in-95 motion-reduce:animate-none"
         >
           <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
             <h2 className="text-sm font-semibold">Avisos</h2>
@@ -77,7 +77,7 @@ export default function Notificacoes() {
           {avisos.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">Nada novo por aqui.</p>
           ) : (
-            <ul className="max-h-[min(28rem,70vh)] divide-y overflow-y-auto">
+            <ul className="max-h-[min(28rem,60dvh)] divide-y overflow-y-auto overscroll-contain">
               {avisos.map((n) => (
                 <li key={n.id}>
                   <button type="button" onClick={() => handleAbrir(n)}

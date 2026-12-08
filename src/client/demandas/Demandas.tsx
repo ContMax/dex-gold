@@ -148,6 +148,41 @@ export default function Demandas() {
         <DemandasFixas demandas={demandas.data ?? []} empresa={nomeEmpresa} responsavel={nomePessoa} onAbrirDemanda={setAberta} />
       ) : (
         <div className="rounded-md border bg-background">
+          {/* Celular: a caixa de concluir tem a área dela (44px); o resto da linha abre a demanda. */}
+          <ul className="divide-y md:hidden">
+            {demandas.isLoading && <li className="p-4 text-center text-sm text-muted-foreground">Carregando…</li>}
+            {!demandas.isLoading && lista.length === 0 && (
+              <li className="px-4 py-8 text-center text-sm text-muted-foreground">
+                {aba === "minhas" ? "Nenhuma demanda com você." : "Nenhuma demanda com estes filtros."}
+              </li>
+            )}
+            {lista.map((d) => (
+              <li key={d.id} className="flex items-start gap-1 py-1 pl-1 pr-3">
+                <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
+                  <CheckConcluir demanda={d} className="size-5" />
+                </label>
+                <button type="button" onClick={() => setAberta(d)}
+                  className="min-w-0 flex-1 rounded-md py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className="flex items-start justify-between gap-3">
+                    <span className={cn("min-w-0 break-words font-medium leading-snug", d.situacao === "concluida" && "text-muted-foreground line-through")}>
+                      {d.titulo}
+                      {d.modelo_id && <Repeat className="ml-1.5 inline size-3.5 text-muted-foreground" aria-label="Demanda fixa" />}
+                    </span>
+                    <span className="shrink-0"><SituacaoDemanda situacao={d.situacao} /></span>
+                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    <span className={cn("tabular-nums", atrasada(d) && "font-medium text-rose-700 dark:text-rose-400")}>
+                      {d.prazo ? `${atrasada(d) ? "Atrasada, era para" : "Prazo"} ${fmtData(d.prazo)}` : "Sem prazo"}
+                    </span>
+                    {" · "}{nomeEmpresa(d.entidade_id)}
+                    {!funcionario && <>{" · "}{nomePessoa(d.responsavel_id)}</>}
+                    {" · "}<span className={corPrioridade[d.prioridade]}>{rotuloPrioridade[d.prioridade]}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -185,6 +220,7 @@ export default function Demandas() {
               ))}
             </TableBody>
           </Table>
+          </div>
         </div>
       )}
 
@@ -211,7 +247,7 @@ function Segmento<T extends string>({ rotulo, valor, opcoes, onChange }: { rotul
           aria-checked={valor === v}
           onClick={() => onChange(v)}
           className={cn(
-            "rounded px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "rounded px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:px-4 [@media(pointer:coarse)]:py-2.5",
             valor === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >

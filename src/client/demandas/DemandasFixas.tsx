@@ -137,7 +137,7 @@ function ModeloDialog({ modelo, onClose }: { modelo: Modelo | null; onClose: () 
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{modelo ? "Demanda fixa" : "Nova demanda fixa"}</DialogTitle>
           <DialogDescription>

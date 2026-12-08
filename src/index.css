@@ -34,14 +34,36 @@
   ::selection { background-color: rgb(194 165 101 / 0.35); }
   /* A Regra da Coluna Tabular (DESIGN.md): valor em tabela não dança de largura. */
   table { font-variant-numeric: tabular-nums; }
+  /* O Safari do iPhone amplia a página ao focar campo com menos de 16px e não volta:
+     é daí que vinha boa parte do "arrastar para o lado". Vale para todo campo, inclusive
+     os que a tela encolheu com text-xs. */
+  @media (max-width: 767px) and (pointer: coarse) {
+    input, select, textarea { font-size: 16px !important; }
+  }
 }
 
 @layer components {
   /* Título de página: a voz da marca no miolo. Cormorant tem olho pequeno, por isso
      2rem — em 1.5rem, o tamanho antigo em sans, ela lia menor que o título de cartão. */
   .titulo-pagina {
-    @apply font-marca text-[2rem] font-semibold leading-[1.1] text-grafite;
+    @apply font-marca text-[1.75rem] font-semibold leading-[1.1] text-grafite sm:text-[2rem];
     text-wrap: balance;
+  }
+
+  /* Alvo de toque: em tela de dedo, todo controle pequeno ganha 44px de área. */
+  /* Alvo de toque: em tela de dedo, o controle pequeno ganha 44px de área sem mudar de
+     tamanho — a área extra é invisível e fica em volta dele. */
+  @media (pointer: coarse) {
+    .alvo-toque { position: relative; }
+    .alvo-toque::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
   }
 
   /* Entrada da primeira carga: sobe 6px e aparece, em cascata curta pelo --atraso.

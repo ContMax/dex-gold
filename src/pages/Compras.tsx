@@ -70,6 +70,16 @@ function FiltroCabecalho({ rotulo, valor, padrao, opcoes, onChange }: {
 
 type ColunaOrdem = "data" | "cliente" | "peso";
 
+// No celular não há cabeçalho de coluna para clicar: a ordem vem de uma lista.
+const ORDENS: { valor: string; rotulo: string; ordem: Ordem<ColunaOrdem> }[] = [
+  { valor: "data:desc", rotulo: "Mais recentes", ordem: { coluna: "data", asc: false } },
+  { valor: "data:asc", rotulo: "Mais antigas", ordem: { coluna: "data", asc: true } },
+  { valor: "cliente:asc", rotulo: "Cliente A→Z", ordem: { coluna: "cliente", asc: true } },
+  { valor: "cliente:desc", rotulo: "Cliente Z→A", ordem: { coluna: "cliente", asc: false } },
+  { valor: "peso:desc", rotulo: "Maior peso", ordem: { coluna: "peso", asc: false } },
+  { valor: "peso:asc", rotulo: "Menor peso", ordem: { coluna: "peso", asc: true } },
+];
+
 const VAZIO: Record<FiltroSituacao, string> = { confirmada: " confirmada", cancelada: " cancelada", todas: "" };
 
 // Busca sem acento e sem caixa; com dígitos, procura também no CPF.
@@ -282,14 +292,97 @@ export default function Compras() {
     }
   };
 
+  // Teor, DANFE e "Vendido para" aparecem na tabela e na lista do celular: uma definição só.
+  // vw_compra escreve "18k 3.7 g"; na tela, vírgula decimal.
+  const celulaTeor = (c: Compra) => (
+    <>
+    {c.situacao === "cancelada" ? (
+      <span className="text-muted-foreground">{composicaoBr(c.composicao) ?? "—"}</span>
+    ) : somenteLeitura ? (
+      composicaoBr(c.composicao) ?? <span className="text-muted-foreground">pendente</span>
+    ) : (
+      <button
+        type="button"
+        onClick={() => setTeorDe(c)}
+        className={c.composicao
+          ? "alvo-toque text-left underline decoration-dotted underline-offset-2 md:no-underline md:hover:underline"
+          : linhaPintada(c)
+            ? linhaEscura(c)
+              ? "rounded border border-dashed border-amber-200/70 px-1.5 py-0.5 text-amber-200 hover:bg-white/10"
+              : "rounded border border-dashed border-amber-800/70 px-1.5 py-0.5 text-amber-900 hover:bg-black/10"
+            : "rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
+      >
+        {composicaoBr(c.composicao) ?? "Informar teor"}
+      </button>
+    )}
+    </>
+  );
+  // Nota cancelada não tem DANFE para baixar.
+  const botaoDanfe = (c: Compra) => (
+    <>
+    {c.nf_entrada_chave && c.situacao !== "cancelada" && (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="alvo-toque h-6 w-6 text-muted-foreground hover:text-foreground"
+        aria-label="Baixar DANFE"
+        title="Baixar DANFE (PDF)"
+        disabled={danfeDe !== null}
+        onClick={() => handleDanfe(c.id!)}
+      >
+        {danfeDe === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
+      </Button>
+    )}
+    </>
+  );
+  // Cancelada nunca é enviada à Aurora (9062): nem marca nem botão.
+  const celulaEnviado = (c: Compra) => (
+    <>
+    {c.situacao === "cancelada" ? (
+      <span className="text-muted-foreground">—</span>
+    ) : somenteLeitura ? (
+      vendidaAAurora(c) ? (
+        <span className="inline-flex items-center gap-1.5 font-medium" title="Enviada à Aurora (Alpha Minerals)">
+          <MarcaEnviada escura={linhaEscura(c)} />
+        </span>
+      ) : c.enviado ? (
+        <span className="font-medium" title={`Vendida para ${c.comprador}`}>{c.comprador}</span>
+      ) : (
+        <span className="text-muted-foreground">Não</span>
+      )
+    ) : (
+      <button
+        type="button"
+        onClick={() => setCompradorDe(c)}
+        aria-haspopup="dialog"
+        title={vendidaAAurora(c) ? "Enviada à Aurora (Alpha Minerals) — clique para mudar"
+          : c.enviado ? `Vendida para ${c.comprador} — clique para mudar` : "Marcar para quem foi vendida"}
+        className={cn("alvo-toque", vendidaAAurora(c)
+          ? "inline-flex items-center whitespace-nowrap rounded border border-current/40 px-1.5 py-0.5 font-medium hover:bg-black/10"
+          : linhaPintada(c)
+            ? "max-w-[12rem] truncate rounded border border-current/40 px-2 py-0.5 text-left font-medium hover:bg-black/10"
+            : c.enviado
+              ? "max-w-[12rem] truncate rounded border px-2 py-0.5 text-left font-medium hover:bg-muted"
+              : "rounded border px-2 py-0.5 text-muted-foreground hover:bg-muted")}
+      >
+        {vendidaAAurora(c) ? <MarcaEnviada escura={linhaEscura(c)} /> : c.enviado ? c.comprador : "Não"}
+      </button>
+    )}
+    </>
+  );
+  const abrirAnexos = (c: Compra, p: Pendencia | undefined) =>
+    setAnexosDe({ id: c.id!, data: c.data, pessoa_nome: c.pessoa_nome, nf_entrada: c.nf_entrada, tem_chave: p?.tem_chave ?? !!c.nf_entrada_chave });
+  const textoVazio = termo ? `Nenhuma compra de “${busca.trim()}” ${frase}.` : `Nenhuma compra${VAZIO[situacao]} desta empresa ${frase}.`;
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="titulo-pagina">Compras</h1>
         {!somenteLeitura && (
-          <div className="flex gap-2">
-            <Button variant="outline" asChild><Link to="/compras/importar">Importar NF-e</Link></Button>
-            <Button asChild><Link to="/compras/nova">Nova compra</Link></Button>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <Button variant="outline" asChild className="flex-1 sm:flex-none"><Link to="/compras/importar">Importar NF-e</Link></Button>
+            <Button asChild className="flex-1 sm:flex-none"><Link to="/compras/nova">Nova compra</Link></Button>
           </div>
         )}
       </div>
@@ -297,30 +390,29 @@ export default function Compras() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-start gap-3">
           <FiltroPeriodo />
-          {/* Na lista por data, Situação e Enviado são filtros no cabeçalho das colunas (13/11/2026). */}
-          {modo === "cliente" && (
-            <Select value={situacao} onValueChange={(v) => setSituacao(v as FiltroSituacao)}>
-              <SelectTrigger className="w-40" aria-label="Situação"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          )}
-          {modo === "cliente" && aurora && (
+          {/* Na lista por data, Situação e Enviado são filtros no cabeçalho das colunas (13/11/2026).
+              No celular não há cabeçalho de coluna: os dois ficam aqui, à vista, nos dois modos. */}
+          <Select value={situacao} onValueChange={(v) => setSituacao(v as FiltroSituacao)}>
+            <SelectTrigger className={cn("w-[calc(50%-0.375rem)] sm:w-40", modo === "data" && "md:hidden")} aria-label="Situação"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(Object.keys(SITUACOES) as FiltroSituacao[]).map((k) => <SelectItem key={k} value={k}>{SITUACOES[k]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {aurora && (
             <Select value={filtroEnviado} onValueChange={(v) => setFiltroEnviado(v as FiltroEnviado)}>
-              <SelectTrigger className="w-44" aria-label="Enviado à Aurora"><SelectValue /></SelectTrigger>
+              <SelectTrigger className={cn("w-[calc(50%-0.375rem)] sm:w-44", modo === "data" && "md:hidden")} aria-label="Enviado à Aurora"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {(Object.keys(ENVIADO) as FiltroEnviado[]).map((k) => <SelectItem key={k} value={k}>{ENVIADO[k]}</SelectItem>)}
               </SelectContent>
             </Select>
           )}
-          <Button variant="outline" onClick={handleRelatorio} disabled={gerando || !teores.data?.length || !valores.data || !relDe}>
+          <Button variant="outline" className="w-full sm:w-auto" onClick={handleRelatorio} disabled={gerando || !teores.data?.length || !valores.data || !relDe}>
             {gerando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Baixar relatório
           </Button>
         </div>
         {compras.isSuccess && (
-          <div className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
+          <div className={cn("text-sm tabular-nums text-muted-foreground", modo === "data" && linhas.length > 0 && "max-md:hidden")} aria-live="polite">
             <b className="text-foreground">{validas.length}</b> {validas.length === 1 ? "compra" : "compras"} · <b className="text-foreground">{brl(totalValor)}</b>
             {totalPeso > 0 && <> · {num(totalPeso, 1)} g de ouro</>}
             {totalFora > 0 && <> · {num(totalFora, 1)} g de prata/outros</>}
@@ -339,20 +431,35 @@ export default function Compras() {
             <TabsTrigger value="cliente">Por cliente</TabsTrigger>
           </TabsList>
         </Tabs>
+        {modo === "data" && (
+          <Select
+            value={`${ordem.coluna}:${ordem.asc ? "asc" : "desc"}`}
+            onValueChange={(v) => { const o = ORDENS.find((x) => x.valor === v); if (o) setOrdem(o.ordem); }}
+          >
+            <SelectTrigger className="min-w-0 flex-1 md:hidden" aria-label="Ordenar"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {ORDENS.map((o) => <SelectItem key={o.valor} value={o.valor}>{o.rotulo}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
       </div>
       {compras.isSuccess && linhas.length > 0 && (
-        <div className="flex flex-wrap items-start gap-2 rounded-md border bg-muted/40 px-3 py-2">
+        <div className={cn("flex flex-wrap items-start gap-2 rounded-md border bg-muted/40 px-3 py-2",
+          // Celular com compras marcadas: a barra vai para depois da lista e fica presa logo
+          // acima da navegação, com o resumo numa linha — as ações ficam no polegar.
+          marcadas.length > 0 && "max-md:sticky max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-md:z-30 max-md:order-last max-md:bg-background max-md:shadow-[0_-4px_16px_-4px_rgb(0_0_0/0.18)]")}>
           {/* Uma informação por linha (19/11/2026), com o ouro puro. */}
-          <div className="mr-auto text-sm tabular-nums" aria-live="polite">
-            <p>
+          <div className="mr-auto w-full text-sm tabular-nums sm:w-auto" aria-live="polite">
+            <p className="flex flex-wrap items-center gap-x-2">
               <b>{marcadas.length ? `Selecionadas (${marcadas.length})` : `Todas da lista (${linhas.length})`}</b>
+              {marcadas.length > 0 && <span className="text-muted-foreground md:hidden">{brl(alvoValor)} · {num(alvoPeso, 1)} g</span>}
               {marcadas.length > 0 && (
-                <button type="button" className="ml-2 text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={() => setSelecionadas(new Set())}>
+                <button type="button" className="alvo-toque ml-auto text-xs text-muted-foreground underline underline-offset-2 md:ml-0 md:no-underline md:hover:underline" onClick={() => setSelecionadas(new Set())}>
                   limpar seleção
                 </button>
               )}
             </p>
-            <dl className="mt-1 grid grid-cols-[auto_auto] justify-start gap-x-3 gap-y-0.5">
+            <dl className={cn("mt-1 grid grid-cols-[auto_auto] justify-start gap-x-3 gap-y-0.5", marcadas.length > 0 && "max-md:hidden")}>
               <dt className="text-muted-foreground">Valor pago</dt>
               <dd className="text-right">{brl(alvoValor)}</dd>
               <dt className="text-muted-foreground">Ouro bruto</dt>
@@ -395,7 +502,9 @@ export default function Compras() {
                   onFim={() => setSelecionadas(new Set())}
                 />
               )}
-              <HistoricoRemessas entidadeId={entidadeId} empresa={nomeEmpresa} logoEmpresa={logoEmpresa} />
+              <span className={cn("contents", marcadas.length > 0 && "max-md:hidden")}>
+                <HistoricoRemessas entidadeId={entidadeId} empresa={nomeEmpresa} logoEmpresa={logoEmpresa} />
+              </span>
             </>
           ) : (
           <Button
@@ -409,7 +518,13 @@ export default function Compras() {
             {progressoZip ? `DANFEs ${progressoZip[0]} de ${progressoZip[1]}` : "DANFEs (.zip)"}
           </Button>
           )}
-          {aurora && !somenteLeitura && <VerificarEnviadas entidadeId={entidadeId} />}
+          {aurora && !somenteLeitura && (
+            <span className={cn("contents", marcadas.length > 0 && "max-md:hidden")}><VerificarEnviadas entidadeId={entidadeId} /></span>
+          )}
+          {/* No toque não existe dica de botão desabilitado: o motivo fica escrito. */}
+          {aurora && marcadas.length === 0 && (
+            <p className="w-full text-xs text-muted-foreground md:hidden">Marque as compras para montar a planilha ou a remessa.</p>
+          )}
         </div>
       )}
       <div className="rounded-md border bg-background">
@@ -427,6 +542,93 @@ export default function Compras() {
             />
           )
         ) : (
+        <>
+        {/* Celular: cada compra é uma linha de movimento — quem e quando à esquerda, quanto
+            à direita, e embaixo o que na tabela são colunas. Mesmos dados e mesmas ações. */}
+        <ul className="divide-y md:hidden">
+          {compras.isLoading && <li className="p-4 text-center text-sm text-muted-foreground">Carregando…</li>}
+          {!compras.isLoading && linhas.length === 0 && <li className="p-4 text-center text-sm text-muted-foreground">{textoVazio}</li>}
+          {linhas.length > 0 && (
+            <li className="flex items-center gap-1 bg-muted/40 py-1 pl-1 pr-3 text-sm text-muted-foreground">
+              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
+                <input
+                  type="checkbox"
+                  className="size-5 cursor-pointer accent-foreground"
+                  checked={todasMarcadas}
+                  onChange={handleMarcarTodas}
+                  aria-label={todasMarcadas ? "Desmarcar todas" : "Marcar todas as compras da lista"}
+                />
+              </label>
+              {todasMarcadas ? "Desmarcar todas" : "Marcar todas"}
+            </li>
+          )}
+          {ordenadas.map((c) => {
+            const pintada = linhaPintada(c);
+            const marcada = selecionadas.has(c.id!);
+            const pendencia = pendenciaDe.get(c.id!);
+            const faltando = pendencia?.faltando ?? ["Documento", "Balança", "Nota Fiscal", "Comprovante"];
+            return (
+              <li
+                key={c.id}
+                data-state={marcada ? "selected" : undefined}
+                className={cn("flex gap-1 py-3 pl-1 pr-3 text-sm text-foreground", pintada ? "data-[state=selected]:brightness-90" : "data-[state=selected]:bg-muted")}
+                style={pintada ? estiloEnviada(corDaLinha(c)) : undefined}
+              >
+                <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
+                  <input
+                    type="checkbox"
+                    className="size-5 cursor-pointer accent-foreground"
+                    checked={marcada}
+                    onChange={() => handleMarcar(c.id!)}
+                    aria-label={`Selecionar compra de ${c.pessoa_nome ?? "cliente"} em ${fmtData(c.data)}`}
+                  />
+                </label>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words font-medium leading-snug">{c.pessoa_nome}</p>
+                      <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{fmtData(c.data)} · <span className="whitespace-nowrap">{documento(c.cpf)}</span></p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-base font-semibold tabular-nums leading-snug">{brl(c.valor_pago)}</p>
+                      <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{c.peso_ouro_g != null ? `${num(c.peso_ouro_g, 1)} g de ouro` : "sem peso"}</p>
+                    </div>
+                  </div>
+                  {(c.peso_outros_g ?? 0) > 0 && (
+                    <p className="mt-0.5 text-right text-xs tabular-nums text-muted-foreground">+ {num(c.peso_outros_g!, 1)} g prata/outros, fora da remessa</p>
+                  )}
+                  <Selo25k marca={marca25k(c)} escuro={pintada && linhaEscura(c)} onVer={setVer25k} />
+                  <dl className="mt-2.5 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2.5 text-xs">
+                    <dt className="text-muted-foreground">Teor</dt>
+                    <dd className="min-w-0">{celulaTeor(c)}</dd>
+                    <dt className="text-muted-foreground">NF</dt>
+                    <dd className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-mono">{c.nf_entrada ?? "—"}</span>
+                      {botaoDanfe(c)}
+                      {c.forma_pagamento && <span className="text-muted-foreground">{c.forma_pagamento.replace("_", " + ").toUpperCase()}</span>}
+                      {c.numero_controle && <span className="text-muted-foreground">leva #{c.numero_controle}</span>}
+                    </dd>
+                    {aurora && c.situacao === "confirmada" && <>
+                      <dt className="text-muted-foreground">Documentos</dt>
+                      <dd className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <CelulaRemessa compra={c} pendencia={pendencia} carregando={pendencias.isLoading} onAbrir={(p) => abrirAnexos(c, p)} />
+                        {!pendencias.isLoading && faltando.length > 0 && <span className="text-muted-foreground">{textoFaltando(faltando)}</span>}
+                      </dd>
+                    </>}
+                    {c.situacao === "cancelada" ? <>
+                      <dt className="text-muted-foreground">Situação</dt>
+                      <dd><SituacaoBadge situacao={c.situacao} /></dd>
+                    </> : <>
+                      <dt className="text-muted-foreground">Vendido para</dt>
+                      <dd className="min-w-0">{celulaEnviado(c)}</dd>
+                    </>}
+                  </dl>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -463,7 +665,7 @@ export default function Compras() {
             {!compras.isLoading && linhas.length === 0 && (
               <TableRow>
                 <TableCell colSpan={colunas} className="text-center text-muted-foreground">
-                  {termo ? `Nenhuma compra de “${busca.trim()}” ${frase}.` : `Nenhuma compra${VAZIO[situacao]} desta empresa ${frase}.`}
+                  {textoVazio}
                 </TableCell>
               </TableRow>
             )}
@@ -503,47 +705,12 @@ export default function Compras() {
                     </div>
                   )}
                 </TableCell>
-                <TableCell className="text-xs">
-                  {/* vw_compra escreve "18k 3.7 g"; na tela, vírgula decimal */}
-                  {c.situacao === "cancelada" ? (
-                    <span className="text-muted-foreground">{composicaoBr(c.composicao) ?? "—"}</span>
-                  ) : somenteLeitura ? (
-                    composicaoBr(c.composicao) ?? <span className="text-muted-foreground">pendente</span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setTeorDe(c)}
-                      className={c.composicao
-                        ? "text-left hover:underline"
-                        : linhaPintada(c)
-                          ? linhaEscura(c)
-                            ? "rounded border border-dashed border-amber-200/70 px-1.5 py-0.5 text-amber-200 hover:bg-white/10"
-                            : "rounded border border-dashed border-amber-800/70 px-1.5 py-0.5 text-amber-900 hover:bg-black/10"
-                          : "rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
-                    >
-                      {composicaoBr(c.composicao) ?? "Informar teor"}
-                    </button>
-                  )}
-                </TableCell>
+                <TableCell className="text-xs">{celulaTeor(c)}</TableCell>
                 <TableCell className="text-right font-medium">{brl(c.valor_pago)}</TableCell>
                 <TableCell className="font-mono text-xs">
                   <div className="flex items-center gap-1">
                     {c.nf_entrada ?? "—"}
-                    {/* Nota cancelada não tem DANFE para baixar. */}
-                    {c.nf_entrada_chave && c.situacao !== "cancelada" && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                        aria-label="Baixar DANFE"
-                        title="Baixar DANFE (PDF)"
-                        disabled={danfeDe !== null}
-                        onClick={() => handleDanfe(c.id!)}
-                      >
-                        {danfeDe === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
-                      </Button>
-                    )}
+                    {botaoDanfe(c)}
                   </div>
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground">{c.numero_controle ? `#${c.numero_controle}` : "—"}</TableCell>
@@ -554,47 +721,17 @@ export default function Compras() {
                       compra={c}
                       pendencia={pendenciaDe.get(c.id!)}
                       carregando={pendencias.isLoading}
-                      onAbrir={(p) => setAnexosDe({ id: c.id!, data: c.data, pessoa_nome: c.pessoa_nome, nf_entrada: c.nf_entrada, tem_chave: p?.tem_chave ?? !!c.nf_entrada_chave })}
+                      onAbrir={(p) => abrirAnexos(c, p)}
                     />
                   </TableCell>
                 )}
-                <TableCell className="text-xs">
-                  {/* Cancelada nunca é enviada à Aurora (9062): nem marca nem botão. */}
-                  {c.situacao === "cancelada" ? (
-                    <span className="text-muted-foreground">—</span>
-                  ) : somenteLeitura ? (
-                    vendidaAAurora(c) ? (
-                      <span className="inline-flex items-center gap-1.5 font-medium" title="Enviada à Aurora (Alpha Minerals)">
-                        <MarcaEnviada escura={linhaEscura(c)} />
-                      </span>
-                    ) : c.enviado ? (
-                      <span className="font-medium" title={`Vendida para ${c.comprador}`}>{c.comprador}</span>
-                    ) : (
-                      <span className="text-muted-foreground">Não</span>
-                    )
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setCompradorDe(c)}
-                      aria-haspopup="dialog"
-                      title={vendidaAAurora(c) ? "Enviada à Aurora (Alpha Minerals) — clique para mudar"
-                        : c.enviado ? `Vendida para ${c.comprador} — clique para mudar` : "Marcar para quem foi vendida"}
-                      className={vendidaAAurora(c)
-                        ? "inline-flex items-center whitespace-nowrap rounded border border-current/40 px-1.5 py-0.5 font-medium hover:bg-black/10"
-                        : linhaPintada(c)
-                          ? "max-w-[12rem] truncate rounded border border-current/40 px-2 py-0.5 text-left font-medium hover:bg-black/10"
-                          : c.enviado
-                            ? "max-w-[12rem] truncate rounded border px-2 py-0.5 text-left font-medium hover:bg-muted"
-                            : "rounded border px-2 py-0.5 text-muted-foreground hover:bg-muted"}
-                    >
-                      {vendidaAAurora(c) ? <MarcaEnviada escura={linhaEscura(c)} /> : c.enviado ? c.comprador : "Não"}
-                    </button>
-                  )}
-                </TableCell>
+                <TableCell className="text-xs">{celulaEnviado(c)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
+        </div>
+        </>
         )}
       </div>
       <TeorDialog compra={teorDe} onOpenChange={(aberto) => !aberto && setTeorDe(null)} />
@@ -617,7 +754,7 @@ function Selo25k({ marca, escuro, onVer }: {
       type="button"
       onClick={() => onVer(marca.cpf)}
       title={`Este CPF já vendeu ${brl(marca.total)} para esta empresa em ${marca.ano} — clique para ver as compras`}
-      className={cn("mt-1 flex w-fit items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-medium tabular-nums hover:underline",
+      className={cn("alvo-toque mt-1 flex w-fit items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-medium tabular-nums hover:underline",
         escuro ? "border-amber-200/70 text-amber-200" : "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300")}
     >
       <AlertTriangle className="h-3 w-3" aria-hidden />
@@ -651,13 +788,13 @@ function CelulaRemessa({ compra, pendencia, carregando, onAbrir }: {
       type="button"
       onClick={() => onAbrir(pendencia)}
       title={`${textoFaltando(faltando)} — clique para ver ou anexar os arquivos`}
-      className={faltando.length === 0
+      className={cn("alvo-toque", faltando.length === 0
         ? vendidaAAurora(compra)
           ? "inline-flex items-center gap-1 whitespace-nowrap rounded border border-white/40 px-1.5 py-0.5 text-white hover:bg-white/10"
           : "inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-emerald-700 hover:bg-muted dark:text-emerald-400"
         : vendidaAAurora(compra)
           ? "inline-flex items-center gap-1 whitespace-nowrap rounded border border-dashed border-amber-200/70 px-1.5 py-0.5 text-amber-200 hover:bg-white/10"
-          : "inline-flex items-center gap-1 whitespace-nowrap rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950"}
+          : "inline-flex items-center gap-1 whitespace-nowrap rounded border border-dashed px-1.5 py-0.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950")}
     >
       {faltando.length === 0 ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> : <AlertTriangle className="h-3.5 w-3.5" aria-hidden />}
       <span className="tabular-nums">{ok}/4</span>

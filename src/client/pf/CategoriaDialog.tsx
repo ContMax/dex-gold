@@ -68,7 +68,7 @@ export function CategoriaDialog({ cat, entidadeId, de, ate, frase, podeMudar, on
         ) : movs.isLoading ? (
           <div className="h-40 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
         ) : (
-          <div className="max-h-[60vh] overflow-y-auto">
+          <div className="max-h-[60dvh] overflow-y-auto">
             <table className="w-full text-sm">
               <tbody>
                 {lista.map((m) => (

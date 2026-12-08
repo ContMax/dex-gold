@@ -29,7 +29,7 @@ export function Paginacao({ pagina, ultima, total, porPagina, setPagina }: {
 }) {
   if (total <= porPagina) return null;
   return (
-    <div className="flex items-center justify-end gap-2 px-3 py-2 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-sm sm:justify-end md:border-t-0">
       <span className="tabular-nums text-muted-foreground">
         {pagina * porPagina + 1}–{Math.min(total, (pagina + 1) * porPagina)} de {total}
       </span>

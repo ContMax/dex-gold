@@ -4,7 +4,7 @@
 // financeiro, e a lista vem de fn_remessa_pendencias (9065), não de Compras.
 
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Paperclip, Search } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Paperclip, Search } from "lucide-react";
 import { useEntidade } from "@/hooks/useEntidade";
 import { usePeriodo } from "@/hooks/usePeriodo";
 import { FiltroPeriodo } from "@/components/FiltroPeriodo";
@@ -64,10 +64,10 @@ export default function DocumentosRemessa() {
         <>
           <div className="flex flex-wrap items-center gap-3">
             <FiltroPeriodo />
-            <Tabs value={filtro} onValueChange={(v) => setFiltro(v as "pendentes" | "todas")}>
-              <TabsList>
-                <TabsTrigger value="pendentes">Com pendência{pendencias.isSuccess ? ` (${comPendencia})` : ""}</TabsTrigger>
-                <TabsTrigger value="todas">Todas</TabsTrigger>
+            <Tabs className="w-full sm:w-auto" value={filtro} onValueChange={(v) => setFiltro(v as "pendentes" | "todas")}>
+              <TabsList className="flex w-full sm:inline-flex sm:w-auto">
+                <TabsTrigger className="flex-1 sm:flex-none" value="pendentes">Com pendência{pendencias.isSuccess ? ` (${comPendencia})` : ""}</TabsTrigger>
+                <TabsTrigger className="flex-1 sm:flex-none" value="todas">Todas</TabsTrigger>
               </TabsList>
             </Tabs>
             <div className="relative w-full sm:w-64">
@@ -76,6 +76,43 @@ export default function DocumentosRemessa() {
             </div>
           </div>
           <div className="rounded-md border bg-background">
+            {/* Celular (é daqui que o balcão anexa): a compra inteira é um botão, com o que
+                falta escrito tipo a tipo. */}
+            <ul className="divide-y md:hidden">
+              {pendencias.isLoading && <li className="p-4 text-center text-sm text-muted-foreground">Carregando…</li>}
+              {pendencias.isError && <li className="p-4 text-center text-sm text-destructive">{(pendencias.error as Error).message}</li>}
+              {pendencias.isSuccess && linhas.length === 0 && (
+                <li className="p-4 text-center text-sm text-muted-foreground">
+                  {filtro === "pendentes" ? `Nenhuma compra com arquivo faltando ${frase}.` : `Nenhuma compra ${frase}.`}
+                </li>
+              )}
+              {linhas.map((p) => (
+                <li key={p.compra_id}>
+                  <button type="button" onClick={() => abrir(p)}
+                    className="flex w-full items-center gap-2 px-3 py-3 text-left text-sm active:bg-muted focus-visible:bg-muted focus-visible:outline-none">
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words font-medium leading-snug">{p.pessoa_nome}</span>
+                      <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">{fmtData(p.data)} · NF {p.nf_entrada ?? "—"}</span>
+                      <span className="mt-2 grid grid-cols-2 gap-x-5 gap-y-1.5 text-xs">
+                        {([
+                          ["Documento", p.documentos, p.documentos > 0],
+                          ["Balança", p.balanca, p.balanca > 0],
+                          ["Nota Fiscal", p.notas, p.notas > 0 || p.tem_chave],
+                          ["Comprovante", p.comprovantes, p.comprovantes > 0],
+                        ] as const).map(([rotulo, n, ok]) => (
+                          <span key={rotulo} className="flex items-center justify-between gap-2">
+                            <span className="text-muted-foreground">{rotulo}</span>
+                            <Contagem n={n} ok={ok} />
+                          </span>
+                        ))}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -118,6 +155,7 @@ export default function DocumentosRemessa() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           </div>
         </>
       )}
