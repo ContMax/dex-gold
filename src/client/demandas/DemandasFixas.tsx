@@ -146,7 +146,7 @@ function ModeloDialog({ modelo, onClose }: { modelo: Modelo | null; onClose: () 
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2">
             <Label htmlFor="fixa-titulo">Título</Label>
             <Input id="fixa-titulo" value={f.titulo} placeholder="Ex.: Conciliar extrato" onChange={(e) => setF({ ...f, titulo: e.target.value })} />

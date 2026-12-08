@@ -37,7 +37,7 @@ export function PainelPessoaFisica({ podeOperar: podePorTela }: { podeOperar: bo
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="titulo-pagina">Painel</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{entidade?.nome ?? "…"} · pessoa física · {rotulo}</p>
+          <p className="mt-1 break-words text-sm text-muted-foreground">{entidade?.nome ?? "…"} · pessoa física · {rotulo}</p>
         </div>
         <FiltroPeriodo />
       </header>
@@ -47,10 +47,10 @@ export function PainelPessoaFisica({ podeOperar: podePorTela }: { podeOperar: bo
       <div className={cn("numeros space-y-6", atualizando && "atualizando")} aria-busy={atualizando}>
         <EntrouSaiu r={r} frase={frase} ate={ate} />
 
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <PorCategoria r={r} natureza="pagar" titulo="Gastos" onAbrir={setAberta} className="lg:col-span-7"
             rodape={podeOperar && faltam > 0 ? (
-              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t px-6 py-3 text-xs">
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-xs sm:px-6">
                 <Link to="/lancamentos?aba=classificar" className="font-medium text-amber-800 underline-offset-4 hover:underline">
                   {num(faltam, 0)} {faltam === 1 ? "linha" : "linhas"} do extrato a classificar
                 </Link>
@@ -59,7 +59,7 @@ export function PainelPessoaFisica({ podeOperar: podePorTela }: { podeOperar: bo
                 </Link>
               </div>
             ) : undefined} />
-          <div className="space-y-6 lg:col-span-5">
+          <div className="min-w-0 space-y-6 lg:col-span-5">
             <PorCategoria r={r} natureza="receber" titulo="De onde veio" onAbrir={setAberta} />
             <ContasDoMes titulos={contas.data} carregando={contas.isLoading} erro={contas.error as Error | null} frase={frase} />
           </div>

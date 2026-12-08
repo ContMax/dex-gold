@@ -484,6 +484,9 @@ Documentos da remessa têm **duas renderizações** do mesmo dado: `<ul classNam
 (`celulaTeor`, `botaoDanfe`, `celulaEnviado`). Controle pequeno leva `.alvo-toque` (44px de área
 no toque). Anexos da remessa: "Tirar foto" abre a câmera; remover pede segundo toque;
 `abrirAnexo` abre a aba antes do `await` (o Safari bloqueia depois). Padrão em `DESIGN.md`, Layout.
+⚠ **Grade sempre com coluna declarada** (`grid grid-cols-1 lg:grid-cols-…`): sem ela a trilha é `auto`
+e um `truncate` lá dentro alarga a página (foi o que estourava o Painel da PF, a tela mais usada no
+celular). No Painel da PF, Entrou/Saiu/Diferença são uma linha cada, com o valor exato (`Numero exato`).
 
 ## Pendências deste repo
 

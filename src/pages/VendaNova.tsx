@@ -117,7 +117,7 @@ export default function VendaNova() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="min-w-0 space-y-4 lg:col-span-2">
         <h1 className="titulo-pagina">Nova venda</h1>
 

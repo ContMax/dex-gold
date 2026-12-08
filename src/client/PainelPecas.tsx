@@ -27,12 +27,13 @@ export function Bloco({ rotulo, valor, detalhe, className }: { rotulo: string; v
 }
 
 // Valor exato no desktop; abaixo de sm, compacto para não estourar a largura.
-export function Numero({ valor, sinal }: { valor?: number; sinal?: boolean }) {
-  if (valor == null) return <span className="block text-4xl font-semibold leading-none">…</span>;
+// `exato`: nunca compacta (quando o número tem a linha inteira, como no painel da PF).
+export function Numero({ valor, sinal, exato, className }: { valor?: number; sinal?: boolean; exato?: boolean; className?: string }) {
+  if (valor == null) return <span className={cn("block text-3xl font-semibold leading-none lg:text-4xl", className)}>…</span>;
   const prefixo = sinal && valor > 0 ? "+ " : "";
   return (
-    <span className="block whitespace-nowrap text-3xl font-semibold leading-none tracking-tight tabular-nums lg:text-4xl">
-      <span className="sm:hidden">{prefixo}{Math.abs(valor) >= 100_000 ? compacto.format(valor) : brl(valor)}</span>
+    <span className={cn("block whitespace-nowrap text-3xl font-semibold leading-none tracking-tight tabular-nums lg:text-4xl", className)}>
+      <span className="sm:hidden">{prefixo}{!exato && Math.abs(valor) >= 100_000 ? compacto.format(valor) : brl(valor)}</span>
       <span className="hidden sm:inline">{prefixo}{brl(valor)}</span>
     </span>
   );

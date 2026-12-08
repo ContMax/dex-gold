@@ -162,7 +162,7 @@ export default function CompraNova() {
   const bloqueios = (alertas ?? []).filter((a) => a.severidade === "bloqueio");
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="min-w-0 space-y-4 lg:col-span-2">
         <h1 className="titulo-pagina">Nova compra</h1>
 
@@ -219,7 +219,7 @@ export default function CompraNova() {
 
         <Card>
           <CardHeader><CardTitle className="text-base">Operação</CardTitle></CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-3">
+          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="space-y-1"><Label>Data</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} disabled={!!compraId} /></div>
             <div className="space-y-1"><Label>Valor pago (R$)</Label><Input type="number" step="0.01" min="0" value={valor} onChange={(e) => setValor(e.target.value)} disabled={!!compraId} /></div>
             <div className="space-y-1">

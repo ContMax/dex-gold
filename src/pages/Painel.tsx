@@ -58,7 +58,7 @@ export default function Painel() {
 
       <section aria-labelledby="painel-operacao" className="space-y-3">
         <h2 id="painel-operacao" className="text-lg font-semibold">Operação</h2>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <Numero titulo="Compras" valor={v(p?.compras_valor)}
             detalhe={p ? `${num(p.compras_qtd, 0)} ${p.compras_qtd === 1 ? "compra" : "compras"}${p.compras_peso_g > 0 ? ` · ${num(p.compras_peso_g, 1)} g` : ""}` : undefined}
             link={{ to: "/compras", rotulo: "Ver compras" }} />
@@ -73,7 +73,7 @@ export default function Painel() {
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="painel-titulos" className="text-lg font-semibold">Títulos que vencem {frase}</h2>
         </div>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Titulos titulo="A receber" verbo="Recebido" verboTotal="a receber" carregando={carregando} previsto={p?.receber_previsto} quitado={p?.receber_quitado}
             aVencer={p?.receber_a_vencer} vencido={p?.receber_vencido} qtd={p?.receber_titulos} />
           <Titulos titulo="A pagar" verbo="Pago" verboTotal="a pagar" carregando={carregando} previsto={p?.pagar_previsto} quitado={p?.pagar_quitado}
@@ -197,7 +197,7 @@ function PonteCaixa({ p }: { p: LinhaPainel }) {
     { rotulo: p.caixa_data_fim === hoje() ? `Saldo hoje, ${fmtData(p.caixa_data_fim)}` : `Saldo em ${fmtData(p.caixa_data_fim)}`, valor: p.saldo_fim, fim: true },
   ];
   return (
-    <ol className="grid gap-5 sm:grid-cols-2 lg:flex lg:gap-0">
+    <ol className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:flex lg:gap-0">
       {passos.map((s, i) => (
         <li key={s.rotulo} className={cn("lg:flex-1", i > 0 && "lg:border-l lg:pl-6", i < passos.length - 1 && "lg:pr-6", s.fim && "sm:col-span-2 lg:col-span-1")}>
           <div className="text-xs text-muted-foreground">{s.rotulo}</div>
