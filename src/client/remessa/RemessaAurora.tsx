@@ -323,7 +323,7 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
         Organizar remessa
       </Button>
       <Dialog open={aberto} onOpenChange={(v) => (v ? setAberto(true) : fechar())}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>
               {passo === "pronta" && criada
@@ -457,7 +457,7 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
             </div>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter>
             {passo === "quem" && (
               <>
                 <Button variant="outline" onClick={fechar}>Cancelar</Button>
@@ -552,7 +552,7 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
         Remessas
       </Button>
       <Dialog open={aberto} onOpenChange={setAberto}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Histórico de remessas</DialogTitle>
             {/* Só para leitor de tela (o Radix pede uma descrição); na tela, sem texto (14/11/2026). */}

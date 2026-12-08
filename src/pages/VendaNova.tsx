@@ -117,8 +117,8 @@ export default function VendaNova() {
   }
 
   return (
-    <div className="grid grid-cols-3 gap-6">
-      <div className="col-span-2 space-y-4">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="min-w-0 space-y-4 lg:col-span-2">
         <h1 className="titulo-pagina">Nova venda</h1>
 
         <Card>
@@ -142,21 +142,23 @@ export default function VendaNova() {
           <CardHeader><CardTitle className="text-base">Itens</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             {itens.map((it, idx) => (
-              <div key={idx} className="flex items-end gap-3">
-                <div className="flex-1 space-y-1">
-                  {idx === 0 && <Label>Descrição</Label>}
+              // Celular: o item empilha (descrição; quantidade e valor; subtotal e remover) e
+              // todo item leva os rótulos, porque não há mais a linha de cima para servir de cabeçalho.
+              <div key={idx} className="flex flex-wrap items-end gap-3 max-sm:border-b max-sm:pb-3">
+                <div className="w-full space-y-1 sm:w-auto sm:flex-1">
+                  <Label className={idx > 0 ? "sm:hidden" : undefined}>Descrição</Label>
                   <Input value={it.descricao} onChange={(e) => mudarItem(idx, { descricao: e.target.value })} placeholder="Peça, item ou serviço" disabled={travado} />
                 </div>
-                <div className="w-24 space-y-1">
-                  {idx === 0 && <Label>Qtd.</Label>}
+                <div className="min-w-0 flex-1 space-y-1 sm:w-24 sm:flex-none">
+                  <Label className={idx > 0 ? "sm:hidden" : undefined}>Qtd.</Label>
                   <Input type="number" step="0.001" min="0" value={it.quantidade} onChange={(e) => mudarItem(idx, { quantidade: e.target.value })} disabled={travado} />
                 </div>
-                <div className="w-36 space-y-1">
-                  {idx === 0 && <Label>Valor unit. (R$)</Label>}
+                <div className="min-w-0 flex-1 space-y-1 sm:w-36 sm:flex-none">
+                  <Label className={idx > 0 ? "sm:hidden" : undefined}>Valor unit. (R$)</Label>
                   <Input type="number" step="0.01" min="0" value={it.valorUnitario} onChange={(e) => mudarItem(idx, { valorUnitario: e.target.value })} disabled={travado} />
                 </div>
-                <div className="w-28 pb-2 text-right text-sm font-medium">{brl(subtotal(it))}</div>
-                <Button variant="ghost" size="sm" className={cn(itens.length === 1 && "invisible")} disabled={travado} onClick={() => setItens(itens.filter((_, i) => i !== idx))}>Remover</Button>
+                <div className="order-last ml-auto pb-2 text-right text-sm font-medium tabular-nums sm:order-none sm:ml-0 sm:w-28">{brl(subtotal(it))}</div>
+                <Button variant="ghost" size="sm" className={cn(itens.length === 1 && "max-sm:hidden sm:invisible")} disabled={travado} onClick={() => setItens(itens.filter((_, i) => i !== idx))}>Remover</Button>
               </div>
             ))}
             <Button variant="outline" size="sm" disabled={travado} onClick={() => setItens([...itens, { ...ITEM_VAZIO }])}>Adicionar item</Button>
@@ -165,7 +167,7 @@ export default function VendaNova() {
 
         <Card>
           <CardHeader><CardTitle className="text-base">Recebimento</CardTitle></CardHeader>
-          <CardContent className="grid grid-cols-4 gap-3">
+          <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="space-y-1"><Label>Data</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} disabled={travado} /></div>
             <div className="space-y-1"><Label>Desconto (R$)</Label><Input type="number" step="0.01" min="0" value={desconto} onChange={(e) => setDesconto(e.target.value)} disabled={travado} /></div>
             <div className="space-y-1">
@@ -201,7 +203,7 @@ export default function VendaNova() {
                 {contas.data && contas.data.length === 0 && <p className="text-xs text-amber-700">Sem conta ativa: o título nasce em aberto para baixar depois.</p>}
               </div>
             )}
-            <div className="col-span-4 space-y-1"><Label>Observação</Label><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} disabled={travado} /></div>
+            <div className="col-span-2 space-y-1 sm:col-span-4"><Label>Observação</Label><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} disabled={travado} /></div>
           </CardContent>
         </Card>
 
@@ -214,7 +216,7 @@ export default function VendaNova() {
       </div>
 
       <aside className="space-y-4">
-        <Card className="sticky top-4">
+        <Card className="lg:sticky lg:top-4">
           <CardHeader><CardTitle className="text-base">Ao vivo</CardTitle></CardHeader>
           <CardContent className="space-y-4 text-sm">
             <div>

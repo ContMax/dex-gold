@@ -93,7 +93,7 @@ export default function Dashboard() {
           <ResumoTeores entidadeId={entidadeId} de={de} ate={ate} />
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <Fluxo p={p} pontos={serie.data} carregando={serie.isLoading} frase={frase} className="lg:col-span-8" />
           <AReceber p={p} frase={frase} className="lg:col-span-4" />
         </div>
@@ -114,7 +114,7 @@ function Resultado({ p, frase }: { p?: Painel; frase: string }) {
 
   return (
     <section aria-label="Compra, venda e diferença" style={{ "--atraso": "0ms" } as CSSProperties}
-      className="entrada-suave grid overflow-hidden rounded-lg border bg-background shadow-sm md:grid-cols-3">
+      className="entrada-suave grid grid-cols-1 overflow-hidden rounded-lg border bg-background shadow-sm md:grid-cols-3">
       <Bloco rotulo="Compra" valor={p?.compras_valor}
         detalhe={p ? `${num(p.compras_qtd, 0)} ${p.compras_qtd === 1 ? "compra" : "compras"}${p.compras_peso_g > 0 ? ` · ${num(p.compras_peso_g, 1)} g` : ""}` : undefined} />
       <Bloco rotulo="Venda" valor={p?.vendas_valor} className="border-t md:border-l md:border-t-0"
@@ -228,7 +228,7 @@ function Previsto({ titulos, carregando, erro }: { titulos?: Titulo[]; carregand
           <h2 id="dash-previsto" className="text-lg font-semibold">Previsto · próximos {DIAS_PREVISTO} dias</h2>
           <p className="mt-1 text-sm text-muted-foreground">Títulos em aberto que vencem de hoje até {fmtData(format(addDays(new Date(), DIAS_PREVISTO), "yyyy-MM-dd"))}.</p>
         </div>
-        <dl className="grid gap-4 sm:grid-cols-3 sm:gap-6 lg:gap-10">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6 lg:gap-10">
           <Medida rotulo="Entra" valor={carregando ? "…" : brl(receber)} cor={COR.entrada} />
           <Medida rotulo="Sai" valor={carregando ? "…" : brl(pagar)} cor={COR.saida} />
           <Medida rotulo="Líquido" valor={carregando ? "…" : brl(liquido)} negativo={liquido < 0} forte />

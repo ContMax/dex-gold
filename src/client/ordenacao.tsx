@@ -41,7 +41,7 @@ export function CabecalhoOrdenavel<C extends string>({ rotulo, coluna, ordem, as
         type="button"
         onClick={() => onOrdenar(proximaOrdem(ordem, coluna, ascNatural))}
         className={cn(
-          "-mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "alvo-toque -mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
           direita && "flex-row-reverse",
           ativa ? "text-foreground" : "text-muted-foreground",
         )}

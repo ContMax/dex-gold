@@ -474,6 +474,20 @@ Vendas · Resultado (vendas − compras, de `fn_painel_periodo`); A receber / A 
 falta (a vencer + vencido), com recebido/pago e o total do período embaixo; a seção de alertas saiu
 do Painel (os alertas continuam no banco).
 
+**Celular (08/12/2026).** O portal é responsivo abaixo de `md` (768px): linha de cima presa no
+topo e menu em **barra fixa embaixo** (ícone e rótulo curto em `src/client/acesso.ts`); diálogo
+vira painel que sobe de baixo (`ui/dialog.tsx`, altura em `dvh`); campos a 16px (o iPhone dava
+zoom ao focar e a página passava a rolar de lado). Compras, Pagar / Receber, Vendas, Demandas e
+Documentos da remessa têm **duas renderizações** do mesmo dado: `<ul className="divide-y md:hidden">`
+(linhas de movimento) e a tabela em `hidden md:block`. ⚠ Coluna ou ação nova nessas telas entra
+**nas duas**. Em Compras, as células de teor, DANFE e "Vendido para" são uma função só
+(`celulaTeor`, `botaoDanfe`, `celulaEnviado`). Controle pequeno leva `.alvo-toque` (44px de área
+no toque). Anexos da remessa: "Tirar foto" abre a câmera; remover pede segundo toque;
+`abrirAnexo` abre a aba antes do `await` (o Safari bloqueia depois). Padrão em `DESIGN.md`, Layout.
+⚠ **Grade sempre com coluna declarada** (`grid grid-cols-1 lg:grid-cols-…`): sem ela a trilha é `auto`
+e um `truncate` lá dentro alarga a página (foi o que estourava o Painel da PF, a tela mais usada no
+celular). No Painel da PF, Entrou/Saiu/Diferença são uma linha cada, com o valor exato (`Numero exato`).
+
 ## Pendências deste repo
 
 - **Backup** — a organização está no plano **Pro** (confirmado em 29/10/2026): backup diário,

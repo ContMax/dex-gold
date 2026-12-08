@@ -75,7 +75,7 @@ export default function DemandaDialog({ demanda, entidadePadrao, onClose }: { de
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{demanda ? "Demanda" : "Nova demanda"}</DialogTitle>
           {demanda && (
@@ -86,7 +86,7 @@ export default function DemandaDialog({ demanda, entidadePadrao, onClose }: { de
           )}
         </DialogHeader>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2">
             <Label htmlFor="dem-titulo">Título</Label>
             <Input id="dem-titulo" value={f.titulo} disabled={soSituacao} placeholder="Ex.: Conciliar extrato de outubro" onChange={(e) => setF({ ...f, titulo: e.target.value })} />

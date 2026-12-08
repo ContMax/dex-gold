@@ -271,16 +271,32 @@ portal, duas lojas". A logo da L'Femme no login é só o traço branco, com fund
 Impressão é um alvo real: relatórios saem por impressão/PDF. Cabeçalho e rodapé somem
 (`print:hidden`), o fundo vira branco e o conteúdo ocupa a largura toda.
 
-Responsivo: o app é desenhado para desktop de escritório, mas a moldura aguenta qualquer
-largura. A partir de 1280px o cabeçalho é uma linha só. Abaixo disso vira duas: marca, seletor
-de entidade e sair em cima; o menu embaixo, numa faixa que rola na horizontal (sem barra
-visível), sangrando até a borda, com a tela atual trazida para dentro da faixa a cada
-navegação. Abaixo de 640px o nome "VO Joias" some e fica só a logo, e o seletor ocupa o espaço
-que sobra. Em tela de toque, os itens do menu crescem para 44px de altura. O e-mail do usuário
-só aparece a partir de 1536px.
+Responsivo: o app é desenhado para desktop de escritório, mas funciona inteiro no celular. O
+cabeçalho tem duas linhas: marca, sino, seletor de entidade e sair em cima; o menu embaixo, numa
+faixa que rola na horizontal (sem barra visível), sangrando até a borda, com a tela atual
+trazida para dentro da faixa a cada navegação. Abaixo de 640px o nome "VO Joias" some e fica só
+a logo, e o seletor ocupa o espaço que sobra. Em tela de toque, os itens do menu crescem para
+44px de altura. O e-mail do usuário só aparece a partir de 1024px.
+
+**Celular (abaixo de 768px, desde 08/12/2026).** O modelo é o de um aplicativo financeiro:
+quem e quando à esquerda, quanto à direita, ação no polegar.
+- **Moldura:** a linha de cima fica presa no topo. O menu sai do cabeçalho e vira uma barra
+  fixa embaixo, na cor da faixa da empresa, com ícone e rótulo curto, 56px de altura, item
+  ativo com véu e filete de ouro em cima. Com mais de cinco destinos a barra rola de lado.
+- **Listas:** tabela vira lista de linhas de movimento (`<ul className="divide-y md:hidden">`;
+  a tabela fica em `hidden md:block`). Nome ou descrição em cima, data e apoio em tinta suave
+  embaixo, valor à direita em 16px semibold tabular; o que era coluna vira par rótulo/valor.
+  Nunca cartão dentro de cartão: é uma lista com divisórias.
+- **Diálogos:** painel que sobe de baixo, na largura toda, altura limitada em `dvh` e rolagem
+  interna. Fechar com 44px.
+- **Campos:** 16px (abaixo disso o iPhone amplia a página ao focar). Filtros na largura toda
+  ou em duas metades.
+- **Toque:** 44px de área em todo controle; onde o desenho é pequeno, a classe `.alvo-toque`
+  aumenta só a área. Nada depende de hover nem de `title`: o que falta e por quê fica escrito.
+- **Dinheiro nunca é cortado com reticências.**
 
 **A Regra da Mesma Navegação.** Nenhuma largura esconde um item de menu atrás de um botão: a
-faixa rola, mas tudo continua a um toque.
+faixa (ou a barra do celular) rola, mas tudo continua a um toque.
 
 ## Elevation & Depth
 

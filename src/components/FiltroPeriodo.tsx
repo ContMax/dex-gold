@@ -39,10 +39,10 @@ export function FiltroPeriodo({ datasAcima = false }: { datasAcima?: boolean } =
   );
 
   return (
-    <div className={datasAcima ? "flex flex-col items-start gap-1" : "flex flex-col items-start gap-1 sm:items-end"}>
+    <div className={datasAcima ? "flex w-full flex-col items-start gap-1 sm:w-auto" : "flex w-full flex-col items-start gap-1 sm:w-auto sm:items-end"}>
       {datasAcima && datas}
       <Select value={serializar(periodo)} onValueChange={handleSelecionar}>
-        <SelectTrigger className="h-9 w-56" aria-label="Período">
+        <SelectTrigger className="h-10 w-full sm:h-9 sm:w-56" aria-label="Período">
           <CalendarDays className="mr-2 size-4 shrink-0 text-muted-foreground" aria-hidden />
           <SelectValue />
         </SelectTrigger>

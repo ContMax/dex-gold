@@ -314,7 +314,7 @@ export function LancamentoDialog({ natureza, entidadeId, userId, lancamentoId, o
             {!editando && parcelas.length > 1 && (
               <div className="col-span-2 max-h-40 overflow-y-auto rounded-md border text-sm">
                 {parcelas.map((p) => (
-                  <div key={p.parcela} className="flex justify-between border-b px-3 py-1 last:border-b-0">
+                  <div key={p.parcela} className="flex flex-wrap justify-between gap-x-3 border-b px-3 py-1 tabular-nums last:border-b-0">
                     <span className="text-muted-foreground">{p.parcela}/{parcelas.length}</span>
                     {repeticao === "recorrente" && <span className="text-muted-foreground">emis. {fmtData(p.emissao)}</span>}
                     <span>venc. {fmtData(p.vencimento)}</span>

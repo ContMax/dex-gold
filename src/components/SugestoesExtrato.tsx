@@ -139,7 +139,7 @@ export function SugestoesExtrato({ contaId, entidadeId, extrato, totalPendentes,
           const entrada = leitura.entrada;
           const original = [e.descricao, e.memo].filter(Boolean).join(" · ");
           return (
-            <li key={e.extrato_item_id} className="grid gap-2 px-4 py-3 text-sm md:grid-cols-[5.5rem_minmax(0,1fr)_8rem] md:items-start md:gap-x-4">
+            <li key={e.extrato_item_id} className="grid grid-cols-1 gap-2 px-4 py-3 text-sm md:grid-cols-[5.5rem_minmax(0,1fr)_8rem] md:items-start md:gap-x-4">
               <span className="tabular-nums text-muted-foreground">{fmtData(e.data)}</span>
               <div className="min-w-0">
                 {/* O que aconteceu, em português; o texto do banco fica pequeno embaixo. */}

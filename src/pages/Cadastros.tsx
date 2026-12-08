@@ -145,16 +145,16 @@ function Entidades() {
               <TableCell className="text-xs">{e.cidade ? e.cidade + (e.uf ? "/" + e.uf : "") : "—"}</TableCell>
               <TableCell>{e.ativa ? "sim" : "não"}</TableCell>
               <TableCell className="text-right">
-                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={(ev) => { ev.stopPropagation(); setExcluir(e); }}>Excluir</Button>
+                <Button variant="ghost" size="sm" className="alvo-toque h-7 px-2" onClick={(ev) => { ev.stopPropagation(); setExcluir(e); }}>Excluir</Button>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader><DialogTitle>{f.id ? "Editar entidade" : "Nova entidade"}</DialogTitle></DialogHeader>
-          <div className="grid grid-cols-6 gap-3">
+          <div className="grid grid-cols-6 gap-3 max-sm:[&>*]:!col-span-6">
             {/* "Pessoa" é PF/PJ. "Tipo de empresa" é a natureza jurídica da PJ. */}
             <div className="col-span-2"><Campo label="Pessoa">
               <Select value={f.tipo ?? "pj"} onValueChange={(v) => trocarTipo(v as "pf" | "pj")}>
@@ -359,7 +359,7 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
               </TableCell>
               {!somenteLeitura && (
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="sm" className="h-7 px-2" onClick={(e) => { e.stopPropagation(); setExcluir(x); }}>Excluir</Button>
+                  <Button variant="ghost" size="sm" className="alvo-toque h-7 px-2" onClick={(e) => { e.stopPropagation(); setExcluir(x); }}>Excluir</Button>
                 </TableCell>
               )}
             </TableRow>
@@ -376,9 +376,9 @@ function Clientes({ somenteLeitura }: { somenteLeitura: boolean }) {
       )}
 
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader><DialogTitle>{somenteLeitura ? "Cliente" : f.id ? "Editar cliente" : "Novo cliente"}</DialogTitle></DialogHeader>
-          <fieldset disabled={somenteLeitura} className="grid grid-cols-6 gap-3">
+          <fieldset disabled={somenteLeitura} className="grid grid-cols-6 gap-3 max-sm:[&>*]:!col-span-6">
             <div className="col-span-1"><Campo label="Código"><Input value={f.codigo ?? ""} onChange={(e) => setEdit({ ...f, codigo: e.target.value })} placeholder="auto" /></Campo></div>
             <div className="col-span-2"><Campo label="Tipo de pessoa">
               <Select value={f.tipo_pessoa ?? "pf"} onValueChange={(v) => trocarTipo(v as "pf" | "pj")}>

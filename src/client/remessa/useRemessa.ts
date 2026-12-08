@@ -151,9 +151,17 @@ export function useRemoverAnexo(compraId: string) {
 }
 
 export async function abrirAnexo(a: Anexo) {
+  // O Safari do iPhone só abre aba dentro do próprio toque; depois de um await ele bloqueia
+  // em silêncio. Por isso a aba nasce vazia agora e recebe o link quando ele chega.
+  const aba = window.open("", "_blank");
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(a.storage_path, 60);
-  if (error) return toast.error(error.message);
-  window.open(data.signedUrl, "_blank", "noopener");
+  if (error) {
+    aba?.close();
+    return toast.error(error.message);
+  }
+  if (!aba) return void (window.location.href = data.signedUrl);
+  aba.opener = null;
+  aba.location.href = data.signedUrl;
 }
 
 /** "Documento, Balança" → frase do aviso. */

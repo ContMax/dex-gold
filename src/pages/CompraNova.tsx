@@ -162,8 +162,8 @@ export default function CompraNova() {
   const bloqueios = (alertas ?? []).filter((a) => a.severidade === "bloqueio");
 
   return (
-    <div className="grid grid-cols-3 gap-6">
-      <div className="col-span-2 space-y-4">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="min-w-0 space-y-4 lg:col-span-2">
         <h1 className="titulo-pagina">Nova compra</h1>
 
         <Card>
@@ -188,9 +188,9 @@ export default function CompraNova() {
             grava na hora — antes a pessoa só nascia quando a compra era salva,
             então cancelar a compra perdia o cadastro. */}
         <Dialog open={!!novaPessoa} onOpenChange={(o) => !o && setNovaPessoa(null)}>
-          <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
             <DialogHeader><DialogTitle>Cadastrar cliente</DialogTitle></DialogHeader>
-            <div className="grid grid-cols-6 gap-3">
+            <div className="grid grid-cols-6 gap-3 max-sm:[&>*]:!col-span-6">
               <div className="col-span-2"><Label>CPF (só dígitos)</Label>
                 <Input value={np.cpf ?? ""} inputMode="numeric" onChange={(e) => setNovaPessoa({ ...np, cpf: e.target.value.replace(/\D/g, "").slice(0, 11) })} />
               </div>
@@ -219,7 +219,7 @@ export default function CompraNova() {
 
         <Card>
           <CardHeader><CardTitle className="text-base">Operação</CardTitle></CardHeader>
-          <CardContent className="grid grid-cols-3 gap-3">
+          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="space-y-1"><Label>Data</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} disabled={!!compraId} /></div>
             <div className="space-y-1"><Label>Valor pago (R$)</Label><Input type="number" step="0.01" min="0" value={valor} onChange={(e) => setValor(e.target.value)} disabled={!!compraId} /></div>
             <div className="space-y-1">
@@ -229,20 +229,20 @@ export default function CompraNova() {
                 <SelectContent>{FORMAS.map((f) => <SelectItem key={f} value={f}>{f.replace("_", " + ").toUpperCase()}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="col-span-3 space-y-1"><Label>Descrição das joias</Label><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} disabled={!!compraId} /></div>
+            <div className="space-y-1 sm:col-span-3"><Label>Descrição das joias</Label><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} disabled={!!compraId} /></div>
           </CardContent>
         </Card>
 
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => navigate("/compras")}>Cancelar</Button>
-          <Button disabled={!valido || salvar.isPending} onClick={() => salvar.mutate(null)}>
+          <Button className="flex-1 sm:flex-none" disabled={!valido || salvar.isPending} onClick={() => salvar.mutate(null)}>
             {compraId ? "Confirmar compra" : "Salvar e confirmar"}
           </Button>
         </div>
       </div>
 
       <aside className="space-y-4">
-        <Card className="sticky top-4">
+        <Card className="lg:sticky lg:top-4">
           <CardHeader><CardTitle className="text-base">Ao vivo</CardTitle></CardHeader>
           <CardContent className="space-y-4 text-sm">
             <div>

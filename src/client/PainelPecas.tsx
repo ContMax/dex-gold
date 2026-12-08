@@ -27,12 +27,13 @@ export function Bloco({ rotulo, valor, detalhe, className }: { rotulo: string; v
 }
 
 // Valor exato no desktop; abaixo de sm, compacto para não estourar a largura.
-export function Numero({ valor, sinal }: { valor?: number; sinal?: boolean }) {
-  if (valor == null) return <span className="block text-4xl font-semibold leading-none">…</span>;
+// `exato`: nunca compacta (quando o número tem a linha inteira, como no painel da PF).
+export function Numero({ valor, sinal, exato, className }: { valor?: number; sinal?: boolean; exato?: boolean; className?: string }) {
+  if (valor == null) return <span className={cn("block text-3xl font-semibold leading-none lg:text-4xl", className)}>…</span>;
   const prefixo = sinal && valor > 0 ? "+ " : "";
   return (
-    <span className="block whitespace-nowrap text-3xl font-semibold leading-none tracking-tight tabular-nums lg:text-4xl">
-      <span className="sm:hidden">{prefixo}{Math.abs(valor) >= 100_000 ? compacto.format(valor) : brl(valor)}</span>
+    <span className={cn("block whitespace-nowrap text-3xl font-semibold leading-none tracking-tight tabular-nums lg:text-4xl", className)}>
+      <span className="sm:hidden">{prefixo}{!exato && Math.abs(valor) >= 100_000 ? compacto.format(valor) : brl(valor)}</span>
       <span className="hidden sm:inline">{prefixo}{brl(valor)}</span>
     </span>
   );
@@ -105,7 +106,8 @@ export function Medida({ rotulo, valor, cor, negativo, forte }: { rotulo: string
         {cor && <span className="size-2 rounded-sm" style={{ background: cor }} aria-hidden />}
         {rotulo}
       </dt>
-      <dd className={cn("mt-1 truncate tabular-nums", forte ? "text-xl font-semibold" : "text-lg font-medium", negativo && "text-rose-700")}>{valor}</dd>
+      {/* Dinheiro nunca é cortado com reticências: no celular o número diminui um passo e cabe inteiro. */}
+      <dd className={cn("mt-1 whitespace-nowrap tabular-nums", forte ? "text-lg font-semibold sm:text-xl" : "text-base font-medium sm:text-lg", negativo && "text-rose-700")}>{valor}</dd>
     </div>
   );
 }
