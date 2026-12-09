@@ -253,6 +253,11 @@ categoria sugerida por `categoria_regra`) + **Contas fixas** (`lancamento_modelo
 fatura .ofx entra nela e cada compra vira gasto. O pagamento da fatura no banco (e o "pagamento
 recebido" na fatura) vem como **Ignorar** (`extrato_item.ignorado`, "Pagamento de fatura do
 cartão"), para não contar duas vezes. Sem aging e sem saldo de banco na PF. Ver `SCHEMA.md`.
+**Corrigir movimento pelo Painel** (09/12/2026, `9084`): no diálogo da categoria (Gastos / De onde veio),
+admin/operador trocam a categoria, **Editam** (descrição; data e valor só se não veio do extrato, uma baixa
+só, sem juros/desconto — `fn_editar_movimento`) e **Excluem** (`fn_excluir_movimento`: tira a conciliação —
+a linha volta para A classificar —, apaga as baixas e cancela o lançamento com motivo). Automático
+(compra/venda/transferência) não tem ação. Nasceu de um "CARTÃO DE CRÉDITO BANRISUL" lançado duas vezes.
 ⚠ Função *security invoker* guarda com `pode_consultar()`, não com `fn_pode_ler()` (essa só
 roda dentro de *security definer*; dá "permission denied" para o usuário logado).
 
