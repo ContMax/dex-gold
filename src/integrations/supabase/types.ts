@@ -4681,7 +4681,20 @@ export type Database = {
         }
         Returns: boolean
       }
+      fn_editar_movimento: {
+        Args: {
+          p_baixa_id: string
+          p_data: string
+          p_descricao: string
+          p_valor: number
+        }
+        Returns: undefined
+      }
       fn_empresas_do_usuario: { Args: { p_usuario: string }; Returns: string[] }
+      fn_excluir_movimento: {
+        Args: { p_baixa_id: string; p_motivo?: string }
+        Returns: undefined
+      }
       fn_excluir_remessa: { Args: { p_remessa: string }; Returns: number }
       fn_exigir_operador: {
         Args: Record<PropertyKey, never>

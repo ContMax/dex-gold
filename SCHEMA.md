@@ -402,6 +402,13 @@ então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e
 - **Tela:** com entidade PF, `/lancamentos` vira **Gastos** (`src/client/pf/`) e o painel PF
   mostra entrou/saiu, "para onde foi o dinheiro" e as contas do mês, com o aviso "extrato até"
   por conta (independe do filtro de período).
+- **Corrigir pelo Painel (`9084`, 09/12/2026):** o diálogo da categoria lista baixas. Duas
+  *security definer* de escrita (`fn_exigir_operador()`, revogadas de `public` e `anon`), para
+  não ficar nada pela metade: `fn_excluir_movimento(baixa, motivo)` apaga a conciliação, as
+  baixas do lançamento e o cancela (não apaga a linha; recusa automático e linha do extrato
+  dividida com outro lançamento); `fn_editar_movimento(baixa, descrição, data, valor)` muda a
+  descrição sempre e data/valor só sem conciliação, com uma baixa e sem juros/desconto — sobe o
+  valor do título antes da baixa por causa do `baixa_nao_excede`.
 
 ## Usuários cadastrados pelo dono (`9066`, 13/11/2026)
 
