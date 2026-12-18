@@ -25,7 +25,7 @@ type Rpc<T> = (fn: string, args: object) => PromiseLike<{ data: T | null; error:
 const rpc = <T,>(fn: string, args: object) => (supabase.rpc as unknown as Rpc<T>).call(supabase, fn, args);
 
 // Aceita "4,2", "4.2" e "1.234,5". Vazio é zero: o teor não entra.
-const lerGramas = (v: string) => {
+export const lerGramas = (v: string) => {
   const t = v.trim();
   return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t) || 0;
 };

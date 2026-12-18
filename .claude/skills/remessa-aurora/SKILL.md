@@ -67,9 +67,17 @@ Dex Gold e L'FEMME vendem para a Aurora (`vendeParaAurora`, pelos CNPJs 44.439.3
    caso, "remessa nº N".
 2. **Organizar remessa** → passo **Validar**: o que já está em remessa aparece em vermelho e fica de
    fora; arquivo faltando é aviso âmbar (dá para seguir). Mostra compras · g bruto · g ouro puro.
+   **Ouro adicional (sem NF)** (`9085`, 18/12/2026): descrição + teor + gramas para o que não é
+   compra (moedas, ouro puro, "ouro 10"). Soma no bruto/puro da remessa, sai no PDF (linhas em
+   itálico) e no LEIA-ME do ZIP (não tem pasta). **Compra de CPF nunca vai como adicional: precisa de
+   NF.** Com a remessa montada, o detalhe no histórico adiciona e tira adicional.
 3. **Continuar** → passo **Confirmar** → **Confirmar a remessa** (`fn_registrar_remessa`).
 4. Passo **Baixar**: **Baixar ZIP da remessa** e **Baixar relatório da remessa** (PDF). O ZIP vem
    depois de registrar; se falhar, baixa-se de novo em **Remessas** (histórico), com os arquivos de hoje.
+
+**Remessas avulsas** (`9086`, 18/12/2026): segunda aba do diálogo **Remessas**. Uma conta salva
+com nome: gramas brutas por teor de ouro → ouro puro pela tabela do sistema. Serve só de base de
+validação; não mexe em compra, "Enviado", numeração nem Aurora.
 
 ## Registrar uma leva antiga (feita fora do portal)
 

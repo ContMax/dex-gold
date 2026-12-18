@@ -2828,6 +2828,158 @@ export type Database = {
           },
         ]
       }
+      remessa_adicional: {
+        Row: {
+          criado_em: string
+          criado_por: string | null
+          descricao: string
+          gramas_brutas: number
+          gramas_finas: number | null
+          id: string
+          pureza: number | null
+          remessa_id: string
+          teor_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          criado_por?: string | null
+          descricao: string
+          gramas_brutas: number
+          gramas_finas?: never
+          id?: string
+          pureza?: number | null
+          remessa_id: string
+          teor_id: number
+        }
+        Update: {
+          criado_em?: string
+          criado_por?: string | null
+          descricao?: string
+          gramas_brutas?: number
+          gramas_finas?: never
+          id?: string
+          pureza?: number | null
+          remessa_id?: string
+          teor_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remessa_adicional_remessa_id_fkey"
+            columns: ["remessa_id"]
+            isOneToOne: false
+            referencedRelation: "remessa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remessa_adicional_teor_id_fkey"
+            columns: ["teor_id"]
+            isOneToOne: false
+            referencedRelation: "teor"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      remessa_avulsa: {
+        Row: {
+          atualizado_em: string
+          criado_em: string
+          criado_por: string | null
+          entidade_id: string
+          id: string
+          nome: string
+          observacao: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          criado_em?: string
+          criado_por?: string | null
+          entidade_id: string
+          id?: string
+          nome: string
+          observacao?: string | null
+        }
+        Update: {
+          atualizado_em?: string
+          criado_em?: string
+          criado_por?: string | null
+          entidade_id?: string
+          id?: string
+          nome?: string
+          observacao?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remessa_avulsa_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "entidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remessa_avulsa_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_painel_financeiro"
+            referencedColumns: ["entidade_id"]
+          },
+          {
+            foreignKeyName: "remessa_avulsa_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["destino_entidade_id"]
+          },
+          {
+            foreignKeyName: "remessa_avulsa_entidade_id_fkey"
+            columns: ["entidade_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia"
+            referencedColumns: ["origem_entidade_id"]
+          },
+        ]
+      }
+      remessa_avulsa_item: {
+        Row: {
+          avulsa_id: string
+          gramas_brutas: number
+          gramas_finas: number | null
+          pureza: number
+          teor_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          avulsa_id: string
+          gramas_brutas: number
+          gramas_finas?: never
+          pureza: number
+          teor_id: number
+        }
+        Update: {
+          avulsa_id?: string
+          gramas_brutas?: number
+          gramas_finas?: never
+          pureza?: number
+          teor_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remessa_avulsa_item_avulsa_id_fkey"
+            columns: ["avulsa_id"]
+            isOneToOne: false
+            referencedRelation: "remessa_avulsa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remessa_avulsa_item_teor_id_fkey"
+            columns: ["teor_id"]
+            isOneToOne: false
+            referencedRelation: "teor"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       remessa_compra: {
         Row: {
           compra_id: string
@@ -4696,6 +4848,7 @@ export type Database = {
         Returns: undefined
       }
       fn_excluir_remessa: { Args: { p_remessa: string }; Returns: number }
+      fn_excluir_remessa_avulsa: { Args: { p_id: string }; Returns: undefined }
       fn_exigir_operador: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -4839,6 +4992,7 @@ export type Database = {
       }
       fn_registrar_remessa: {
         Args: {
+          p_adicionais?: Json
           p_comprador?: string
           p_comprador_nome?: string
           p_compras: string[]
@@ -4855,8 +5009,26 @@ export type Database = {
         }
         Returns: string
       }
+      fn_remessa_adicionar: {
+        Args: {
+          p_descricao: string
+          p_gramas: number
+          p_remessa: string
+          p_teor: number
+        }
+        Returns: string
+      }
       fn_remessa_chave_comprador: {
         Args: { p_id: string; p_nome: string }
+        Returns: string
+      }
+      fn_remessa_inserir_adicional: {
+        Args: {
+          p_descricao: string
+          p_gramas: number
+          p_remessa: string
+          p_teor: number
+        }
         Returns: string
       }
       fn_remessa_pendencias: {
@@ -4886,6 +5058,10 @@ export type Database = {
           ultima_remessa: number
         }[]
       }
+      fn_remessa_remover_adicional: {
+        Args: { p_adicional: string }
+        Returns: undefined
+      }
       fn_remessas: {
         Args: { p_entidade: string }
         Returns: {
@@ -4905,6 +5081,16 @@ export type Database = {
         }[]
       }
       fn_rotulo_situacao_demanda: { Args: { p: string }; Returns: string }
+      fn_salvar_remessa_avulsa: {
+        Args: {
+          p_entidade: string
+          p_id: string
+          p_itens: Json
+          p_nome: string
+          p_observacao?: string
+        }
+        Returns: string
+      }
       fn_situacao_remessa: {
         Args: { p_enviada_em?: string; p_remessa: string; p_situacao: string }
         Returns: undefined

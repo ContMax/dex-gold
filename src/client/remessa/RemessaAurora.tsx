@@ -38,6 +38,9 @@ import { linhasAurora } from "@/client/aurora/linhas";
 import { nomeDeArquivo } from "@/client/pdf";
 import { buscarPendencias, invalidarRemessa, type Pendencia } from "./useRemessa";
 import { baixarRemessaZip } from "./remessaZip";
+import { buscarAdicionais, gramasDosAdicionais, ListaAdicionais, NovoAdicional, type Adicional } from "./adicional";
+import { AbaAvulsas } from "./RemessaAvulsa";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -201,6 +204,13 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
   const [criada, setCriada] = useState<Remessa | null>(null);
   const [compradorId, setCompradorId] = useState("");
   const [metal, setMetal] = useState<Metal>("ouro");
+  // Ouro adicional sem NF (9085), gravado junto com a remessa.
+  const [adicionais, setAdicionais] = useState<Adicional[]>([]);
+  // Trocar o metal tira o adicional que não cabe mais.
+  const trocarMetal = (m: Metal) => {
+    setMetal(m);
+    setAdicionais((l) => l.filter((a) => (m === "ouro" ? a.ouro : m === "outros" ? !a.ouro : true)));
+  };
 
   // "Outra empresa" (9079): nome digitado, que fica só na remessa e na compra.
   const [outraNome, setOutraNome] = useState("");
@@ -264,14 +274,22 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
     return (g?.bruto ?? 0) > 0 && (g?.fora ?? 0) > 0;
   });
   const incompletas = livres.filter(({ p }) => p.faltando.length > 0);
-  const total = livres.reduce<Gramas>((t, l) => {
+  const totalCompras = livres.reduce<Gramas>((t, l) => {
     const g = gramasLivre(l);
     return { bruto: t.bruto + g.bruto, puro: t.puro + g.puro, fora: t.fora + g.fora };
   }, { bruto: 0, puro: 0, fora: 0 });
+  const gAdicional = gramasDosAdicionais(adicionais);
+  const total: Gramas = {
+    bruto: totalCompras.bruto + gAdicional.bruto,
+    puro: totalCompras.puro + gAdicional.puro,
+    fora: totalCompras.fora + gAdicional.fora,
+  };
+  const oQueVai = plural(livres.length, "compra", "compras") + (adicionais.length ? ` + ${plural(adicionais.length, "adicional", "adicionais")}` : "");
 
   const abrir = () => {
     setPasso("quem");
     setCriada(null);
+    setAdicionais([]);
     setAberto(true);
   };
   const fechar = () => {
@@ -285,9 +303,10 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
     setConfirmando(true);
     try {
       const ids = livres.map(({ p }) => p.compra_id);
+      const p_adicionais = adicionais.map((a) => ({ descricao: a.descricao, teor_id: a.teor_id, gramas: a.gramas }));
       const { data: numero, error } = await supabase.rpc("fn_registrar_remessa", outra
-        ? { p_entidade: entidadeId, p_compras: ids, p_metal: metal, p_comprador_nome: nomeOutra }
-        : { p_entidade: entidadeId, p_compras: ids, p_metal: metal, p_comprador: comprador!.id });
+        ? { p_entidade: entidadeId, p_compras: ids, p_metal: metal, p_comprador_nome: nomeOutra, p_adicionais }
+        : { p_entidade: entidadeId, p_compras: ids, p_metal: metal, p_comprador: comprador!.id, p_adicionais });
       if (error) throw error;
       // A recém-criada: a mais nova da empresa com esse número.
       const { data: r, error: erroR } = await supabase
@@ -305,7 +324,7 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
         comprador_documento: outra ? null : comprador!.documento,
       });
       setPasso("pronta");
-      toast.success(`Remessa nº ${numero} para ${paraQuem} montada com ${plural(ids.length, "compra", "compras")}.`);
+      toast.success(`Remessa nº ${numero} para ${paraQuem} montada com ${oQueVai}.`);
       invalidarRemessa();
       queryClient.invalidateQueries({ queryKey: ["compras"] });
     } catch (e) {
@@ -379,7 +398,7 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="remessa-metal">O que vai na remessa?</Label>
-                <Select value={metal} onValueChange={(v) => setMetal(v as Metal)}>
+                <Select value={metal} onValueChange={(v) => trocarMetal(v as Metal)}>
                   <SelectTrigger id="remessa-metal"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {(Object.keys(METAIS) as Metal[]).map((m) => <SelectItem key={m} value={m}>{METAIS[m]}</SelectItem>)}
@@ -435,9 +454,19 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
                   <ListaCompras lista={incompletas.map(({ p }) => p)} fim={(p) => p.faltando.join(", ")} />
                 </div>
               ))}
+              {livres.length > 0 && (
+                <div className="space-y-2 rounded-md border p-3">
+                  <p className="font-medium">Ouro adicional (sem NF)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Moedas, ouro puro, sobras: o que não é compra. O que foi comprado de CPF precisa de NF e entra como compra.
+                  </p>
+                  <ListaAdicionais lista={adicionais} onRemover={(_, i) => setAdicionais((l) => l.filter((__, j) => j !== i))} />
+                  <NovoAdicional metal={metal} onAdicionar={(a) => setAdicionais((l) => [...l, a])} />
+                </div>
+              )}
               {livres.length > 0 ? (
                 <p className="rounded-md border bg-muted/40 px-3 py-2 tabular-nums">
-                  Vão na remessa: <b>{plural(livres.length, "compra", "compras")}</b> · {textoGramas(total, metal)}
+                  Vão na remessa: <b>{oQueVai}</b> · {textoGramas(total, metal)}
                 </p>
               ) : (
                 <p className="text-muted-foreground">Nenhuma das compras selecionadas pode entrar nesta remessa.</p>
@@ -446,8 +475,14 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
           ) : (
             <div className="space-y-2 text-sm">
               <p>
-                Confirmar a remessa para <b>{paraQuem}</b> com <b>{plural(livres.length, "compra", "compras")}</b> ({textoGramas(total, metal)})?
+                Confirmar a remessa para <b>{paraQuem}</b> com <b>{oQueVai}</b> ({textoGramas(total, metal)})?
               </p>
+              {adicionais.length > 0 && (
+                <div className="rounded-md border px-3 py-2 text-xs">
+                  <p className="font-medium">Ouro adicional</p>
+                  <ListaAdicionais lista={adicionais} />
+                </div>
+              )}
               <p className="text-muted-foreground">
                 As compras ficam marcadas como vendidas a {paraQuem}, e o que vai nesta remessa não pode entrar em outra. Depois de confirmar, você baixa o ZIP e o relatório.
               </p>
@@ -528,9 +563,14 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
       const { data, error } = await supabase.rpc("fn_remessas", { p_entidade: entidadeId });
       if (error) throw error;
       const lista = data as Remessa[];
-      const gramas = await gramasDasCompras([...new Set(lista.flatMap((r) => r.compras))]);
+      const [gramas, adicionais] = await Promise.all([
+        gramasDasCompras([...new Set(lista.flatMap((r) => r.compras))]),
+        buscarAdicionais(lista.map((r) => r.id)),
+      ]);
       return lista.map((r) => {
-        const total = { bruto: 0, puro: 0, fora: 0, valor: 0 };
+        const doAdicional = adicionais.get(r.id) ?? [];
+        const g0 = gramasDosAdicionais(doAdicional);
+        const total = { ...g0, valor: 0 };
         for (const id of r.compras) {
           const g = gramas.get(id);
           if (!g || g.cancelada) continue;
@@ -539,7 +579,7 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
           total.fora += g.fora;
           total.valor += g.valor;
         }
-        return { ...r, gramas: total };
+        return { ...r, gramas: total, adicionais: doAdicional.length };
       });
     },
   });
@@ -552,12 +592,23 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
         Remessas
       </Button>
       <Dialog open={aberto} onOpenChange={setAberto}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        {/* Altura fixa: trocar de aba (Histórico × Avulsas) não muda o tamanho do diálogo. */}
+        <DialogContent className="h-[85dvh] max-h-[90dvh] content-start overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle>Histórico de remessas</DialogTitle>
+            <DialogTitle>Remessas</DialogTitle>
             {/* Só para leitor de tela (o Radix pede uma descrição); na tela, sem texto (14/11/2026). */}
-            <DialogDescription className="sr-only">Remessas com o comprador e as compras de cada uma.</DialogDescription>
+            <DialogDescription className="sr-only">Histórico das remessas e remessas avulsas de conferência.</DialogDescription>
           </DialogHeader>
+          {/* Avulsa (9086): base de validação, gramas por teor; não toca em compra nem em remessa. */}
+          <Tabs defaultValue="historico">
+            <TabsList className="mx-auto flex w-fit">
+              <TabsTrigger value="historico">Histórico de remessas</TabsTrigger>
+              <TabsTrigger value="avulsas">Remessas avulsas</TabsTrigger>
+            </TabsList>
+            <TabsContent value="avulsas">
+              <AbaAvulsas entidadeId={entidadeId} />
+            </TabsContent>
+            <TabsContent value="historico">
           {remessas.isLoading ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : remessas.isError ? (
@@ -591,7 +642,8 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
                       </span>
                     </span>
                     <span className="ml-auto shrink-0 text-right tabular-nums">
-                      {plural(r.compras.length, "compra", "compras")} · <b>{brl(r.gramas.valor)}</b>
+                      {plural(r.compras.length, "compra", "compras")}
+                      {r.adicionais > 0 && ` + ${plural(r.adicionais, "adicional", "adicionais")}`} · <b>{brl(r.gramas.valor)}</b>
                       <span className="block text-xs text-muted-foreground">{textoGramas(r.gramas, r.metal)}</span>
                     </span>
                     {r.incompletas > 0 && (
@@ -607,6 +659,8 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
               ))}
             </ul>
           )}
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
     </>
@@ -697,12 +751,46 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
         .sort((a, b) => (a.data ?? "").localeCompare(b.data ?? "") || (a.nf_entrada ?? "").localeCompare(b.nf_entrada ?? ""));
     },
   });
+  // Ouro adicional sem NF (9085): muda só com a remessa montada, por admin/operador.
+  const adicionais = useQuery({
+    queryKey: ["remessas", "adicionais", remessa.id],
+    queryFn: async () => (await buscarAdicionais([remessa.id])).get(remessa.id) ?? [],
+  });
+  const listaAdicionais = adicionais.data ?? [];
+  const podeMexerAdicional = !somenteLeitura && remessa.situacao === "montada";
+  const [gravandoAdicional, setGravandoAdicional] = useState<string | null>(null);
+  const handleAdicionar = async (a: Adicional) => {
+    setGravandoAdicional("novo");
+    const { error } = await supabase.rpc("fn_remessa_adicionar", {
+      p_remessa: remessa.id, p_descricao: a.descricao, p_teor: a.teor_id, p_gramas: a.gramas,
+    });
+    setGravandoAdicional(null);
+    if (error) {
+      toast.error(error.message);
+      return false;
+    }
+    toast.success(`${a.descricao} entrou na remessa nº ${remessa.numero}.`);
+    invalidarRemessa();
+  };
+  const handleRemoverAdicional = async (a: Adicional) => {
+    if (!a.id) return;
+    setGravandoAdicional(a.id);
+    const { error } = await supabase.rpc("fn_remessa_remover_adicional", { p_adicional: a.id });
+    setGravandoAdicional(null);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`${a.descricao} saiu da remessa nº ${remessa.numero}.`);
+    invalidarRemessa();
+  };
   const quem = nomeComprador(remessa);
   const handleBaixar = async () => {
     if (!detalhe.data) return;
     try {
       const { avisos } = await baixarRemessaZip({
         compras: detalhe.data.map((c) => ({ id: c.id!, data: c.data, pessoa_nome: c.pessoa_nome, nf_entrada: c.nf_entrada, nf_entrada_chave: c.nf_entrada_chave })),
+        adicionais: listaAdicionais,
         nome: `remessa-${nomeDeArquivo(quem)}-${remessa.numero}-${hoje()}`,
         onProgresso: (f, t) => setProgresso([f, t]),
       });
@@ -715,10 +803,11 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
     }
   };
   const validas = (detalhe.data ?? []).filter((c) => c.situacao !== "cancelada");
+  const gAdicional = gramasDosAdicionais(listaAdicionais);
   const totalDetalhe: Gramas = {
-    bruto: validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), 0),
-    puro: validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), 0),
-    fora: validas.reduce((s, c) => s + (c.peso_outros_g ?? 0), 0),
+    bruto: validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), gAdicional.bruto),
+    puro: validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), gAdicional.puro),
+    fora: validas.reduce((s, c) => s + (c.peso_outros_g ?? 0), gAdicional.fora),
   };
   const valorDetalhe = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const handleRelatorio = async () => {
@@ -735,6 +824,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
         situacao: textoSituacao(remessa),
         importada: !remessa.criada_por && !!remessa.observacao?.includes("Importada das pastas"),
         compras: detalhe.data,
+        adicionais: listaAdicionais,
         empresa,
         logoEmpresa,
         hoje: hoje(),
@@ -789,8 +879,20 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
               </li>
             ))}
           </ul>
+          {(listaAdicionais.length > 0 || podeMexerAdicional) && (
+            <div className="space-y-1.5 border-t pt-2">
+              <p className="font-medium">Ouro adicional (sem NF)</p>
+              <ListaAdicionais lista={listaAdicionais} removendo={gravandoAdicional}
+                onRemover={podeMexerAdicional ? (a) => handleRemoverAdicional(a) : undefined} />
+              {podeMexerAdicional && (
+                <NovoAdicional metal={remessa.metal} onAdicionar={handleAdicionar} gravando={gravandoAdicional === "novo"} />
+              )}
+            </div>
+          )}
           <p className="border-t pt-2 font-medium tabular-nums">
-            Total: {plural(validas.length, "compra", "compras")} · {textoGramas(totalDetalhe, remessa.metal)} · {brl(valorDetalhe)}
+            Total: {plural(validas.length, "compra", "compras")}
+            {listaAdicionais.length > 0 && ` + ${plural(listaAdicionais.length, "adicional", "adicionais")}`}
+            {" · "}{textoGramas(totalDetalhe, remessa.metal)} · {brl(valorDetalhe)}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant={nova ? "default" : "outline"} onClick={handleBaixar} disabled={!!progresso || !detalhe.data?.length}>

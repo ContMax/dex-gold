@@ -446,6 +446,23 @@ então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e
   `peso_ouro_g`; `fn_registrar_remessa` recusa compra com teor informado e nenhum grama de ouro.
 - ⚠ Função nova em `public` recebe EXECUTE de `anon` pelos default privileges do Supabase, não só
   de `public`: as três RPCs da remessa revogam `from public, anon`.
+- **Ouro adicional** (`9085`, 18/12/2026): `remessa_adicional` (remessa, descrição, teor, gramas
+  brutas, `pureza` copiada de `teor.pureza` por trigger **só para teor de ouro**, `gramas_finas`
+  gerada). É o ouro que vai na leva **sem NF**: moedas, ouro puro, sobras. O que foi comprado de CPF
+  continua precisando de NF e vai como compra. Isso veio do "LEVANTAMENTO FÁBRICA": MOEDAS 22k 58,8 g,
+  OURO 10 10k 5 g e OURO PURO 24k 1 g. `fn_registrar_remessa` ganhou `p_adicionais jsonb`
+  `[{descricao, teor_id, gramas}]`, gravado na mesma transação, e continua exigindo ≥ 1 compra.
+  `fn_remessa_adicionar` / `fn_remessa_remover_adicional` só com a remessa **montada**. Teor fora do
+  metal da remessa é recusado. A inserção mora em `fn_remessa_inserir_adicional`, que não é RPC
+  (revogada de `authenticated`). Leitura pela tabela (`pode_consultar()`), sem policy de escrita;
+  excluir a remessa leva os adicionais (`on delete cascade`).
+- **Remessa avulsa** (`9086`, 18/12/2026): `remessa_avulsa` (empresa, nome, observação) +
+  `remessa_avulsa_item` (uma linha por teor: gramas brutas, `pureza` copiada de `teor.pureza` ao
+  gravar, `gramas_finas` gerada). É uma **base de validação** (ex.: conferir uma planilha da fábrica)
+  e **não toca** em compra, `enviado`, numeração de remessa, ZIP nem Aurora. Só teor de ouro.
+  Escrita por `fn_salvar_remessa_avulsa` (cria com `p_id` null, ou atualiza e troca os itens) e
+  `fn_excluir_remessa_avulsa`, ambas com `fn_exigir_operador()`. Leitura pela tabela
+  (`pode_consultar()`).
 
 ## Venda Aurora e autor do lançamento (`9067`, `9068`, 13/11/2026)
 
