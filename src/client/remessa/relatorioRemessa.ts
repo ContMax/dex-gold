@@ -5,6 +5,7 @@
 import { cabecalho, MARGEM, nomeDeArquivo, rodape } from "@/client/pdf";
 import { teoresDeOuro } from "@/client/aurora/linhas";
 import { brl, data as fmtData, documento, num } from "@/lib/format";
+import { gramasDosAdicionais, type Adicional } from "./adicional";
 
 export type CompraDoRelatorio = {
   data: string | null;
@@ -21,7 +22,7 @@ export type CompraDoRelatorio = {
   faltando: string[];
 };
 
-export async function baixarRelatorioRemessa({ numero, comprador, metal, criadaEm, criadaPor, situacao, importada, compras, empresa, logoEmpresa, hoje }: {
+export async function baixarRelatorioRemessa({ numero, comprador, metal, criadaEm, criadaPor, situacao, importada, compras, adicionais = [], empresa, logoEmpresa, hoje }: {
   numero: number;
   /** "Aurora" ou o nome da empresa compradora. */
   comprador: string;
@@ -34,6 +35,8 @@ export async function baixarRelatorioRemessa({ numero, comprador, metal, criadaE
   /** Leva antiga, trazida das pastas (9073). */
   importada: boolean;
   compras: CompraDoRelatorio[];
+  /** Ouro adicional sem NF (9085): linhas depois das compras, somadas no total. */
+  adicionais?: Adicional[];
   empresa: string;
   logoEmpresa: string;
   hoje: string;
@@ -76,14 +79,30 @@ export async function baixarRelatorioRemessa({ numero, comprador, metal, criadaE
     brl(c.valor_pago),
     c.faltando.join(", "),
   ]);
-  const bruto = validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), 0);
-  const puro = validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), 0);
-  const fora = validas.reduce((s, c) => s + outros(c), 0);
+  // Ouro adicional (sem NF): uma linha cada, sem data, CPF, NF nem valor.
+  const PRIMEIRO_ADICIONAL = corpo.length;
+  for (const a of adicionais) {
+    corpo.push([
+      "", `${a.descricao} (ouro adicional, sem NF)`, "", "",
+      ...(metal === "outros"
+        ? [a.ouro ? "" : `${num(a.gramas, 1)} g`, a.rotulo, ""]
+        : a.ouro
+          ? [`${num(a.gramas, 1)} g`, `${num(a.puro, 2)} g`, a.rotulo]
+          : ["", "", `${a.rotulo} ${num(a.gramas, 1)} g`]),
+      "", "",
+    ]);
+  }
+  const ga = gramasDosAdicionais(adicionais);
+  const bruto = validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), ga.bruto);
+  const puro = validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), ga.puro);
+  const fora = validas.reduce((s, c) => s + outros(c), ga.fora);
   const valor = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const totalPesos = metal === "outros"
     ? [`${num(fora, 1)} g`, "", ""]
     : [`${num(bruto, 1)} g`, `${num(puro, 2)} g`, metal === "tudo" && fora > 0 ? `+ ${num(fora, 1)} g prata/outros` : ""];
-  corpo.push([`${validas.length} ${validas.length === 1 ? "compra" : "compras"}`, "Total", "", "", ...totalPesos, brl(valor), ""]);
+  const quantos = `${validas.length} ${validas.length === 1 ? "compra" : "compras"}`
+    + (adicionais.length ? ` + ${adicionais.length} ${adicionais.length === 1 ? "adicional" : "adicionais"}` : "");
+  corpo.push([quantos, "Total", "", "", ...totalPesos, brl(valor), ""]);
   const LINHA_TOTAL = corpo.length - 1;
   const DIREITA = metal === "outros" ? [4, 7] : [4, 5, 7];
 
@@ -104,6 +123,8 @@ export async function baixarRelatorioRemessa({ numero, comprador, metal, criadaE
       if (c.row.index === LINHA_TOTAL) {
         c.cell.styles.fontStyle = "bold";
         c.cell.styles.fillColor = [244, 239, 226];
+      } else if (c.row.index >= PRIMEIRO_ADICIONAL) {
+        c.cell.styles.fontStyle = "italic";
       } else if (compras[c.row.index]?.situacao === "cancelada") {
         c.cell.styles.textColor = 150;
       } else if (c.column.index === 8) {

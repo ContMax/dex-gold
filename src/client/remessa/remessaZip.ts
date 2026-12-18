@@ -13,6 +13,7 @@
 import { danfe } from "@/client/bling";
 import { supabase } from "@/integrations/supabase/client";
 import { BUCKET, TIPOS, type Anexo } from "./useRemessa";
+import { textoAdicional, type Adicional } from "./adicional";
 
 export type CompraDaRemessa = {
   id: string;
@@ -36,8 +37,10 @@ async function anexosDas(ids: string[]) {
   return todos;
 }
 
-export async function baixarRemessaZip({ compras, nome, onProgresso }: {
+export async function baixarRemessaZip({ compras, adicionais = [], nome, onProgresso }: {
   compras: CompraDaRemessa[];
+  /** Ouro adicional sem NF (9085): não tem documento, só vai listado no LEIA-ME. */
+  adicionais?: Adicional[];
   nome: string;
   onProgresso: (feitas: number, total: number) => void;
 }): Promise<{ arquivos: number; avisos: string[] }> {
@@ -89,7 +92,11 @@ export async function baixarRemessaZip({ compras, nome, onProgresso }: {
 
   const total = Object.keys(arquivos).length;
   if (total === 0) throw new Error("Nenhum arquivo para pôr no ZIP: as compras escolhidas não têm anexos nem DANFE no Bling.");
-  if (avisos.length) arquivos["LEIA-ME.txt"] = strToU8(`Faltando nesta remessa:\r\n\r\n${avisos.join("\r\n")}\r\n`);
+  const leiame = [
+    avisos.length ? `Faltando nesta remessa:\r\n\r\n${avisos.join("\r\n")}\r\n` : "",
+    adicionais.length ? `Ouro adicional (sem NF, sem pasta):\r\n\r\n${adicionais.map(textoAdicional).join("\r\n")}\r\n` : "",
+  ].filter(Boolean);
+  if (leiame.length) arquivos["LEIA-ME.txt"] = strToU8(leiame.join("\r\n"));
   // Foto e PDF já vêm comprimidos: level 0 só empacota, e é bem mais rápido.
   const zip = zipSync(arquivos, { level: 0 });
   const url = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
