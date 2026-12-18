@@ -2755,6 +2755,7 @@ export type Database = {
           numero: number
           observacao: string | null
           situacao: string
+          tipo: string
         }
         ComputedFields: never
         Insert: {
@@ -2769,6 +2770,7 @@ export type Database = {
           numero: number
           observacao?: string | null
           situacao?: string
+          tipo?: string
         }
         Update: {
           comprador_id?: string | null
@@ -2782,6 +2784,7 @@ export type Database = {
           numero?: number
           observacao?: string | null
           situacao?: string
+          tipo?: string
         }
         Relationships: [
           {
@@ -2880,106 +2883,6 @@ export type Database = {
           },
         ]
       }
-      remessa_avulsa: {
-        Row: {
-          atualizado_em: string
-          criado_em: string
-          criado_por: string | null
-          entidade_id: string
-          id: string
-          nome: string
-          observacao: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          atualizado_em?: string
-          criado_em?: string
-          criado_por?: string | null
-          entidade_id: string
-          id?: string
-          nome: string
-          observacao?: string | null
-        }
-        Update: {
-          atualizado_em?: string
-          criado_em?: string
-          criado_por?: string | null
-          entidade_id?: string
-          id?: string
-          nome?: string
-          observacao?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "remessa_avulsa_entidade_id_fkey"
-            columns: ["entidade_id"]
-            isOneToOne: false
-            referencedRelation: "entidade"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "remessa_avulsa_entidade_id_fkey"
-            columns: ["entidade_id"]
-            isOneToOne: false
-            referencedRelation: "vw_painel_financeiro"
-            referencedColumns: ["entidade_id"]
-          },
-          {
-            foreignKeyName: "remessa_avulsa_entidade_id_fkey"
-            columns: ["entidade_id"]
-            isOneToOne: false
-            referencedRelation: "vw_transferencia"
-            referencedColumns: ["destino_entidade_id"]
-          },
-          {
-            foreignKeyName: "remessa_avulsa_entidade_id_fkey"
-            columns: ["entidade_id"]
-            isOneToOne: false
-            referencedRelation: "vw_transferencia"
-            referencedColumns: ["origem_entidade_id"]
-          },
-        ]
-      }
-      remessa_avulsa_item: {
-        Row: {
-          avulsa_id: string
-          gramas_brutas: number
-          gramas_finas: number | null
-          pureza: number
-          teor_id: number
-        }
-        ComputedFields: never
-        Insert: {
-          avulsa_id: string
-          gramas_brutas: number
-          gramas_finas?: never
-          pureza: number
-          teor_id: number
-        }
-        Update: {
-          avulsa_id?: string
-          gramas_brutas?: number
-          gramas_finas?: never
-          pureza?: number
-          teor_id?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "remessa_avulsa_item_avulsa_id_fkey"
-            columns: ["avulsa_id"]
-            isOneToOne: false
-            referencedRelation: "remessa_avulsa"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "remessa_avulsa_item_teor_id_fkey"
-            columns: ["teor_id"]
-            isOneToOne: false
-            referencedRelation: "teor"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       remessa_compra: {
         Row: {
           compra_id: string
@@ -3034,6 +2937,77 @@ export type Database = {
             columns: ["remessa_id"]
             isOneToOne: false
             referencedRelation: "remessa"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      remessa_compra_item: {
+        Row: {
+          compra_id: string
+          gramas_brutas: number
+          gramas_finas: number | null
+          pureza: number | null
+          remessa_id: string
+          teor_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          compra_id: string
+          gramas_brutas: number
+          gramas_finas?: never
+          pureza?: number | null
+          remessa_id: string
+          teor_id: number
+        }
+        Update: {
+          compra_id?: string
+          gramas_brutas?: number
+          gramas_finas?: never
+          pureza?: number | null
+          remessa_id?: string
+          teor_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remessa_compra_item_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remessa_compra_item_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_caixa"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "remessa_compra_item_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remessa_compra_item_compra_id_fkey"
+            columns: ["compra_id"]
+            isOneToOne: false
+            referencedRelation: "vw_dossie"
+            referencedColumns: ["compra_id"]
+          },
+          {
+            foreignKeyName: "remessa_compra_item_remessa_id_fkey"
+            columns: ["remessa_id"]
+            isOneToOne: false
+            referencedRelation: "remessa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remessa_compra_item_teor_id_fkey"
+            columns: ["teor_id"]
+            isOneToOne: false
+            referencedRelation: "teor"
             referencedColumns: ["id"]
           },
         ]
@@ -4848,7 +4822,6 @@ export type Database = {
         Returns: undefined
       }
       fn_excluir_remessa: { Args: { p_remessa: string }; Returns: number }
-      fn_excluir_remessa_avulsa: { Args: { p_id: string }; Returns: undefined }
       fn_exigir_operador: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -4998,6 +4971,8 @@ export type Database = {
           p_compras: string[]
           p_entidade: string
           p_metal?: string
+          p_quantidades?: Json
+          p_tipo?: string
         }
         Returns: number
       }
@@ -5039,6 +5014,8 @@ export type Database = {
           p_entidade: string
         }
         Returns: {
+          avulsa_gramas: number
+          avulsa_numero: number
           balanca: number
           compra_id: string
           comprador_id: string
@@ -5078,19 +5055,10 @@ export type Database = {
           numero: number
           observacao: string
           situacao: string
+          tipo: string
         }[]
       }
       fn_rotulo_situacao_demanda: { Args: { p: string }; Returns: string }
-      fn_salvar_remessa_avulsa: {
-        Args: {
-          p_entidade: string
-          p_id: string
-          p_itens: Json
-          p_nome: string
-          p_observacao?: string
-        }
-        Returns: string
-      }
       fn_situacao_remessa: {
         Args: { p_enviada_em?: string; p_remessa: string; p_situacao: string }
         Returns: undefined

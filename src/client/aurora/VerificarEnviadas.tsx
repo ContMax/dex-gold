@@ -41,7 +41,7 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
   const input = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
   const [aplicando, setAplicando] = useState(false);
-  const [resultado, setResultado] = useState<(Comparacao & { arquivo: string; achouCabecalho: boolean; nfs: number; emRemessa: (Compra & { remessa: number })[] }) | null>(null);
+  const [resultado, setResultado] = useState<(Comparacao & { arquivo: string; achouCabecalho: boolean; nfs: number; emRemessa: (Compra & { remessa: string })[] }) | null>(null);
 
   const handleArquivo = async (arquivo: File | undefined) => {
     if (!arquivo || !entidadeId) return;
@@ -58,12 +58,12 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
       // senão voltaria para "Não".
       const compras = todas.filter((c) => !c.enviado || c.comprador_documento === CNPJ_AURORA);
       // Compra que está numa remessa não volta para "Não" (9080): fica Sim e aparece à parte.
-      const naRemessa = await fetchAll<{ compra_id: string; remessa: { numero: number } }>((f, t) =>
-        supabase.from("remessa_compra").select("compra_id, remessa:remessa_id!inner(numero, entidade_id)")
+      const naRemessa = await fetchAll<{ compra_id: string; remessa: { numero: number; tipo: string } }>((f, t) =>
+        supabase.from("remessa_compra").select("compra_id, remessa:remessa_id!inner(numero, entidade_id, tipo)")
           .eq("remessa.entidade_id", entidadeId)
           .order("compra_id").order("parte").range(f, t),
       );
-      const remessaDe = new Map(naRemessa.map((r) => [r.compra_id, r.remessa.numero]));
+      const remessaDe = new Map(naRemessa.map((r) => [r.compra_id, `${r.remessa.tipo === "avulsa" ? "avulsa" : "remessa"} nº ${r.remessa.numero}`]));
       const comparacao = compararEnviadas(compras, planilha.nfs);
       setResultado({
         ...comparacao,
@@ -138,7 +138,7 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
                 <details className="rounded border px-3 py-2 text-sm">
                   <summary className="cursor-pointer">Ver as {resultado.emRemessa.length} que ficam Sim por estar em remessa</summary>
                   <ul className="mt-2 max-h-40 space-y-0.5 overflow-auto text-xs tabular-nums text-muted-foreground">
-                    {resultado.emRemessa.map((c) => <li key={c.id}>{fmtData(c.data)} · NF {c.nf_entrada} · {c.pessoa_nome} · remessa nº {c.remessa}</li>)}
+                    {resultado.emRemessa.map((c) => <li key={c.id}>{fmtData(c.data)} · NF {c.nf_entrada} · {c.pessoa_nome} · {c.remessa}</li>)}
                   </ul>
                 </details>
               )}

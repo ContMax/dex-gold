@@ -766,6 +766,8 @@ function Selo25k({ marca, escuro, onVer }: {
 // Em que remessa(s) a compra está, para travar o "Vendido para" (9080).
 function remessaDaCompra(p: Pendencia | null | undefined) {
   if (!p) return null;
+  // Avulsa (9087): a NF inteira está nela.
+  if (p.avulsa_numero != null) return { numeros: [p.avulsa_numero], comprador: p.remessa_comprador, avulsa: true };
   const numeros = [...new Set([p.remessa_ouro, p.remessa_outros, p.ultima_remessa].filter((n): n is number => n != null))].sort((a, b) => a - b);
   return numeros.length ? { numeros, comprador: p.remessa_comprador } : null;
 }
@@ -805,6 +807,13 @@ function CelulaRemessa({ compra, pendencia, carregando, onAbrir }: {
       <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground"
         title={`Está na remessa nº ${remessa}${pendencia?.remessa_comprador ? ` (${pendencia.remessa_comprador})` : ""}`}>
         remessa nº {remessa}
+      </span>
+    )}
+    {/* Avulsa (9087): quanto da NF foi. */}
+    {pendencia?.avulsa_numero != null && (
+      <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground"
+        title={`Está na avulsa nº ${pendencia.avulsa_numero}${pendencia.remessa_comprador ? ` (${pendencia.remessa_comprador})` : ""}`}>
+        avulsa nº {pendencia.avulsa_numero}{pendencia.avulsa_gramas != null ? ` · ${num(Number(pendencia.avulsa_gramas), 1)} g` : ""}
       </span>
     )}
     </span>

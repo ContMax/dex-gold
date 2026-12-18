@@ -171,10 +171,12 @@ Organizar remessa, e no detalhe da remessa **montada**, admin/operador lançam o
 (descrição + teor + gramas: moedas, ouro puro, sobras). Ele vai em `remessa_adicional` e soma no
 bruto/puro, no histórico, no PDF e no LEIA-ME do ZIP. Compra de CPF **precisa de NF**: nunca é
 adicional (decisão do usuário).
-**Remessa avulsa** (18/12/2026, `9086`, `src/client/remessa/RemessaAvulsa.tsx`): o diálogo Remessas tem as
-abas **Histórico de remessas** · **Remessas avulsas**. A avulsa é uma base de validação gravada com nome:
-gramas brutas por teor de ouro → ouro puro pela tabela do sistema. Não toca em compra, "Enviado",
-numeração, ZIP nem Aurora.
+**Tipo de remessa: exportação ou avulsa** (18/12/2026, `9087`, `src/client/remessa/avulsa.ts`; substitui a calculadora
+da `9086`): o primeiro passo de Organizar remessa escolhe o tipo. **Avulsa**: no Validar, as NFs em ordem com a quantidade de
+cada teor editável (ex.: de 20,9 g de 18k vão 10 g; grava em `remessa_compra_item`), mais o ouro adicional. **A NF inteira
+trava**: compra numa avulsa não entra em outra remessa, e a avulsa não aceita compra que já está em qualquer remessa. Marca
+"Vendido para" como a exportação; numeração própria por empresa (Avulsa nº N); só relatório PDF (sem ZIP nem planilha Aurora).
+No diálogo Remessas, as abas **Histórico de remessas** (exportação) · **Remessas avulsas**. Em Compras, "avulsa nº N · 10,0 g".
 **Remessas** (histórico com valor pago, ouro bruto e ouro puro por remessa e por compra, "Baixar o ZIP" e **relatório da remessa** em PDF, `relatorioRemessa.ts`, 14/11/2026). Confirmar a remessa chama `fn_registrar_remessa`, que grava
 `remessa`/`remessa_compra` (com o que faltava na hora) e **marca as compras como enviadas**; o ZIP
 vem depois (se falhar, a remessa fica e se baixa de novo pelo histórico). **Quem anexa:** ContMax e o **funcionário** da empresa da compra
