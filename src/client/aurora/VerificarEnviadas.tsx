@@ -61,6 +61,7 @@ export function VerificarEnviadas({ entidadeId }: { entidadeId: string | null | 
       const naRemessa = await fetchAll<{ compra_id: string; remessa: { numero: number; tipo: string } }>((f, t) =>
         supabase.from("remessa_compra").select("compra_id, remessa:remessa_id!inner(numero, entidade_id, tipo)")
           .eq("remessa.entidade_id", entidadeId)
+          .eq("ativa", true)
           .order("compra_id").order("parte").range(f, t),
       );
       const remessaDe = new Map(naRemessa.map((r) => [r.compra_id, `${r.remessa.tipo === "avulsa" ? "avulsa" : "remessa"} nº ${r.remessa.numero}`]));

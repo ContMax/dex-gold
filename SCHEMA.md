@@ -464,6 +464,10 @@ então o saldo nunca estaria certo. A pergunta é **quanto entrou, quanto saiu e
   **A NF inteira trava** (decisão do usuário): a avulsa recusa compra em qualquer remessa, e a exportação recusa compra em
   avulsa. `fn_remessa_pendencias` separa: `ultima_remessa`/`remessa_ouro`/`remessa_outros` só de exportação, mais
   `avulsa_numero` e `avulsa_gramas`; `fn_remessas` devolve `tipo`.
+- **Retornar a avulsa** (`9088`): `fn_retornar_remessa(remessa, data)` põe `situacao = retornada` + `retornada_em` (check: só
+  avulsa) e `remessa_compra.ativa = false` nas linhas dela. O índice único `(compra_id, parte)` passou a ser só `where ativa`, e
+  `fn_registrar_remessa`, `fn_remessa_pendencias`, a trava da `9080` e `fn_excluir_remessa` olham só as linhas ativas. As
+  compras voltam a `enviado = false`. O histórico (`fn_remessas`, que devolve `retornada_em`) mantém as NFs e as quantidades.
 
 ## Venda Aurora e autor do lançamento (`9067`, `9068`, 13/11/2026)
 

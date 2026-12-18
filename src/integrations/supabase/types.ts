@@ -2754,6 +2754,7 @@ export type Database = {
           metal: string
           numero: number
           observacao: string | null
+          retornada_em: string | null
           situacao: string
           tipo: string
         }
@@ -2769,6 +2770,7 @@ export type Database = {
           metal?: string
           numero: number
           observacao?: string | null
+          retornada_em?: string | null
           situacao?: string
           tipo?: string
         }
@@ -2783,6 +2785,7 @@ export type Database = {
           metal?: string
           numero?: number
           observacao?: string | null
+          retornada_em?: string | null
           situacao?: string
           tipo?: string
         }
@@ -2885,6 +2888,7 @@ export type Database = {
       }
       remessa_compra: {
         Row: {
+          ativa: boolean
           compra_id: string
           faltando: string[]
           parte: string
@@ -2892,12 +2896,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ativa?: boolean
           compra_id: string
           faltando?: string[]
           parte?: string
           remessa_id: string
         }
         Update: {
+          ativa?: boolean
           compra_id?: string
           faltando?: string[]
           parte?: string
@@ -5054,9 +5060,14 @@ export type Database = {
           metal: string
           numero: number
           observacao: string
+          retornada_em: string
           situacao: string
           tipo: string
         }[]
+      }
+      fn_retornar_remessa: {
+        Args: { p_data?: string; p_remessa: string }
+        Returns: number
       }
       fn_rotulo_situacao_demanda: { Args: { p: string }; Returns: string }
       fn_situacao_remessa: {
