@@ -75,9 +75,10 @@ Dex Gold e L'FEMME vendem para a Aurora (`vendeParaAurora`, pelos CNPJs 44.439.3
 4. Passo **Baixar**: **Baixar ZIP da remessa** e **Baixar relatório da remessa** (PDF). O ZIP vem
    depois de registrar; se falhar, baixa-se de novo em **Remessas** (histórico), com os arquivos de hoje.
 
-**Remessas avulsas** (`9086`, 18/12/2026): segunda aba do diálogo **Remessas**. Uma conta salva
-com nome: gramas brutas por teor de ouro → ouro puro pela tabela do sistema. Serve só de base de
-validação; não mexe em compra, "Enviado", numeração nem Aurora.
+**Remessa avulsa** (`9087`, 18/12/2026): em Organizar remessa, o primeiro passo escolhe **Exportação** (a de sempre)
+ou **Avulsa**. Na avulsa, o Validar lista as NFs em ordem com a quantidade de cada teor (começa cheia; dá para mandar só
+parte). A NF inteira trava: não entra em outra remessa. Marca "Vendido para"; só relatório PDF. O histórico fica na aba
+**Remessas avulsas** do diálogo Remessas.
 
 ## Registrar uma leva antiga (feita fora do portal)
 

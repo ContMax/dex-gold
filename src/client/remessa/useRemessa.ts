@@ -55,6 +55,9 @@ export type Pendencia = {
   /** "Vendido para" da compra (9077). */
   comprador_id: string | null;
   comprador_nome: string | null;
+  /** Nº da avulsa em que a NF está e quantos gramas foram (9087). A NF inteira trava. */
+  avulsa_numero: number | null;
+  avulsa_gramas: number | null;
 };
 
 export function invalidarRemessa(compraId?: string) {

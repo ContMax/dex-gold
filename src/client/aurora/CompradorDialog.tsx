@@ -53,7 +53,7 @@ export const rotuloComprador = (c: { nome: string | null; documento: string | nu
 export function CompradorDialog({ compra, remessa, onOpenChange }: {
   compra: Compra | null;
   /** A compra já está numa remessa: não volta para "Não" nem troca de comprador (9080). */
-  remessa?: { numeros: number[]; comprador: string | null } | null;
+  remessa?: { numeros: number[]; comprador: string | null; avulsa?: boolean } | null;
   onOpenChange: (aberto: boolean) => void;
 }) {
   const [escolha, setEscolha] = useState("");
@@ -122,7 +122,7 @@ export function CompradorDialog({ compra, remessa, onOpenChange }: {
         >
           {travada && (
             <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-              Essa compra já está na remessa nº {remessa!.numeros.join(", ")}
+              Essa compra já está na {remessa!.avulsa ? "avulsa" : "remessa"} nº {remessa!.numeros.join(", ")}
               {remessa!.comprador ? ` (${remessa!.comprador})` : ""}. Para mudar, exclua a remessa no histórico de remessas.
             </p>
           )}

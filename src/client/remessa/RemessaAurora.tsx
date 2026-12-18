@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { queryClient } from "@/lib/queryClient";
-import { brl, data as fmtData, hoje, num } from "@/lib/format";
+import { brl, data as fmtData, documento, hoje, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -39,8 +39,9 @@ import { nomeDeArquivo } from "@/client/pdf";
 import { buscarPendencias, invalidarRemessa, type Pendencia } from "./useRemessa";
 import { baixarRemessaZip } from "./remessaZip";
 import { buscarAdicionais, gramasDosAdicionais, ListaAdicionais, NovoAdicional, type Adicional } from "./adicional";
-import { AbaAvulsas } from "./RemessaAvulsa";
+import { gramasDosItens, itensDasAvulsas, teoresDasCompras, textoItens, type ItemAvulsa, type Tipo } from "./avulsa";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { lerGramas } from "@/client/TeorCompra";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -70,7 +71,12 @@ type Remessa = {
   comprador: string;
   comprador_documento: string | null;
   metal: Metal;
+  /** Exportação (a venda) ou avulsa (quantidade por teor de cada NF), 9087. */
+  tipo: Tipo;
 };
+
+/** "remessa nº 3" / "avulsa nº 1" */
+const rotuloRemessa = (r: { tipo: Tipo; numero: number }) => `${r.tipo === "avulsa" ? "avulsa" : "remessa"} nº ${r.numero}`;
 /** bruto = gramas brutas de OURO (vw_compra.peso_ouro_g); fora = prata e outros metais. */
 type Gramas = { bruto: number; puro: number; fora: number };
 
@@ -80,11 +86,11 @@ const nomeComprador = (r: { comprador: string; comprador_documento: string | nul
 
 // Gramas e valor pago de cada compra (vw_compra), em lotes para a URL do .in() não estourar.
 async function gramasDasCompras(ids: string[]) {
-  const mapa = new Map<string, Gramas & { valor: number; cancelada: boolean }>();
+  const mapa = new Map<string, Gramas & { valor: number; cancelada: boolean; cpf: string | null; forma: string | null }>();
   for (let i = 0; i < ids.length; i += 150) {
     const { data, error } = await supabase
       .from("vw_compra")
-      .select("id, peso_ouro_g, peso_outros_g, gramas_finas_declaradas, valor_pago, situacao")
+      .select("id, peso_ouro_g, peso_outros_g, gramas_finas_declaradas, valor_pago, situacao, cpf, forma_pagamento")
       .in("id", ids.slice(i, i + 150));
     if (error) throw error;
     for (const c of data) {
@@ -94,6 +100,8 @@ async function gramasDasCompras(ids: string[]) {
         puro: c.gramas_finas_declaradas ?? 0,
         valor: c.valor_pago ?? 0,
         cancelada: c.situacao === "cancelada",
+        cpf: c.cpf,
+        forma: c.forma_pagamento,
       });
     }
   }
@@ -189,6 +197,17 @@ function Bloqueio({ lista, um, varios, fim }: { lista: Pendencia[]; um: string; 
   );
 }
 
+const TIPOS: [Tipo, string, string][] = [
+  ["exportacao", "Exportação", "A venda: vai a NF inteira"],
+  ["avulsa", "Avulsa", "Escolhe quanto de cada teor vai"],
+];
+
+/** Onde a compra já está: "avulsa nº 1" ou "remessa nº 3, 4". */
+const ondeEsta = (p: Pendencia) =>
+  p.avulsa_numero != null
+    ? `avulsa nº ${p.avulsa_numero}`
+    : `remessa nº ${[...new Set([p.remessa_ouro, p.remessa_outros, p.ultima_remessa].filter((n): n is number => n != null))].sort((a, b) => a - b).join(", ")}`;
+
 export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, disabled, onFim }: {
   entidadeId: string;
   /** Ids das compras confirmadas e selecionadas na lista. */
@@ -202,10 +221,14 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
   const [passo, setPasso] = useState<Passo>("quem");
   const [confirmando, setConfirmando] = useState(false);
   const [criada, setCriada] = useState<Remessa | null>(null);
+  const [tipo, setTipo] = useState<Tipo>("exportacao");
+  const avulsa = tipo === "avulsa";
   const [compradorId, setCompradorId] = useState("");
   const [metal, setMetal] = useState<Metal>("ouro");
   // Ouro adicional sem NF (9085), gravado junto com a remessa.
   const [adicionais, setAdicionais] = useState<Adicional[]>([]);
+  // Avulsa (9087): quanto vai de cada teor, por "compra:teor". Sem valor = a NF inteira.
+  const [qtd, setQtd] = useState<Record<string, string>>({});
   // Trocar o metal tira o adicional que não cabe mais.
   const trocarMetal = (m: Metal) => {
     setMetal(m);
@@ -244,7 +267,9 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
   const gramasDe = (id: string) => validacao.data?.gramas.get(id);
   const partes = partesDo(metal);
 
-  // Cada compra, para o comprador e o metal escolhidos.
+  // Cada compra, para o tipo, o comprador e o metal escolhidos. A NF inteira
+  // trava (9087): compra numa avulsa não entra em nada; na avulsa, compra em
+  // qualquer remessa fica de fora.
   const semParte: Pendencia[] = [];
   const vendidaOutra: Pendencia[] = [];
   const jaEmRemessa: Pendencia[] = [];
@@ -253,13 +278,38 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
     const g = gramasDe(p.compra_id);
     const tem = partes.filter((pt) => temParte(g, pt));
     const soltas = tem.filter((pt) => remessaDaParte(p, pt) == null);
+    const emRemessa = p.avulsa_numero != null || (avulsa ? p.ultima_remessa != null : soltas.length === 0);
     if (tem.length === 0) semParte.push(p);
-    else if (soltas.length === 0) jaEmRemessa.push(p);
+    else if (emRemessa) jaEmRemessa.push(p);
     // Vendida a outra empresa sem remessa ("Vendido para", 9077).
     else if (p.enviado && !mesmoComprador(p) && p.ultima_remessa == null) vendidaOutra.push(p);
     else livres.push({ p, partes: soltas });
   }
+  // Na avulsa, em ordem de data e NF.
+  if (avulsa) livres.sort((a, b) => a.p.data.localeCompare(b.p.data) || (a.p.nf_entrada ?? "").localeCompare(b.p.nf_entrada ?? ""));
+
+  // Avulsa: os teores de cada NF livre (o máximo de cada um).
+  const idsLivres = livres.map(({ p }) => p.compra_id);
+  const teores = useQuery({
+    queryKey: ["remessa_avulsa_teores", idsLivres],
+    enabled: aberto && avulsa && passo !== "quem" && idsLivres.length > 0,
+    queryFn: () => teoresDasCompras(idsLivres),
+  });
+  const itensDe = (id: string): ItemAvulsa[] =>
+    (teores.data?.get(id) ?? [])
+      .filter((i) => (metal === "ouro" ? i.ouro : metal === "outros" ? !i.ouro : true))
+      .map((i) => {
+        const txt = qtd[`${id}:${i.teor_id}`];
+        const g = txt === undefined ? i.max : lerGramas(txt);
+        return { ...i, gramas: g, puro: i.ouro ? g * i.pureza : 0 };
+      });
+  const foraDoLimite = (i: ItemAvulsa) => i.gramas < 0 || i.gramas > i.max + 0.0005;
+  const avulsaInvalida = avulsa && idsLivres.some((id) => itensDe(id).some(foraDoLimite));
+  // O que vai: na avulsa, só a NF com alguma quantidade.
+  const vai = avulsa ? livres.filter(({ p }) => itensDe(p.compra_id).some((i) => i.gramas > 0)) : livres;
+
   const gramasLivre = ({ p, partes: pts }: { p: Pendencia; partes: Parte[] }): Gramas => {
+    if (avulsa) return gramasDosItens(itensDe(p.compra_id));
     const g = gramasDe(p.compra_id) ?? { bruto: 0, puro: 0, fora: 0 };
     return {
       bruto: pts.includes("ouro") ? g.bruto : 0,
@@ -269,12 +319,12 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
     };
   };
   // Mista: a outra parte fica (a prata numa remessa de ouro, e vice-versa).
-  const mistas = metal === "tudo" ? [] : livres.filter(({ p }) => {
+  const mistas = metal === "tudo" || avulsa ? [] : livres.filter(({ p }) => {
     const g = gramasDe(p.compra_id);
     return (g?.bruto ?? 0) > 0 && (g?.fora ?? 0) > 0;
   });
-  const incompletas = livres.filter(({ p }) => p.faltando.length > 0);
-  const totalCompras = livres.reduce<Gramas>((t, l) => {
+  const incompletas = vai.filter(({ p }) => p.faltando.length > 0);
+  const totalCompras = vai.reduce<Gramas>((t, l) => {
     const g = gramasLivre(l);
     return { bruto: t.bruto + g.bruto, puro: t.puro + g.puro, fora: t.fora + g.fora };
   }, { bruto: 0, puro: 0, fora: 0 });
@@ -284,12 +334,15 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
     puro: totalCompras.puro + gAdicional.puro,
     fora: totalCompras.fora + gAdicional.fora,
   };
-  const oQueVai = plural(livres.length, "compra", "compras") + (adicionais.length ? ` + ${plural(adicionais.length, "adicional", "adicionais")}` : "");
+  const oQueVai = plural(vai.length, "compra", "compras") + (adicionais.length ? ` + ${plural(adicionais.length, "adicional", "adicionais")}` : "");
+  const nomeTipo = avulsa ? "Avulsa" : "Remessa";
 
   const abrir = () => {
     setPasso("quem");
     setCriada(null);
+    setTipo("exportacao");
     setAdicionais([]);
+    setQtd({});
     setAberto(true);
   };
   const fechar = () => {
@@ -302,29 +355,37 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
     if (!compradorOk) return;
     setConfirmando(true);
     try {
-      const ids = livres.map(({ p }) => p.compra_id);
+      const ids = vai.map(({ p }) => p.compra_id);
       const p_adicionais = adicionais.map((a) => ({ descricao: a.descricao, teor_id: a.teor_id, gramas: a.gramas }));
+      const extra = avulsa
+        ? {
+            p_tipo: "avulsa",
+            p_quantidades: ids.flatMap((id) => itensDe(id).filter((i) => i.gramas > 0)
+              .map((i) => ({ compra_id: id, teor_id: i.teor_id, gramas: Math.round(i.gramas * 1000) / 1000 }))),
+          }
+        : {};
       const { data: numero, error } = await supabase.rpc("fn_registrar_remessa", outra
-        ? { p_entidade: entidadeId, p_compras: ids, p_metal: metal, p_comprador_nome: nomeOutra, p_adicionais }
-        : { p_entidade: entidadeId, p_compras: ids, p_metal: metal, p_comprador: comprador!.id, p_adicionais });
+        ? { p_entidade: entidadeId, p_compras: ids, p_metal: metal, p_comprador_nome: nomeOutra, p_adicionais, ...extra }
+        : { p_entidade: entidadeId, p_compras: ids, p_metal: metal, p_comprador: comprador!.id, p_adicionais, ...extra });
       if (error) throw error;
-      // A recém-criada: a mais nova da empresa com esse número.
+      // A recém-criada: a mais nova da empresa com esse tipo e número.
       const { data: r, error: erroR } = await supabase
         .from("remessa")
-        .select("id, numero, criada_em, situacao, enviada_em, observacao, comprador_id, comprador_nome, metal")
+        .select("id, numero, criada_em, situacao, enviada_em, observacao, comprador_id, comprador_nome, metal, tipo")
         .eq("entidade_id", entidadeId)
+        .eq("tipo", tipo)
         .eq("numero", numero)
         .order("criada_em", { ascending: false })
         .limit(1)
         .single();
       if (erroR) throw erroR;
       setCriada({
-        ...r, metal: r.metal as Metal, criada_por: null, compras: ids, incompletas: incompletas.length,
+        ...r, metal: r.metal as Metal, tipo: r.tipo as Tipo, criada_por: null, compras: ids, incompletas: incompletas.length,
         comprador: outra ? (r.comprador_nome ?? nomeOutra) : comprador!.nome,
         comprador_documento: outra ? null : comprador!.documento,
       });
       setPasso("pronta");
-      toast.success(`Remessa nº ${numero} para ${paraQuem} montada com ${oQueVai}.`);
+      toast.success(`${nomeTipo} nº ${numero} para ${paraQuem} montada com ${oQueVai}.`);
       invalidarRemessa();
       queryClient.invalidateQueries({ queryKey: ["compras"] });
     } catch (e) {
@@ -342,12 +403,12 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
         Organizar remessa
       </Button>
       <Dialog open={aberto} onOpenChange={(v) => (v ? setAberto(true) : fechar())}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className={cn("max-h-[90dvh] overflow-y-auto", avulsa && passo !== "quem" ? "sm:max-w-2xl" : "sm:max-w-xl")}>
           <DialogHeader>
             <DialogTitle>
               {passo === "pronta" && criada
-                ? `Remessa nº ${criada.numero} para ${nomeComprador(criada)} montada`
-                : passo === "quem" || !paraQuem ? "Organizar remessa" : `Organizar remessa para ${paraQuem}`}
+                ? `${nomeTipo} nº ${criada.numero} para ${nomeComprador(criada)} montada`
+                : passo === "quem" || !paraQuem ? "Organizar remessa" : `Organizar ${avulsa ? "avulsa" : "remessa"} para ${paraQuem}`}
             </DialogTitle>
             <DialogDescription asChild>
               <div><Etapas passo={passo} /></div>
@@ -360,6 +421,25 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
             </div>
           ) : passo === "quem" ? (
             <div className="space-y-4 text-sm">
+              <div className="space-y-1.5">
+                <Label id="remessa-tipo">Tipo de remessa</Label>
+                <div role="radiogroup" aria-labelledby="remessa-tipo" className="grid grid-cols-2 gap-2">
+                  {TIPOS.map(([valor, rotulo, dica]) => (
+                    <button
+                      key={valor}
+                      type="button"
+                      role="radio"
+                      aria-checked={tipo === valor}
+                      onClick={() => setTipo(valor)}
+                      className={cn("rounded-md border px-3 py-2 text-left transition-colors",
+                        tipo === valor ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted")}
+                    >
+                      <span className="block font-medium">{rotulo}</span>
+                      <span className="block text-xs text-muted-foreground">{dica}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="remessa-comprador">Para qual empresa vai a remessa?</Label>
                 {compradores.isLoading ? (
@@ -390,11 +470,11 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
                     </datalist>
                   </>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  {outra
-                    ? "O nome fica só na remessa e nas compras. Para a empresa aparecer na lista, cadastre-a (com CNPJ) em Cadastros → Clientes e marque \"Compra nosso ouro\"."
-                    : "Empresa nova: cadastre-a (com CNPJ) em Cadastros → Clientes e marque \"Compra nosso ouro\", ou escolha \"Outra empresa\"."}
-                </p>
+                {!outra && (
+                  <p className="text-xs text-muted-foreground">
+                    Empresa nova: cadastre-a (com CNPJ) em Cadastros → Clientes e marque "Compra nosso ouro", ou escolha "Outra empresa".
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="remessa-metal">O que vai na remessa?</Label>
@@ -406,17 +486,17 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
                 </Select>
               </div>
             </div>
-          ) : validacao.isLoading ? (
+          ) : validacao.isLoading || (avulsa && teores.isLoading) ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> Conferindo as compras…</p>
-          ) : validacao.isError ? (
-            <p className="text-sm text-destructive">{(validacao.error as Error).message}</p>
+          ) : validacao.isError || teores.isError ? (
+            <p className="text-sm text-destructive">{((validacao.error ?? teores.error) as Error).message}</p>
           ) : passo === "validar" ? (
             <div className="space-y-3 text-sm">
               <p className="text-muted-foreground">
-                Para <b className="text-foreground">{paraQuem}</b> · {METAL_CURTO[metal]}
+                {avulsa ? "Avulsa" : "Exportação"} para <b className="text-foreground">{paraQuem}</b> · {METAL_CURTO[metal]}
               </p>
               <Bloqueio lista={jaEmRemessa} um="compra já está em remessa e fica de fora" varios="compras já estão em remessa e ficam de fora"
-                fim={(p) => `remessa nº ${partes.map((pt) => remessaDaParte(p, pt)).filter((n) => n != null).join(", ")}${p.remessa_comprador ? ` (${p.remessa_comprador})` : ""}`} />
+                fim={(p) => `${ondeEsta(p)}${p.remessa_comprador ? ` (${p.remessa_comprador})` : ""}`} />
               <Bloqueio lista={vendidaOutra} um="compra já foi vendida a outra empresa e fica de fora" varios="compras já foram vendidas a outra empresa e ficam de fora"
                 fim={(p) => `vendida a ${p.comprador_nome ?? "outra empresa"}`} />
               <Bloqueio lista={semParte}
@@ -440,10 +520,61 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
                   </ul>
                 </div>
               )}
-              {livres.length > 0 && (incompletas.length === 0 ? (
+              {avulsa && livres.length > 0 && (
+                <ul className="divide-y rounded-md border">
+                  {livres.map(({ p }) => {
+                    const info = gramasDe(p.compra_id);
+                    const itens = itensDe(p.compra_id);
+                    const vaiEssa = itens.some((i) => i.gramas > 0);
+                    return (
+                      <li key={p.compra_id} className="space-y-1.5 px-3 py-2">
+                        <div className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-0.5 tabular-nums", !vaiEssa && "text-muted-foreground line-through")}>
+                          <span>{fmtData(p.data)}</span>
+                          <b className="min-w-0">{p.pessoa_nome}</b>
+                          {info?.cpf && <span className="text-xs text-muted-foreground">{documento(info.cpf)}</span>}
+                          {info?.forma && <span className="text-xs text-muted-foreground">{info.forma.replace("_", " + ").toUpperCase()}</span>}
+                          <span className="text-xs text-muted-foreground">NF {p.nf_entrada ?? "—"}</span>
+                          <span className="ml-auto">{num((info?.bruto ?? 0) + (info?.fora ?? 0), 1)} g</span>
+                        </div>
+                        {itens.length === 0 ? (
+                          <p className="text-xs text-amber-700 dark:text-amber-400">Sem teor informado: informe o teor em Compras para escolher a quantidade.</p>
+                        ) : (
+                          itens.map((i) => {
+                            const chave = `${p.compra_id}:${i.teor_id}`;
+                            const erro = foraDoLimite(i);
+                            return (
+                              <div key={chave} className="grid grid-cols-[4rem_6.5rem_auto_1fr] items-center gap-2">
+                                <b>{i.rotulo}</b>
+                                <Input
+                                  value={qtd[chave] ?? String(i.max).replace(".", ",")}
+                                  onChange={(e) => setQtd((q) => ({ ...q, [chave]: e.target.value }))}
+                                  inputMode="decimal"
+                                  aria-label={`Gramas de ${i.rotulo} da NF ${p.nf_entrada ?? ""} que vão`}
+                                  aria-invalid={erro}
+                                  className={cn("h-9 tabular-nums", erro && "border-destructive focus-visible:ring-destructive")}
+                                />
+                                <span className={cn("text-xs tabular-nums", erro ? "text-destructive" : "text-muted-foreground")}>
+                                  de {num(i.max, 1)} g
+                                </span>
+                                <span className="text-right text-xs tabular-nums text-muted-foreground">
+                                  {i.ouro && i.gramas > 0 && !erro ? `${num(i.puro, 3)} g puro` : ""}
+                                </span>
+                              </div>
+                            );
+                          })
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {avulsaInvalida && (
+                <p className="text-destructive">Tem quantidade acima do que a NF tem: corrija para continuar.</p>
+              )}
+              {vai.length > 0 && (incompletas.length === 0 ? (
                 <p className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="size-4" aria-hidden />
-                  {livres.length === 1 ? "A compra está com os arquivos completos." : `As ${livres.length} compras estão com os arquivos completos.`}
+                  {vai.length === 1 ? "A compra está com os arquivos completos." : `As ${vai.length} compras estão com os arquivos completos.`}
                 </p>
               ) : (
                 <div className="rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
@@ -457,26 +588,34 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
               {livres.length > 0 && (
                 <div className="space-y-2 rounded-md border p-3">
                   <p className="font-medium">Ouro adicional (sem NF)</p>
-                  <p className="text-xs text-muted-foreground">
-                    Moedas, ouro puro, sobras: o que não é compra. O que foi comprado de CPF precisa de NF e entra como compra.
-                  </p>
                   <ListaAdicionais lista={adicionais} onRemover={(_, i) => setAdicionais((l) => l.filter((__, j) => j !== i))} />
                   <NovoAdicional metal={metal} onAdicionar={(a) => setAdicionais((l) => [...l, a])} />
                 </div>
               )}
-              {livres.length > 0 ? (
+              {vai.length > 0 ? (
                 <p className="rounded-md border bg-muted/40 px-3 py-2 tabular-nums">
-                  Vão na remessa: <b>{oQueVai}</b> · {textoGramas(total, metal)}
+                  Vão na {avulsa ? "avulsa" : "remessa"}: <b>{oQueVai}</b> · {textoGramas(total, metal)}
                 </p>
               ) : (
-                <p className="text-muted-foreground">Nenhuma das compras selecionadas pode entrar nesta remessa.</p>
+                <p className="text-muted-foreground">
+                  {livres.length > 0 ? "Nenhuma NF com quantidade para ir." : "Nenhuma das compras selecionadas pode entrar nesta remessa."}
+                </p>
               )}
             </div>
           ) : (
             <div className="space-y-2 text-sm">
               <p>
-                Confirmar a remessa para <b>{paraQuem}</b> com <b>{oQueVai}</b> ({textoGramas(total, metal)})?
+                Confirmar a {avulsa ? "avulsa" : "remessa"} para <b>{paraQuem}</b> com <b>{oQueVai}</b> ({textoGramas(total, metal)})?
               </p>
+              {avulsa && (
+                <ul className="max-h-60 space-y-0.5 overflow-auto rounded-md border px-3 py-2 text-xs">
+                  {vai.map(({ p }) => (
+                    <li key={p.compra_id} className="tabular-nums">
+                      {fmtData(p.data)} · {p.pessoa_nome} · NF {p.nf_entrada ?? "—"}: <b>{textoItens(itensDe(p.compra_id).filter((i) => i.gramas > 0))}</b>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {adicionais.length > 0 && (
                 <div className="rounded-md border px-3 py-2 text-xs">
                   <p className="font-medium">Ouro adicional</p>
@@ -484,7 +623,8 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
                 </div>
               )}
               <p className="text-muted-foreground">
-                As compras ficam marcadas como vendidas a {paraQuem}, e o que vai nesta remessa não pode entrar em outra. Depois de confirmar, você baixa o ZIP e o relatório.
+                As compras ficam marcadas como vendidas a {paraQuem}, e {avulsa ? "a NF não pode entrar em outra remessa" : "o que vai nesta remessa não pode entrar em outra"}.
+                {avulsa ? " Depois de confirmar, você baixa o relatório." : " Depois de confirmar, você baixa o ZIP e o relatório."}
               </p>
               {incompletas.length > 0 && (
                 <p className="text-amber-700 dark:text-amber-400">{plural(incompletas.length, "compra vai", "compras vão")} com arquivo faltando.</p>
@@ -504,7 +644,8 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
                 <Button variant="outline" onClick={() => setPasso("quem")}>
                   <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
                 </Button>
-                <Button onClick={() => setPasso("confirmar")} disabled={validacao.isLoading || validacao.isError || livres.length === 0}>
+                <Button onClick={() => setPasso("confirmar")}
+                  disabled={validacao.isLoading || validacao.isError || teores.isLoading || vai.length === 0 || avulsaInvalida}>
                   Continuar
                 </Button>
               </>
@@ -516,7 +657,7 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
                 </Button>
                 <Button onClick={handleConfirmar} disabled={confirmando}>
                   {confirmando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PackageCheck className="mr-2 h-4 w-4" />}
-                  Confirmar a remessa
+                  Confirmar a {avulsa ? "avulsa" : "remessa"}
                 </Button>
               </>
             )}
@@ -562,29 +703,94 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
     queryFn: async () => {
       const { data, error } = await supabase.rpc("fn_remessas", { p_entidade: entidadeId });
       if (error) throw error;
-      const lista = data as Remessa[];
-      const [gramas, adicionais] = await Promise.all([
+      const lista = (data as (Omit<Remessa, "tipo"> & { tipo: string })[]).map((r) => ({ ...r, tipo: r.tipo as Tipo }));
+      const [gramas, adicionais, itens] = await Promise.all([
         gramasDasCompras([...new Set(lista.flatMap((r) => r.compras))]),
         buscarAdicionais(lista.map((r) => r.id)),
+        itensDasAvulsas(lista.filter((r) => r.tipo === "avulsa").map((r) => r.id)),
       ]);
       return lista.map((r) => {
         const doAdicional = adicionais.get(r.id) ?? [];
         const g0 = gramasDosAdicionais(doAdicional);
         const total = { ...g0, valor: 0 };
-        for (const id of r.compras) {
-          const g = gramas.get(id);
-          if (!g || g.cancelada) continue;
+        if (r.tipo === "avulsa") {
+          // Avulsa: o que foi de cada NF (9087), sem valor (ele é da nota inteira).
+          const g = gramasDosItens(itens.get(r.id) ?? []);
           total.bruto += g.bruto;
           total.puro += g.puro;
           total.fora += g.fora;
-          total.valor += g.valor;
+        } else {
+          for (const id of r.compras) {
+            const g = gramas.get(id);
+            if (!g || g.cancelada) continue;
+            total.bruto += g.bruto;
+            total.puro += g.puro;
+            total.fora += g.fora;
+            total.valor += g.valor;
+          }
         }
         return { ...r, gramas: total, adicionais: doAdicional.length };
       });
     },
   });
+  const todas = remessas.data ?? [];
   // Mais de um comprador na lista: mostra de quem é cada remessa.
-  const variosCompradores = new Set((remessas.data ?? []).map((r) => r.comprador_id ?? r.comprador)).size > 1;
+  const variosCompradores = new Set(todas.map((r) => r.comprador_id ?? r.comprador)).size > 1;
+
+  const lista = (tipo: Tipo) => {
+    const doTipo = todas.filter((r) => r.tipo === tipo);
+    if (remessas.isLoading) return <p className="text-sm text-muted-foreground">Carregando…</p>;
+    if (remessas.isError) return <p className="text-sm text-destructive">{(remessas.error as Error).message}</p>;
+    if (doTipo.length === 0) {
+      return <p className="text-sm text-muted-foreground">{tipo === "avulsa" ? "Nenhuma remessa avulsa ainda." : "Nenhuma remessa registrada ainda."}</p>;
+    }
+    return (
+      <ul className="divide-y rounded-md border">
+        {doTipo.map((r) => (
+          <li key={r.id}>
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted/50"
+              onClick={() => setExpandida(expandida === r.id ? null : r.id)}
+              aria-expanded={expandida === r.id}
+            >
+              {expandida === r.id ? <ChevronDown className="size-4 shrink-0" aria-hidden /> : <ChevronRight className="size-4 shrink-0" aria-hidden />}
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-center gap-2">
+                  <b className="tabular-nums">{r.tipo === "avulsa" ? "Avulsa nº" : "Nº"} {r.numero}</b>
+                  {(variosCompradores || r.comprador_documento !== CNPJ_AURORA) && <span className="font-medium">{nomeComprador(r)}</span>}
+                  <SeloSituacao remessa={r} />
+                  {r.metal !== "ouro" && <span className="text-xs text-muted-foreground">{METAL_CURTO[r.metal]}</span>}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {r.situacao === "montada"
+                    ? new Date(r.criada_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+                    : fmtData(r.criada_em.slice(0, 10))}
+                  {origemRemessa(r)}
+                  {r.situacao === "parada" && r.observacao ? ` · ${r.observacao.replace(/ Importada das pastas.*$/, "")}` : ""}
+                </span>
+              </span>
+              <span className="ml-auto shrink-0 text-right tabular-nums">
+                {plural(r.compras.length, "compra", "compras")}
+                {r.adicionais > 0 && ` + ${plural(r.adicionais, "adicional", "adicionais")}`}
+                {r.tipo !== "avulsa" && <> · <b>{brl(r.gramas.valor)}</b></>}
+                <span className="block text-xs text-muted-foreground">{textoGramas(r.gramas, r.metal)}</span>
+              </span>
+              {r.incompletas > 0 && (
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+                  <AlertTriangle className="size-3.5" aria-hidden /> {r.incompletas} incompleta{r.incompletas === 1 ? "" : "s"}
+                </span>
+              )}
+            </button>
+            {expandida === r.id && (
+              <DetalheRemessa remessa={r} empresa={empresa} logoEmpresa={logoEmpresa} onExcluida={() => setExpandida(null)} />
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
   return (
     <>
       <Button size="sm" variant="outline" onClick={() => setAberto(true)}>
@@ -592,74 +798,21 @@ export function HistoricoRemessas({ entidadeId, empresa, logoEmpresa }: { entida
         Remessas
       </Button>
       <Dialog open={aberto} onOpenChange={setAberto}>
-        {/* Altura fixa: trocar de aba (Histórico × Avulsas) não muda o tamanho do diálogo. */}
+        {/* Altura fixa: trocar de aba não muda o tamanho do diálogo. */}
         <DialogContent className="h-[85dvh] max-h-[90dvh] content-start overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Remessas</DialogTitle>
             {/* Só para leitor de tela (o Radix pede uma descrição); na tela, sem texto (14/11/2026). */}
-            <DialogDescription className="sr-only">Histórico das remessas e remessas avulsas de conferência.</DialogDescription>
+            <DialogDescription className="sr-only">Histórico das remessas de exportação e das remessas avulsas.</DialogDescription>
           </DialogHeader>
-          {/* Avulsa (9086): base de validação, gramas por teor; não toca em compra nem em remessa. */}
-          <Tabs defaultValue="historico">
+          {/* Avulsa (9087): quantidade por teor de cada NF; montada em Organizar remessa. */}
+          <Tabs defaultValue="exportacao">
             <TabsList className="mx-auto flex w-fit">
-              <TabsTrigger value="historico">Histórico de remessas</TabsTrigger>
-              <TabsTrigger value="avulsas">Remessas avulsas</TabsTrigger>
+              <TabsTrigger value="exportacao">Histórico de remessas</TabsTrigger>
+              <TabsTrigger value="avulsa">Remessas avulsas</TabsTrigger>
             </TabsList>
-            <TabsContent value="avulsas">
-              <AbaAvulsas entidadeId={entidadeId} />
-            </TabsContent>
-            <TabsContent value="historico">
-          {remessas.isLoading ? (
-            <p className="text-sm text-muted-foreground">Carregando…</p>
-          ) : remessas.isError ? (
-            <p className="text-sm text-destructive">{(remessas.error as Error).message}</p>
-          ) : !remessas.data?.length ? (
-            <p className="text-sm text-muted-foreground">Nenhuma remessa registrada ainda.</p>
-          ) : (
-            <ul className="divide-y rounded-md border">
-              {remessas.data.map((r) => (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted/50"
-                    onClick={() => setExpandida(expandida === r.id ? null : r.id)}
-                    aria-expanded={expandida === r.id}
-                  >
-                    {expandida === r.id ? <ChevronDown className="size-4 shrink-0" aria-hidden /> : <ChevronRight className="size-4 shrink-0" aria-hidden />}
-                    <span className="min-w-0">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <b className="tabular-nums">Nº {r.numero}</b>
-                        {(variosCompradores || r.comprador_documento !== CNPJ_AURORA) && <span className="font-medium">{nomeComprador(r)}</span>}
-                        <SeloSituacao remessa={r} />
-                        {r.metal !== "ouro" && <span className="text-xs text-muted-foreground">{METAL_CURTO[r.metal]}</span>}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {r.situacao === "montada"
-                          ? new Date(r.criada_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
-                          : fmtData(r.criada_em.slice(0, 10))}
-                        {origemRemessa(r)}
-                        {r.situacao === "parada" && r.observacao ? ` · ${r.observacao.replace(/ Importada das pastas.*$/, "")}` : ""}
-                      </span>
-                    </span>
-                    <span className="ml-auto shrink-0 text-right tabular-nums">
-                      {plural(r.compras.length, "compra", "compras")}
-                      {r.adicionais > 0 && ` + ${plural(r.adicionais, "adicional", "adicionais")}`} · <b>{brl(r.gramas.valor)}</b>
-                      <span className="block text-xs text-muted-foreground">{textoGramas(r.gramas, r.metal)}</span>
-                    </span>
-                    {r.incompletas > 0 && (
-                      <span className="inline-flex shrink-0 items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
-                        <AlertTriangle className="size-3.5" aria-hidden /> {r.incompletas} incompleta{r.incompletas === 1 ? "" : "s"}
-                      </span>
-                    )}
-                  </button>
-                  {expandida === r.id && (
-                    <DetalheRemessa remessa={r} empresa={empresa} logoEmpresa={logoEmpresa} onExcluida={() => setExpandida(null)} />
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-            </TabsContent>
+            <TabsContent value="exportacao">{lista("exportacao")}</TabsContent>
+            <TabsContent value="avulsa">{lista("avulsa")}</TabsContent>
           </Tabs>
         </DialogContent>
       </Dialog>
@@ -732,22 +885,30 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
   const [progresso, setProgresso] = useState<[number, number] | null>(null);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [colando, setColando] = useState(false);
-  const aurora = remessa.comprador_documento === CNPJ_AURORA;
+  // Avulsa (9087): só relatório; sem ZIP e sem planilha da Aurora.
+  const avulsa = remessa.tipo === "avulsa";
+  const aurora = !avulsa && remessa.comprador_documento === CNPJ_AURORA;
   const detalhe = useQuery({
     queryKey: ["remessas", "detalhe", remessa.id],
     queryFn: async () => {
-      const [compras, itens] = await Promise.all([
+      const [compras, itens, foi, daNf] = await Promise.all([
         supabase
           .from("vw_compra")
           .select("id, data, pessoa_nome, cpf, nf_entrada, nf_entrada_chave, situacao, peso_bruto_g, peso_ouro_g, peso_outros_g, gramas_finas_declaradas, composicao, valor_pago")
           .in("id", remessa.compras),
         supabase.from("remessa_compra").select("compra_id, faltando").eq("remessa_id", remessa.id),
+        avulsa ? itensDasAvulsas([remessa.id]) : null,
+        avulsa ? teoresDasCompras(remessa.compras) : null,
       ]);
       if (compras.error) throw compras.error;
       if (itens.error) throw itens.error;
       const faltando = new Map(itens.data.map((i) => [i.compra_id, i.faltando]));
+      // Avulsa: o que foi de cada NF, com o quanto a NF tem ("10,0 de 20,9 g").
+      const doRemessa = foi?.get(remessa.id) ?? [];
+      const itensDa = (id: string) => doRemessa.filter((i) => i.compra_id === id)
+        .map((i) => ({ ...i, max: daNf?.get(id)?.find((x) => x.teor_id === i.teor_id)?.max ?? 0 }));
       return compras.data
-        .map((c) => ({ ...c, faltando: faltando.get(c.id!) ?? [] }))
+        .map((c) => ({ ...c, faltando: faltando.get(c.id!) ?? [], itens: avulsa ? itensDa(c.id!) : [] }))
         .sort((a, b) => (a.data ?? "").localeCompare(b.data ?? "") || (a.nf_entrada ?? "").localeCompare(b.nf_entrada ?? ""));
     },
   });
@@ -769,7 +930,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
       toast.error(error.message);
       return false;
     }
-    toast.success(`${a.descricao} entrou na remessa nº ${remessa.numero}.`);
+    toast.success(`${a.descricao} entrou na ${rotuloRemessa(remessa)}.`);
     invalidarRemessa();
   };
   const handleRemoverAdicional = async (a: Adicional) => {
@@ -781,7 +942,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
       toast.error(error.message);
       return;
     }
-    toast.success(`${a.descricao} saiu da remessa nº ${remessa.numero}.`);
+    toast.success(`${a.descricao} saiu da ${rotuloRemessa(remessa)}.`);
     invalidarRemessa();
   };
   const quem = nomeComprador(remessa);
@@ -804,11 +965,14 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
   };
   const validas = (detalhe.data ?? []).filter((c) => c.situacao !== "cancelada");
   const gAdicional = gramasDosAdicionais(listaAdicionais);
-  const totalDetalhe: Gramas = {
-    bruto: validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), gAdicional.bruto),
-    puro: validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), gAdicional.puro),
-    fora: validas.reduce((s, c) => s + (c.peso_outros_g ?? 0), gAdicional.fora),
-  };
+  const gItens = gramasDosItens(validas.flatMap((c) => c.itens));
+  const totalDetalhe: Gramas = avulsa
+    ? { bruto: gItens.bruto + gAdicional.bruto, puro: gItens.puro + gAdicional.puro, fora: gItens.fora + gAdicional.fora }
+    : {
+        bruto: validas.reduce((s, c) => s + (c.peso_ouro_g ?? 0), gAdicional.bruto),
+        puro: validas.reduce((s, c) => s + (c.gramas_finas_declaradas ?? 0), gAdicional.puro),
+        fora: validas.reduce((s, c) => s + (c.peso_outros_g ?? 0), gAdicional.fora),
+      };
   const valorDetalhe = validas.reduce((s, c) => s + (c.valor_pago ?? 0), 0);
   const handleRelatorio = async () => {
     if (!detalhe.data) return;
@@ -817,6 +981,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
       const { baixarRelatorioRemessa } = await import("./relatorioRemessa");
       await baixarRelatorioRemessa({
         numero: remessa.numero,
+        tipo: remessa.tipo,
         comprador: quem,
         metal: remessa.metal,
         criadaEm: remessa.criada_em,
@@ -843,7 +1008,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
       setExcluindo("confirmar");
       return;
     }
-    toast.success(`Remessa nº ${remessa.numero} excluída.`);
+    toast.success(`${avulsa ? "Avulsa" : "Remessa"} nº ${remessa.numero} excluída.`);
     setExcluindo(null);
     invalidarRemessa();
     queryClient.invalidateQueries({ queryKey: ["compras"] });
@@ -865,6 +1030,9 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
               <li key={c.id} className="tabular-nums">
                 {fmtData(c.data)} · {c.pessoa_nome} · NF {c.nf_entrada ?? "—"}
                 {" · "}
+                {avulsa ? (
+                  <b className="whitespace-nowrap">{c.itens.length ? textoItens(c.itens) : "—"}</b>
+                ) : (
                 <span className="whitespace-nowrap">
                   {comOuro && (c.peso_ouro_g != null ? `${num(c.peso_ouro_g, 1)} g ouro bruto` : "bruto —")}
                   {comOuro && c.gramas_finas_declaradas != null && ` · ${num(c.gramas_finas_declaradas, 2)} g puro`}
@@ -874,6 +1042,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
                     <span className="text-muted-foreground"> (fora: {num(c.peso_outros_g!, 1)} g de prata/outros)</span>
                   )}
                 </span>
+                )}
                 {c.situacao === "cancelada" && <span className="ml-1 text-muted-foreground">(cancelada depois)</span>}
                 {c.faltando.length > 0 && <span className="ml-1 text-amber-700 dark:text-amber-400">— faltava: {c.faltando.join(", ")}</span>}
               </li>
@@ -892,18 +1061,20 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
           <p className="border-t pt-2 font-medium tabular-nums">
             Total: {plural(validas.length, "compra", "compras")}
             {listaAdicionais.length > 0 && ` + ${plural(listaAdicionais.length, "adicional", "adicionais")}`}
-            {" · "}{textoGramas(totalDetalhe, remessa.metal)} · {brl(valorDetalhe)}
+            {" · "}{textoGramas(totalDetalhe, remessa.metal)}{!avulsa && <> · {brl(valorDetalhe)}</>}
           </p>
           <div className="flex flex-wrap gap-2">
+            {!avulsa && (
             <Button size="sm" variant={nova ? "default" : "outline"} onClick={handleBaixar} disabled={!!progresso || !detalhe.data?.length}>
               {progresso ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
               {progresso
                 ? `Compra ${Math.min(progresso[0] + 1, progresso[1])} de ${progresso[1]}`
                 : nova ? "Baixar ZIP da remessa" : "Baixar o ZIP"}
             </Button>
-            <Button size="sm" variant="outline" onClick={handleRelatorio} disabled={gerandoPdf || !detalhe.data?.length}>
+            )}
+            <Button size="sm" variant={nova && avulsa ? "default" : "outline"} onClick={handleRelatorio} disabled={gerandoPdf || !detalhe.data?.length}>
               {gerandoPdf ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
-              Baixar relatório da remessa
+              Baixar relatório da {avulsa ? "avulsa" : "remessa"}
             </Button>
             {/* Planilha da Aurora: só na remessa à Aurora (19/11/2026). */}
             {aurora && (
@@ -916,7 +1087,7 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
               <Button size="sm" variant="ghost" className="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => setExcluindo("confirmar")}>
                 <Trash2 className="mr-2 h-4 w-4" />
-                Excluir remessa
+                Excluir {avulsa ? "avulsa" : "remessa"}
               </Button>
             )}
           </div>
@@ -924,9 +1095,9 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
             <Dialog open={excluindo !== null} onOpenChange={(aberto) => !aberto && excluindo !== "gravando" && setExcluindo(null)}>
               <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                  <DialogTitle>Excluir a remessa nº {remessa.numero}?</DialogTitle>
+                  <DialogTitle>Excluir a {rotuloRemessa(remessa)}?</DialogTitle>
                   <DialogDescription>
-                    Remessa de {quem}, com {plural(remessa.compras.length, "compra", "compras")}. As compras voltam para
+                    {avulsa ? "Avulsa" : "Remessa"} de {quem}, com {plural(remessa.compras.length, "compra", "compras")}. As compras voltam para
                     "Não enviado" (as que não estão em outra remessa) e podem entrar numa remessa nova. Os arquivos anexados
                     ficam nas compras. Não dá para desfazer.
                   </DialogDescription>
