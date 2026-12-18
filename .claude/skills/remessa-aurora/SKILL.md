@@ -79,6 +79,8 @@ Dex Gold e L'FEMME vendem para a Aurora (`vendeParaAurora`, pelos CNPJs 44.439.3
 ou **Avulsa**. Na avulsa, o Validar lista as NFs em ordem com a quantidade de cada teor (começa cheia; dá para mandar só
 parte). A NF inteira trava: não entra em outra remessa. Marca "Vendido para"; só relatório PDF. O histórico fica na aba
 **Remessas avulsas** do diálogo Remessas.
+**Retornar avulsa** (`9088`): quando a avulsa volta do levantamento, o botão ao lado de Excluir marca "Retornou em …" e solta
+as NFs (voltam a "Não enviado" e podem entrar em outra remessa). O histórico da avulsa fica.
 
 ## Registrar uma leva antiga (feita fora do portal)
 

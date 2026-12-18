@@ -15,11 +15,15 @@
 // Excluir (03/12/2026, 9080): no histórico, para admin/operador. As compras da
 // remessa que não estão em outra voltam para "Não enviado". Enquanto a compra
 // está numa remessa, o "Vendido para" não deixa voltar para "Não".
+//
+// Retornar (18/12/2026, 9088): só na avulsa. Ela voltou do levantamento: fica
+// no histórico como "Retornou em …" e as NFs voltam a "Não enviado", livres
+// para outra remessa.
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle, ArrowLeft, Ban, CheckCircle2, ChevronDown, ClipboardCopy, ChevronRight, Download, FileDown, History, Loader2, PackageCheck, PackagePlus, Trash2,
+  AlertTriangle, ArrowLeft, Ban, CheckCircle2, ChevronDown, ClipboardCopy, ChevronRight, Download, FileDown, History, Loader2, PackageCheck, PackagePlus, Trash2, Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -73,6 +77,8 @@ type Remessa = {
   metal: Metal;
   /** Exportação (a venda) ou avulsa (quantidade por teor de cada NF), 9087. */
   tipo: Tipo;
+  /** Dia em que a avulsa voltou do levantamento (9088). */
+  retornada_em: string | null;
 };
 
 /** "remessa nº 3" / "avulsa nº 1" */
@@ -118,12 +124,15 @@ const textoGramas = ({ bruto, puro, fora }: Gramas, metal: Metal = "ouro") => {
 };
 
 /** "Montada", "Enviada em 16/07/2026" ou "Parada". */
-export const textoSituacao = (r: { situacao: string; enviada_em: string | null }) =>
-  r.situacao === "enviada" ? `Enviada${r.enviada_em ? ` em ${fmtData(r.enviada_em)}` : ""}` : r.situacao === "parada" ? "Parada" : "Montada";
+export const textoSituacao = (r: { situacao: string; enviada_em: string | null; retornada_em?: string | null }) =>
+  r.situacao === "retornada" ? `Retornou${r.retornada_em ? ` em ${fmtData(r.retornada_em)}` : ""}`
+  : r.situacao === "enviada" ? `Enviada${r.enviada_em ? ` em ${fmtData(r.enviada_em)}` : ""}` : r.situacao === "parada" ? "Parada" : "Montada";
 
-function SeloSituacao({ remessa }: { remessa: Pick<Remessa, "situacao" | "enviada_em"> }) {
+function SeloSituacao({ remessa }: { remessa: Pick<Remessa, "situacao" | "enviada_em" | "retornada_em"> }) {
   const classe =
-    remessa.situacao === "enviada"
+    remessa.situacao === "retornada"
+      ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+      : remessa.situacao === "enviada"
       ? "border-[#2F5D6A]/40 bg-[#2F5D6A]/10 text-[#2F5D6A] dark:text-[#9cc7d3]"
       : remessa.situacao === "parada"
         ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
@@ -371,7 +380,7 @@ export function OrganizarRemessa({ entidadeId, compras, empresa, logoEmpresa, di
       // A recém-criada: a mais nova da empresa com esse tipo e número.
       const { data: r, error: erroR } = await supabase
         .from("remessa")
-        .select("id, numero, criada_em, situacao, enviada_em, observacao, comprador_id, comprador_nome, metal, tipo")
+        .select("id, numero, criada_em, situacao, enviada_em, observacao, comprador_id, comprador_nome, metal, tipo, retornada_em")
         .eq("entidade_id", entidadeId)
         .eq("tipo", tipo)
         .eq("numero", numero)
@@ -882,6 +891,10 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
 }) {
   const { somenteLeitura } = useAuth();
   const [excluindo, setExcluindo] = useState<"confirmar" | "gravando" | null>(null);
+  // Retornar a avulsa (9088): o dia em que ela voltou; começa em hoje.
+  const [retornando, setRetornando] = useState<"confirmar" | "gravando" | null>(null);
+  const [dataRetorno, setDataRetorno] = useState(hoje());
+  const retornada = remessa.situacao === "retornada";
   const [progresso, setProgresso] = useState<[number, number] | null>(null);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [colando, setColando] = useState(false);
@@ -1014,6 +1027,19 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
     queryClient.invalidateQueries({ queryKey: ["compras"] });
     onExcluida?.();
   };
+  const handleRetornar = async () => {
+    setRetornando("gravando");
+    const { error } = await supabase.rpc("fn_retornar_remessa", { p_remessa: remessa.id, p_data: dataRetorno || undefined });
+    if (error) {
+      toast.error(error.message);
+      setRetornando("confirmar");
+      return;
+    }
+    toast.success(`Avulsa nº ${remessa.numero} retornou. As NFs voltaram a ficar disponíveis.`);
+    setRetornando(null);
+    invalidarRemessa();
+    queryClient.invalidateQueries({ queryKey: ["compras"] });
+  };
   const comOuro = remessa.metal !== "outros";
   const comOutros = remessa.metal !== "ouro";
   return (
@@ -1024,7 +1050,13 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
         <p className="text-destructive">{(detalhe.error as Error).message}</p>
       ) : (
         <>
-          {!nova && !somenteLeitura && <TrocarSituacao remessa={remessa} />}
+          {retornada ? (
+            <p className="pt-1 text-emerald-800 dark:text-emerald-300">
+              {textoSituacao(remessa)}: as NFs voltaram a "Não enviado" e podem entrar em outra remessa.
+            </p>
+          ) : (
+            !nova && !somenteLeitura && <TrocarSituacao remessa={remessa} />
+          )}
           <ul className="max-h-72 space-y-0.5 overflow-auto">
             {detalhe.data?.map((c) => (
               <li key={c.id} className="tabular-nums">
@@ -1083,8 +1115,15 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
                 Copiar para a planilha Aurora
               </Button>
             )}
+            {avulsa && !retornada && !nova && !somenteLeitura && (
+              <Button size="sm" variant="outline" className="ml-auto" onClick={() => { setDataRetorno(hoje()); setRetornando("confirmar"); }}>
+                <Undo2 className="mr-2 h-4 w-4" />
+                Retornar avulsa
+              </Button>
+            )}
             {!nova && !somenteLeitura && (
-              <Button size="sm" variant="ghost" className="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
+              <Button size="sm" variant="ghost"
+                className={cn("text-destructive hover:bg-destructive/10 hover:text-destructive", !(avulsa && !retornada) && "ml-auto")}
                 onClick={() => setExcluindo("confirmar")}>
                 <Trash2 className="mr-2 h-4 w-4" />
                 Excluir {avulsa ? "avulsa" : "remessa"}
@@ -1107,6 +1146,31 @@ function DetalheRemessa({ remessa, empresa, logoEmpresa, nova = false, onExcluid
                   <Button variant="destructive" onClick={handleExcluir} disabled={excluindo === "gravando"}>
                     {excluindo === "gravando" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
                     Excluir remessa
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )}
+          {avulsa && !retornada && !nova && !somenteLeitura && (
+            <Dialog open={retornando !== null} onOpenChange={(aberto) => !aberto && retornando !== "gravando" && setRetornando(null)}>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>A avulsa nº {remessa.numero} retornou?</DialogTitle>
+                  <DialogDescription>
+                    {plural(remessa.compras.length, "NF volta", "NFs voltam")} a ficar como "Não enviado" e {remessa.compras.length === 1 ? "pode" : "podem"} entrar
+                    em outra remessa. A avulsa fica no histórico, com o que foi e o relatório.
+                  </DialogDescription>
+                </DialogHeader>
+                <label className="flex items-center gap-2 text-sm">
+                  Retornou em
+                  <Input type="date" className="w-40" value={dataRetorno} max={hoje()}
+                    onChange={(e) => setDataRetorno(e.target.value)} disabled={retornando === "gravando"} />
+                </label>
+                <DialogFooter className="gap-2">
+                  <Button variant="outline" onClick={() => setRetornando(null)} disabled={retornando === "gravando"}>Cancelar</Button>
+                  <Button onClick={handleRetornar} disabled={retornando === "gravando" || !dataRetorno}>
+                    {retornando === "gravando" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Undo2 className="mr-2 h-4 w-4" />}
+                    Retornar avulsa
                   </Button>
                 </DialogFooter>
               </DialogContent>

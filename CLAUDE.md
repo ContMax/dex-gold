@@ -177,6 +177,10 @@ cada teor editável (ex.: de 20,9 g de 18k vão 10 g; grava em `remessa_compra_i
 trava**: compra numa avulsa não entra em outra remessa, e a avulsa não aceita compra que já está em qualquer remessa. Marca
 "Vendido para" como a exportação; numeração própria por empresa (Avulsa nº N); só relatório PDF (sem ZIP nem planilha Aurora).
 No diálogo Remessas, as abas **Histórico de remessas** (exportação) · **Remessas avulsas**. Em Compras, "avulsa nº N · 10,0 g".
+**Retornar avulsa** (18/12/2026, `9088`): ao lado de Excluir, no detalhe da avulsa (admin/operador). A avulsa voltou do
+levantamento: fica no histórico como "Retornou em …" (situação `retornada`, `retornada_em`), e as NFs voltam a "Não enviado",
+livres para outra remessa (`remessa_compra.ativa = false`; toda trava olha só as linhas ativas). Não se desfaz; a situação
+da retornada não muda mais. Só avulsa.
 **Remessas** (histórico com valor pago, ouro bruto e ouro puro por remessa e por compra, "Baixar o ZIP" e **relatório da remessa** em PDF, `relatorioRemessa.ts`, 14/11/2026). Confirmar a remessa chama `fn_registrar_remessa`, que grava
 `remessa`/`remessa_compra` (com o que faltava na hora) e **marca as compras como enviadas**; o ZIP
 vem depois (se falhar, a remessa fica e se baixa de novo pelo histórico). **Quem anexa:** ContMax e o **funcionário** da empresa da compra
